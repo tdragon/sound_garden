@@ -10,11 +10,13 @@ These are active seconds for one possible visit at 80 beats per minute (one beat
 
 The garden opens silent. The guide says in a caption, “Want to hear who's here?” Show volume, mute and a large Listen leaf. On activation, play one quiet, rounded chirp and let it decay into two seconds of silence. “Comfortable? Try it again or wake the birds.” Let the player adjust the level and repeat before continuing. Nothing gets louder automatically.
 
+When the learner taps Wake the birds, the guide says, “Listen to our visitor.” Behind the hedge, a bird whistles twice, one beat per call with a beat of quiet between calls.
+
 ### 15-45 seconds
 
-“Listen to our visitor.” Behind the hedge, a bird whistles twice, one beat per call with a beat of quiet between calls. “Now listen to the left bird, then the right.” The two birds take turns automatically, one call each with a beat between them. One copies the whistle exactly and the other gives a breathy buzz at the same pitch, length and loudness. Randomize which goes first. Keep both nests still. After both replies ask “Which bird sang it back?” Tap a nest to hear it again and press Choose to commit. On a match, the bird emerges and echoes the call. Shuffle the nests and repeat the entire sequence with the buzz as the visitor's call.
+“Now listen to the left bird, then the right.” The two birds take turns replying automatically, one call each with a beat between them. One copies the whistle exactly and the other gives a breathy buzz at the same pitch, length and loudness. Randomize which goes first. Keep both nests still. After both replies ask “Which bird sang it back?” Tap a nest to hear it again and press Choose to commit. On a match, the bird emerges and echoes the call. Shuffle the nests. This time the visitor buzzes twice in the same rhythm. Let both birds reply in turn, then ask the same question.
 
-On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. “Let's try two voices that sound farther apart.” Repeat the double call and both replies with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Shuffle again and ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, “Same high sound, different voices. That difference is called timbre.”
+On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. “Let's try two voices that sound farther apart.” Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, “Same high sound, different voices. That difference is called timbre.”
 
 ### 45-75 seconds
 
@@ -145,6 +147,7 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Action | Touch | Keyboard |
 | --- | --- | --- |
 | Focus and activate a nest, choice, guide or mixer control | Tap its labeled button | Tab or Shift+Tab, then Enter |
+| Audition a choice and confirm | Tap a choice to hear it, then tap Choose | Press a number key to hear the choice at that position. In the opening, 1 plays the left nest and 2 plays the right. Numbers follow screen position after every shuffle so they never reveal the match. Tab to Choose and press Enter to confirm the last choice heard. |
 | Echo the beat | Touch down on the stump | Space on the focused stump |
 | Play a keyboard note or hold it | Press and release a key | Left or Right to focus, Space to hold and release |
 | Replay or toggle slow playback | Tap Replay or Slower | R or S |
