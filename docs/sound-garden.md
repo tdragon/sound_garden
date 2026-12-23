@@ -1,0 +1,190 @@
+# Sound Garden — Learn music by ear
+
+A beginner brings a garden to life by copying its residents, then conducts a little concert. Every lesson starts with a sound and an invitation to do something with it. Give the sound a name only after the learner has listened and responded. No reading, singing or instrument experience is required.
+
+## The first two minutes
+
+These are active seconds for one possible visit at 80 beats per minute (one beat every 750 ms). Wait for the learner at every choice. Pause the script for help, replay or retries and resume at the next cue. There is no countdown. From the first challenge, offer “Again”, “Slower” and “Play with me”. The last option lets the guide demonstrate and supply any missing parts all the way through the concert. Mark those trials guided and leave independent practice available.
+
+### 0-15 seconds
+
+The garden opens silent. The guide says in a caption, “Want to hear who's here?” Show volume, mute and a large Listen leaf. On activation, play one quiet, rounded chirp and let it decay into two seconds of silence. “Comfortable? Try it again or wake the birds.” Let the player adjust the level and repeat before continuing. Nothing gets louder automatically.
+
+### 15-45 seconds
+
+“Two birds are hiding. Who made this call?” Play a clear whistle from behind the hedge. Let the player tap either nest to audition a whistle or a breathy buzz at the same pitch, length and loudness. “Choose the one that sounds like our visitor.” Confirm the selected nest with Choose. On a match, the bird emerges and echoes the call. Shuffle the nests and play the buzzy bird as the second target. Both birds settle on the branch after two matches.
+
+On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. Let the learner audition both and retry without limit. After the pair, “Same high sound, different voices. That difference is called timbre.”
+
+### 45-75 seconds
+
+“Can you walk with the beetle?” Play eight even footfalls and invite taps on the stump over the last four. “That steady step is the pulse. Now listen to the woodpecker.” Keep the soft footsteps going. Above them play **knock, knock, silence, knock** across four beats. After a four-step count-in, record the learner's four-beat echo. A tap sounds a dry click. On success the woodpecker hops onto the stump. “You left a space on step three. That's a rest.”
+
+### 75-105 seconds
+
+“Let's hear mine, then yours.” Replay the original and the attempt at half speed with the same soft steps and one empty bar between them. Preserve pitch and the actual placement of every tap. For an extra knock on beat three, say after playback, “I waited on the third step. Try leaving it empty.” For a missing last hit, “Hear how I come back after the gap?” For drift, offer footsteps alone before another echo. Name the rest after hearing the contrast. Retry at either speed or let the guide play the pattern. On a clean echo, “Can you still hear the space?” Let the player replay or go straight to the concert.
+
+### 105-120 seconds
+
+“Bring everyone in!” A tap starts a four-step count-in. Play one bar of whistle, one with the buzz added and one with the woodpecker too. In bar four, hold everyone back until a single joint hit on beat four. Let the learner tap along freely. Leave room for the last note to fade. “That's your garden. Hear it again or change a part?” Replay and Mix stay available even after a fully guided finish.
+
+## Conducting the garden
+
+Each creature owns a four-beat loop on the same clock. The whistle plays C5 on beats 1 and 4, the buzz G4 on 2 and 4, and the unpitched woodpecker knocks on 1, 2 and 4. Alternate cards move the whistle to 2 and 3, the buzz to 1 and 3, or the knocks to 1 and 3. Keep the pitches fixed, notes shorter than a beat, and the combined level within the preview ceiling. Every combination fits one bar and any simultaneous bird notes form a fourth. These pitch names are production directions, hidden in early lessons.
+
+Select a creature and audition its next pattern for one bar. Swap commits it at the next bar boundary without restarting the others. Mute silences just that part while its clock continues. Solo isolates one part, including a muted one, and leaving Solo returns to the saved mute choices. Restore clears Solo and part mutes and returns all three original patterns on the next downbeat. It preserves master mute and volume. Replay starts the current mix from beat one after a count-in. Mixing never affects mastery.
+
+## Learning path
+
+A 3–5 minute session spends 30–60 seconds recalling a due sound, 90–150 seconds on one new listening game and 60–90 seconds on a remix or performance. The opening visit can use the two-minute script followed by a minute of mixing. Stop at a phrase boundary whenever desired. Carry unfinished sets into the next visit.
+
+For every stage, count only the first unassisted response to each unfamiliar example at normal speed. Allow the stated reference and count-in, then hide solutions and turn off optional cues. Help, retries and demonstrations are practice. Replace those examples with fresh ones for assessment. Save completed trials across visits. Schedule short reviews around days 1, 3 and 7 after the first completed lesson, including guided finishes, using fresh examples each time. If overdue, give one recall round at the next visit. After a miss, compare by ear, offer the easier retry and revisit with a new example next session. Keep the remaining reviews and skip duplicate rounds on the same day.
+
+### Stage 1. Sound, silence and timbre
+
+**Mini-game:** Listen through two equal windows. Pick which contained a call, then find its maker among two auditionable nests. Try a flute-like chirp in the second window and a raspy decoy matched in pitch and duration. Name silence and timbre after the comparison.
+
+**Feedback:** Replay both windows and then the chosen voice beside the reference. Ask what changed when the pitch stayed still.
+
+**Easier retry:** Lengthen the gap and contrast a whistle with a rattle.
+
+**Mastery:** In 5 of 6 new recordings, independently locate the sound and match the voice. Randomize window and nest order separately.
+
+**Review:** Day 1, find a brief call. Day 3, distinguish two similar whistles. Day 7, do both with a new pair.
+
+### Stage 2. Pulse
+
+**Mini-game:** Follow four beetle steps and keep tapping for eight beats as the last four steps fade out. Call the steady spacing pulse after the first walk.
+
+**Feedback:** Play footsteps and recorded taps together. Point out where the taps began to run ahead or fall behind.
+
+**Easier retry:** Keep all steps audible at 70 bpm and walk for four beats.
+
+**Mastery:** On 3 of 4 unheard walks at varied tempos from 72 to 96 bpm, independently hit at least 7 of 8 beats in tolerance with no extra taps.
+
+**Review:** Day 1, follow a new walker. Day 3, continue through silence. Day 7, follow two contrasting speeds in separate walks.
+
+### Stage 3. Rhythm and rests
+
+**Mini-game:** Echo four steps of woodpecker music, such as knock, gap, knock, knock. After the echo, name the arrangement rhythm and the silent step a rest.
+
+**Feedback:** Alternate the model and the recorded bar over the same pulse. Identify one extra, missing or displaced knock.
+
+**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves.
+
+**Mastery:** Independently reproduce 4 of 5 unfamiliar four-beat patterns containing one or two rests at 80 bpm. Every hit must be in tolerance with no extras.
+
+**Review:** Day 1, move the rest. Day 3, try adjacent rests. Day 7, echo a new bar after a pulse walk.
+
+### Stage 4. Pitch and contour
+
+**Mini-game:** Hear three equal-length calls such as C4–G4–E4. Trace their path with two gestures. After listening, name pitch and offer up, down and same for each move.
+
+**Feedback:** Replay each pair, then draw the heard contour beside the learner's path.
+
+**Easier retry:** Compare just two calls a fifth apart, then add a repeated note.
+
+**Mastery:** Independently trace both moves correctly in 5 of 6 new triples including repeats and changes of direction across different starting pitches.
+
+**Review:** Day 1, hear a rise. Day 3, find a level step. Day 7, trace a new turning phrase.
+
+### Stage 5. Named notes on keys and staff
+
+**Mini-game:** Hear middle C, then a mystery tone. Explore unmarked white keys C4–G4 by ear. After the first match, reveal letter names and the treble staff. Middle C sits on the short line below it, D just above that line and E on the bottom staff line. Match E4, say or select E and place it.
+
+**Feedback:** Sound the chosen key and target, then show how the correct key and staff position share a name.
+
+**Easier retry:** Use C and D only with middle C as the audible anchor.
+
+**Mastery:** Given middle C, independently match the key, name and staff position for 8 of 10 tones in new two-note sequences with labels hidden until submission except for the name choices.
+
+**Review:** Day 1, find D from C. Day 3, place F and G. Day 7, map a fresh sequence in both directions between keys and staff.
+
+### Stage 6. Intervals
+
+**Mini-game:** Hear C4–D4 and C4–G4. Copy each leap from a supplied first key before naming the distances a major second and perfect fifth. Find the same size leap from F4.
+
+**Feedback:** Alternate both leaps from the same starting note and reveal the endpoints after the choice.
+
+**Easier retry:** Compare two ascending leaps from C with the first note sustained briefly.
+
+**Mastery:** Independently identify the size and play the endpoint of 5 of 6 unheard ascending pairs from varied roots, including both distances. Supply chromatic keys.
+
+**Review:** Day 1, copy a small step. Day 3, find a fifth from another root. Day 7, mix both sizes in a new register.
+
+### Stage 7. Major and natural minor scales
+
+**Mini-game:** Hear C–D–E–F–G–A–B–C and C–D–E♭–F–G–A♭–B♭–C. Copy the beginnings, then name major and natural minor. Listen for changes at steps 3, 6 and 7 and rebuild each octave from the supplied root.
+
+**Feedback:** Alternate the two versions of a changed degree over the root, then replay the learner's scale.
+
+**Easier retry:** Build only the first three notes from the same root before extending to five and eight.
+
+**Mastery:** Independently identify the scale and play all eight notes in order for 3 of 4 unfamiliar examples, two of each kind on new roots. Require at least one correct of each kind.
+
+**Review:** Day 1, compare thirds. Day 3, restore degrees 6 and 7. Day 7, rebuild a scale in a fresh key.
+
+### Stage 8. A familiar phrase by ear
+
+**Mini-game:** Play the opening of “Twinkle, Twinkle, Little Star” without its title or notation. Invite a hum or a keyboard echo from C4. After the attempt reveal the title and C C G G | A A G held for two beats. Ask where the big leap happened.
+
+**Feedback:** Play original and attempt at equal speed, then isolate the first differing pitch or duration.
+
+**Easier retry:** Echo two notes at a time, link one bar, then add the second.
+
+**Mastery:** Independently play 2 of 3 previously unheard two-bar variations from supplied starting keys after one hearing each. Require exact pitches, all onsets in tolerance, no extras and the final hold within one tolerance window of its intended release.
+
+**Review:** Day 1, recall the familiar opening. Day 3, start on F. Day 7, echo a new ending by ear.
+
+## Controls and listening comfort
+
+Start silent on every visit. Offer a quiet preview at 10% game volume after explicit activation. Keep a persistent volume slider, master mute and pause within reach. Use short fades and mix headroom to avoid sudden peaks. Master mute stops scored listening and leaves visual exploration available. Unmuting offers a fresh preview and count-in. Pause freezes the activity and silences playback.
+
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Focus and activate a nest, choice, guide or mixer control | Tap its labeled button | Tab or Shift+Tab, then Enter |
+| Echo the beat | Touch down on the stump | Space on the focused stump |
+| Play a keyboard note or hold it | Press and release a key | Left or Right to focus, Space to hold and release |
+| Replay or toggle slow playback | Tap Replay or Slower | R or S |
+| Pause or resume, master mute | Tap Pause or Mute | Escape or M |
+| Adjust volume | Drag slider or tap its step buttons | Arrow keys on slider |
+
+Use visible focus, large separated targets and text alongside icons. Offer captions for speech, a steady neutral pulse light and an optional vibration on each count-in beat. During questions keep nests still and captions neutral. Never mark the sounding bird, pitch direction, target taps or rests before submission. A continuous pulse cue is practice help during continuation tasks. Show comparisons only after the learner commits.
+
+## Timing and interruptions
+
+- Schedule buffered sounds on one audio clock. Every 25 ms enqueue the next 100 ms against absolute beat times. Draw from that clock. At half speed double the spacing of events, including misses, and use the original samples at their original pitch. Extend sustained tones with their sustain envelope. Slow both performances equally.
+- Timestamp pointer-down and key-down events, plus releases for held notes. Ignore key repeat and duplicate synthetic clicks. Map event timestamps to the audio clock using paired monotonic and audio time readings. Retain raw offsets and apply calibration once for judgement and comparison playback. Never snap taps to the grid.
+- Calibrate each input and output combination after a route change or on request. After four warm-up clicks collect 12 taps to a steady 80 bpm click. Estimate the combined delay from the median signed offset to the intended beats and subtract it from subsequent tap times. Check with eight more clicks. Treat fewer than ten usable calibration taps, ambiguous beat alignment or fewer than seven validation taps within tolerance as uncertain. Offer another pass or untimed mode.
+- For a beat of B = 60,000 / bpm milliseconds, allow ±15% of B (±112.5 ms at 80 bpm). Match each corrected tap to the nearest expected onset within that window once only. Unmatched hits are extras and unmatched onsets are misses. Keep the recording open through the last window plus the measured delay. For holds, judge release separately.
+- If Bluetooth delay varies, the audio clock stalls or calibration fails, suspend timing scores. Offer listening comparisons and untimed pattern entry with one knock or rest choice per step. Replay the result and save practice without awarding timed mastery or recording a failure. Let the player recalibrate or change outputs.
+- On tab hiding, audio interruption or pause, cancel queued sounds and discard the incomplete take. Preserve completed progress and the mix. On explicit return, resynchronize clocks, recheck any changed route and restart the phrase with a count-in. Use a fresh assessment item if the target was already heard.
+
+## First release
+
+Ship stages 1–3, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Keep stages 4–8, playable pitched keys, staff notation and phrase assessment for later. The first release needs no account or microphone.
+
+## Six-beginner playtest
+
+Recruit six people who have never trained by ear and cannot yet read music. Run individual visits. Start players 1 and 2 on touch with speakers, 3 on touch with Bluetooth headphones, 4 on keyboard with speakers and 5 and 6 on keyboard with Bluetooth headphones. After the opening, complete a short pulse walk and an echo lesson so all three stages have review dates. Then switch each person to the opposite input and output for a short new echo and mix. Recalibrate on each switch. Include a scripted tab interruption and a simulated variable delay during a separate practice round for each person.
+
+Say “Set the sound where you like it. Show me how you'd wake the garden.” Observe silently through the concert. Then ask “What did you hear in the gap?”, “Can you hear one bird alone and bring everyone back?” and “How would you try a different beat?” If stuck, ask “What would you try next?” Log any intervention. Count guided finishes separately. Never point to the matching nest or tap the answer.
+
+**Observation sheet** — copy one row per participant per setup. Use anonymous IDs and record actions and short quotes.
+
+| ID / visit / input / output | Preview and mute found | Active seconds to finale / help | First bird choices / rest taps / retries | Solo, restore, swap | Offset / validation hits / fallback / resume | Review result / quote |
+| --- | --- | --- | --- | --- | --- | --- |
+| ___ | ___ | ___ | ___ | ___ | ___ | ___ |
+
+Invite all six back around day 3 on their original device. Leave local progress intact. Ask “What does the garden want you to revisit?” Observe whether they find review without help. Give a fresh bird pair and two new four-beat echoes with rests. Record first attempts before offering help. Count absences and unavailable timing separately and report actual denominators.
+
+| Target | Change if missed |
+| --- | --- |
+| 6/6 find volume and mute before the first challenge | Put both beside Listen and repeat the comfort check. |
+| At least 5/6 reach the concert within 150 active seconds without facilitator help and 6/6 can finish with guidance | Shorten the first prompts and move Play with me next to Again. |
+| At least 5/6 match both birds within two tries per bird and 4/6 leave beat three empty while hitting the other three beats by the second echo | Increase timbre contrast for bird errors. For rest errors, separate the step and knock sounds more clearly. |
+| At least 5/6 solo, restore and swap unaided on the second setup | Give each action a persistent text button beside the selected creature. |
+| All 6 interruptions resume with a count-in and all 6 unstable trials avoid a timing verdict | Block release until cancellation and scoring guards pass the same scenarios again. |
+| At least 5/6 return and find review unaided and at least 4/6 match both birds and echo one new bar correctly on the first attempt | Follow up on missed visits, surface due review on entry and add a short recall round for the weaker skill. |
+
+Break down errors by setup before changing lesson difficulty. If two or more people lose timing on Bluetooth alone, retest route calibration and fallback first. Repeat affected tasks with fresh examples after changes. These are decision thresholds for a small pilot, not measured outcomes.
