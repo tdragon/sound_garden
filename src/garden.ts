@@ -84,9 +84,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   const voices = new Choices<string>(['a', 'b'])
   let phase: Phase = 'entry'
   let paused = false
+  let resumeTarget: Element | null = null
   let muted = false
   let slow = false
   let timer: number | undefined
+  let lastBeat = 0
   let countIn = 0
 
   function beat(countingIn: boolean) {
@@ -99,16 +101,22 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     if (countingIn && vibration.checked) navigator.vibrate?.(35)
   }
 
+  function beatInterval() {
+    return slow ? 1500 : 750
+  }
+
+  function tick() {
+    lastBeat = performance.now()
+    beat(countIn > 0)
+    if (countIn > 0) countIn--
+    timer = window.setTimeout(tick, beatInterval())
+  }
+
   function clock() {
-    window.clearInterval(timer)
+    window.clearTimeout(timer)
     light.getAnimations().forEach(animation => animation.cancel())
     if (phase !== 'question' || paused || help.open) return
-    const tick = () => {
-      beat(countIn > 0)
-      if (countIn > 0) countIn--
-    }
     tick()
-    timer = window.setInterval(tick, slow ? 1500 : 750)
   }
 
   function toggleLabel(id: string, name: string, icon: string) {
@@ -133,7 +141,6 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('wake').hidden = phase !== 'preview' || paused || muted
     button('again').hidden = phase === 'entry' || paused || muted
     button('slow').hidden = !question || paused
-    button('slow').setAttribute('aria-pressed', String(slow))
     button('assist').hidden = !question || paused || muted
     button('next').hidden = phase !== 'confirmed' || paused || muted
     choose.hidden = !question || paused || muted
@@ -187,7 +194,13 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
   button('slow').onclick = () => {
     slow = !slow
-    render()
+    button('slow').setAttribute('aria-pressed', String(slow))
+    const remaining = lastBeat + beatInterval() - performance.now()
+    // If the faster beat would already be past, finish the current interval.
+    if (remaining > 0) {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(tick, remaining)
+    }
     emit({ type: 'slow', value: slow })
   }
   function audition(position: Position) {
@@ -223,8 +236,13 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
   button('pause-toggle').onclick = () => {
     paused = !paused
+    if (paused) resumeTarget = document.activeElement
     countIn = paused || phase !== 'question' || muted ? 0 : 4
     render()
+    if (!paused) {
+      if (resumeTarget instanceof HTMLElement) resumeTarget.focus({ preventScroll: true })
+      resumeTarget = null
+    }
     emit({ type: 'pause', value: paused })
   }
   document.addEventListener('visibilitychange', () => {

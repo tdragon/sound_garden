@@ -10,6 +10,7 @@ declare global {
     actions: GardenAction[]
     soundStarts: number
     vibrations: number[]
+    vibrationTimes: number[]
   }
 }
 
@@ -34,11 +35,16 @@ test.beforeEach(async ({ page }) => {
     }
     window.actions = []
     window.vibrations = []
+    window.vibrationTimes = []
     document.addEventListener('garden-action', event => {
       if (event instanceof CustomEvent) window.actions.push(event.detail)
     })
     Object.defineProperty(navigator, 'vibrate', {
-      value: (ms: number) => { window.vibrations.push(ms); return true },
+      value: (duration: number) => {
+        window.vibrations.push(duration)
+        window.vibrationTimes.push(performance.now())
+        return true
+      },
     })
   })
 })
@@ -116,7 +122,32 @@ test('startup stays silent until Listen and exposes guide, residents and shortcu
   expect(await events(page)).toEqual([])
 })
 
-test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focused stump Space', async ({ page }) => {
+test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, async ({ page }) => {
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: start })
+  await page.goto('/')
+  await button(page, 'Listen').click()
+  await button(page, 'Wake the birds').click()
+  await page.getByRole('switch', { name: 'Count-in vibration' }).check()
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000))
+  const play = button(page, 'Play with me')
+  const vibrationTimes = () => page.evaluate(() => window.vibrationTimes)
+  const firstBeat = await page.evaluate(() => performance.now())
+  await play.click()
+  await page.clock.runFor(100)
+  await page.keyboard.press('s')
+  await page.clock.runFor(6000)
+  expect((await vibrationTimes()).map(time => time - firstBeat)).toEqual([0, 1500, 3000, 4500])
+
+  const secondStart = await page.evaluate(() => performance.now())
+  await play.click()
+  await page.clock.runFor(1000)
+  await page.keyboard.press('s')
+  await page.clock.runFor(3000)
+  expect((await vibrationTimes()).slice(4).map(time => time - secondStart)).toEqual([0, 1500, 2250, 3000])
+})
+
+test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focused stump Space', { tag: '@count-in' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await page.keyboard.press('Tab')
@@ -156,17 +187,21 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
   const taps = (await events(page)).filter(e => e.type === 'tap')
   expect(taps).toHaveLength(1)
   expect(taps[0]?.time).toBeGreaterThan(0)
-  await button(page, 'Space Stump').hover()
-  await page.mouse.down()
-  expect((await events(page)).filter(e => e.type === 'tap')).toHaveLength(2)
-  await page.mouse.up()
-  expect((await events(page)).filter(e => e.type === 'tap')).toHaveLength(2)
   await page.keyboard.press('Escape')
   await expect(button(page, 'Resume')).toBeVisible()
   await page.keyboard.press('r')
   await page.keyboard.press('1')
   expect((await events(page)).at(-1)).toEqual({ type: 'pause', value: true })
   await page.keyboard.press('Escape')
+  await expect(button(page, 'Space Stump')).toBeFocused()
+  const resumed = (await events(page)).length
+  await page.keyboard.press('Space')
+  expect((await events(page)).slice(resumed)).toMatchObject([{ type: 'tap', time: expect.any(Number) }])
+  await button(page, 'Space Stump').hover()
+  await page.mouse.down()
+  expect((await events(page)).filter(e => e.type === 'tap')).toHaveLength(3)
+  await page.mouse.up()
+  expect((await events(page)).filter(e => e.type === 'tap')).toHaveLength(3)
   await page.keyboard.press('m')
   await expect(button(page, 'Unmute')).toBeVisible()
   await page.keyboard.press('2')
@@ -214,7 +249,7 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
 test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
 
-  test('narrow touch layout separates targets, taps once on contact and offers count-in vibration', async ({ page }) => {
+  test('narrow touch layout separates targets, taps once on contact and offers count-in vibration', { tag: '@count-in' }, async ({ page }) => {
     await page.clock.install()
     await page.goto('/')
     await button(page, 'Increase volume').tap()
