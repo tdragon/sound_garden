@@ -1,0 +1,192 @@
+import { loadSounds, type Sound } from './sounds'
+import { ClockWatch, readClock } from './timing'
+
+export interface Cue {
+  at: number
+  sound?: Sound
+  gain?: number
+  sustain?: number
+  draw?: () => void
+}
+
+export function timeline(cues: readonly Cue[], start: number, slow: boolean) {
+  const scale = slow ? 2 : 1
+  return cues.map(cue => ({
+    ...cue, at: start + cue.at * scale,
+    sustain: cue.sustain === undefined ? undefined : cue.sustain * scale,
+  })).sort((a, b) => a.at - b.at)
+}
+
+export class Schedule {
+  private next = 0
+  private visual = 0
+  constructor(private events: Cue[]) {}
+
+  enqueue(now: number, play: (cue: Cue) => void) {
+    while (this.next < this.events.length && this.events[this.next]!.at <= now + 100) {
+      const cue = this.events[this.next++]!
+      if (cue.sound) play(cue)
+    }
+  }
+
+  draw(now: number) {
+    while (this.visual < this.events.length && this.events[this.visual]!.at <= now) {
+      this.events[this.visual++]!.draw?.()
+    }
+    return this.visual === this.events.length
+  }
+
+  cancel() { this.events = [] }
+}
+
+function fade(param: AudioParam, now: number, value: number) {
+  const current = param.value
+  param.cancelScheduledValues(now)
+  param.setValueAtTime(current, now).linearRampToValueAtTime(value, now + .008)
+}
+
+export class GardenAudio {
+  private context?: AudioContext
+  private mix?: WaveShaperNode
+  private master?: GainNode
+  private buffers?: Map<Sound, AudioBuffer>
+  private sources = new Map<AudioBufferSourceNode, GainNode>()
+  private timer?: number
+  private frame?: number
+  private schedule?: Schedule
+  private watch = new ClockWatch()
+  private lastLatency = 0
+  private volume = .1
+  private muted = false
+  private active = false
+
+  constructor(private interrupt: (reason: 'stall' | 'latency' | 'interrupted' | 'route') => void) {}
+
+  async activate() {
+    if (!this.context) {
+      const ctx = this.context = new AudioContext()
+      this.master = ctx.createGain()
+      this.master.gain.value = 0
+      this.mix = ctx.createWaveShaper()
+      // The preview reaches this ceiling. Bound even overlapping user taps before master gain.
+      this.mix.curve = Float32Array.from({ length: 201 }, (_, i) => Math.max(-.9, Math.min(.9, (i - 100) / 100)))
+      this.mix.connect(this.master).connect(ctx.destination)
+      ctx.onstatechange = () => {
+        if (ctx.state !== 'running' && this.active) this.interrupt('interrupted')
+      }
+      ctx.addEventListener('sinkchange', () => this.interrupt('route'))
+    }
+    const ctx = this.context
+    await ctx.resume()
+    this.buffers ??= await loadSounds(ctx)
+    // A resumed device can take a moment to deliver its first render quanta.
+    const first = ctx.currentTime
+    const deadline = performance.now() + 1800
+    while (ctx.state === 'running' && ctx.currentTime - first < .025 && performance.now() < deadline) {
+      await new Promise(resolve => window.setTimeout(resolve, 10))
+    }
+    if (ctx.state !== 'running') throw new Error('Audio interrupted')
+  }
+
+  synchronize() {
+    const latency = this.context!.outputLatency || 0
+    const changed = latency > 0 && this.lastLatency > 0 && Math.abs(latency - this.lastLatency) > .055
+    this.active = true
+    this.watch = new ClockWatch()
+    this.check()
+    this.level(this.volume, this.muted)
+    return changed
+  }
+
+  level(volume: number, muted: boolean) {
+    this.volume = volume
+    this.muted = muted
+    if (this.master) fade(this.master.gain, this.master.context.currentTime, muted || !this.active ? 0 : volume)
+  }
+
+  duration(sound: Sound) { return this.buffers!.get(sound)!.duration * 1000 }
+
+  reading() { return readClock(this.context!) }
+
+  check() {
+    if (!this.active) return false
+    const ctx = this.context!
+    if (ctx.outputLatency) this.lastLatency = ctx.outputLatency
+    const problem = this.watch.check(this.reading(), (ctx.outputLatency || 0) * 1000)
+    if (problem) {
+      this.interrupt(problem)
+      if (!this.active) return false
+      this.watch = new ClockWatch()
+    }
+    return true
+  }
+
+  play(cues: readonly Cue[], slow = false, start = this.reading().audio + 50) {
+    this.cancel()
+    const events = timeline(cues, start, slow)
+    const schedule = this.schedule = new Schedule(events)
+    const tick = () => {
+      if (!this.check()) return
+      schedule.enqueue(this.reading().audio, cue => this.sound(cue))
+    }
+    const draw = () => {
+      if (this.schedule !== schedule) return
+      if (!this.check()) return
+      if (schedule.draw(this.reading().audio)) {
+        if (this.schedule === schedule) window.clearInterval(this.timer)
+      } else this.frame = requestAnimationFrame(draw)
+    }
+    this.timer = window.setInterval(tick, 25)
+    tick()
+    this.frame = requestAnimationFrame(draw)
+    return start
+  }
+
+  sound({ sound, at, gain = 1, sustain }: Cue) {
+    if (!sound || !this.active || this.muted) return
+    const ctx = this.context!
+    const source = ctx.createBufferSource()
+    const envelope = ctx.createGain()
+    source.buffer = this.buffers!.get(sound)!
+    const start = at / 1000
+    const end = start + (sustain === undefined ? source.buffer.duration : sustain / 1000)
+    if (sustain && sustain > source.buffer.duration * 1000) {
+      source.loop = true
+      source.loopStart = .2
+      source.loopEnd = .4
+    }
+    envelope.gain.value = 0
+    envelope.gain.setValueAtTime(0, start)
+      .linearRampToValueAtTime(gain, start + .001)
+      .setValueAtTime(gain, end - (source.loop ? .075 : .008))
+      .linearRampToValueAtTime(0, end)
+    source.connect(envelope).connect(this.mix!)
+    source.onended = () => {
+      this.sources.delete(source)
+      source.disconnect()
+      envelope.disconnect()
+    }
+    this.sources.set(source, envelope)
+    source.start(start)
+    source.stop(end)
+  }
+
+  cancel() {
+    window.clearInterval(this.timer)
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+    this.schedule?.cancel()
+    this.schedule = undefined
+    for (const [source, envelope] of this.sources) {
+      const now = source.context.currentTime
+      fade(envelope.gain, now, 0)
+      source.stop(now + .008)
+    }
+    this.sources.clear()
+  }
+
+  pause() {
+    this.active = false
+    this.cancel()
+    this.level(this.volume, this.muted)
+  }
+}

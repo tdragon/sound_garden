@@ -1,6 +1,6 @@
 # Sound Garden
 
-A static, beginner-friendly listening game. This first ticket provides the silent garden interface and input events. Sound playback, lessons and saved progress follow in separate tickets. The garden needs no account or microphone.
+A static, beginner-friendly listening game. The garden opens silently on every visit. You can play without an account or microphone access.
 
 ## Start locally
 
@@ -15,7 +15,11 @@ Open the local URL Vite prints (usually http://127.0.0.1:5173/). Press Ctrl+C to
 
 ## Controls
 
-Select **Listen**, then **Wake the birds**. Tap a nest or press 1 or 2 to audition its current position. **Choose** confirms the last audition. Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays, S toggles slower playback, M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
+Select **Listen** to hear a quiet chirp. The first preview caps the volume at 10% and keeps any quieter setting. After two seconds of silence, adjust the level and select **Again** to hear it once more, or select **Wake the birds**. If you hear nothing, check the volume and mute controls in the garden, browser tab and device.
+
+Listen to the visitor call twice, then the left and right birds reply. When the guide asks which bird sang it back, tap a nest or press 1 or 2 to hear it again. **Choose** confirms the last audition.
+
+Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays, S toggles slower playback, M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
 
 During the four-beat **Play with me** count-in, S toggles half speed without adding a beat. Resuming restores focus to the previous control when available, so you can press Space immediately if you paused on the stump.
 

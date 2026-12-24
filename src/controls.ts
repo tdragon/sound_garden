@@ -6,6 +6,8 @@ export class Choices<T> {
 
   constructor(private pair: Pair<T>) {}
 
+  get order() { return this.pair }
+
   setPair(pair: Pair<T>) {
     this.pair = pair
     this.clear()

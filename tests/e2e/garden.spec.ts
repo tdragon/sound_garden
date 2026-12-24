@@ -7,6 +7,8 @@ const events = (page: Page) => page.evaluate(() => window.actions)
 declare global {
   interface Window {
     recordAccess: (name: string) => Promise<void>
+    outputPeak: () => number
+    previewSilence: () => number
     actions: GardenAction[]
     soundStarts: number
     vibrations: number[]
@@ -19,6 +21,7 @@ test.beforeEach(async ({ page }) => {
     window.soundStarts = 0
     for (const [prototype, method] of [
       [AudioScheduledSourceNode.prototype, 'start'],
+      [AudioBufferSourceNode.prototype, 'start'],
       [HTMLMediaElement.prototype, 'play'],
     ] as const) {
       const original = Object.getOwnPropertyDescriptor(prototype, method)
@@ -49,6 +52,93 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+// Measure the signal sent to the speakers, including master volume and mute.
+function monitorOutput() {
+  let output: AnalyserNode | undefined
+  AudioNode.prototype.connect = new Proxy(AudioNode.prototype.connect, {
+    apply(connect, source: AudioNode, args) {
+      const result = Reflect.apply(connect, source, args)
+      if (args[0] === source.context.destination) {
+        output = source.context.createAnalyser()
+        output.fftSize = 16384
+        source.connect(output)
+      }
+      return result
+    },
+  })
+  window.outputPeak = () => {
+    if (!output) return 0
+    const samples = new Float32Array(output.fftSize)
+    output.getFloatTimeDomainData(samples)
+    let peak = 0
+    for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
+    return peak
+  }
+}
+
+test('first chirp caps high entry volume, respects quieter settings and allows louder replays', async ({ page }) => {
+  await page.addInitScript(monitorOutput)
+  await page.goto('/')
+  const slider = page.getByRole('slider')
+  async function chirpPeak() {
+    let peak = 0
+    await expect.poll(async () => {
+      peak = Math.max(peak, await page.evaluate(() => window.outputPeak()))
+      return button(page, 'Again').isVisible()
+    }, { intervals: [50] }).toBe(true)
+    return peak
+  }
+  await slider.press('End')
+  await expect(slider).toHaveValue('100')
+  await button(page, 'Listen').click()
+  // The preview sample reaches the mix ceiling of 0.9 before master gain.
+  expect(await chirpPeak()).toBeCloseTo(.09, 2)
+  await expect(slider).toHaveValue('10')
+  await button(page, 'Increase volume').click()
+  await button(page, 'Again').click()
+  expect(await chirpPeak()).toBeCloseTo(.135, 2)
+  await page.reload()
+  await button(page, 'Decrease volume').click()
+  await button(page, 'Listen').click()
+  expect(await chirpPeak()).toBeCloseTo(.045, 2)
+  await expect(slider).toHaveValue('5')
+})
+
+test('early auditions cannot interrupt the visitor or either reply', async ({ page }) => {
+  await page.clock.install()
+  await page.addInitScript(() => {
+    Object.defineProperty(AudioContext.prototype, 'currentTime', { get: () => performance.now() / 1000 })
+  })
+  await page.goto('/')
+  await button(page, 'Listen').click()
+  await expect(button(page, 'Wake the birds')).toBeVisible()
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)))
+  await button(page, 'Wake the birds').click()
+  const left = button(page, '1 Left nest')
+  const right = button(page, '2 Right nest')
+  const choose = button(page, 'Choose')
+  for (let call = 0; call < 4; call++) {
+    await page.clock.fastForward(call === 0 ? 200 : 1500)
+    await page.keyboard.press('1')
+    await page.keyboard.press('2')
+    await page.locator('.right').evaluate(node => (node as HTMLButtonElement).click())
+    expect((await events(page)).filter(e => e.type === 'audition')).toEqual([])
+    await expect(left).toBeDisabled()
+    await expect(right).toBeDisabled()
+    await expect(choose).toBeDisabled()
+    expect(await page.evaluate(() => window.soundStarts)).toBe(call + 2) // includes preview
+    await expect(page.locator('#caption')).toHaveText(call < 2 ?
+      'Listen to our visitor.' : 'Now listen to the left bird, then the right.')
+  }
+  await page.clock.fastForward(650)
+  await expect(left).toBeEnabled()
+  await expect(right).toBeEnabled()
+  await expect(page.locator('#caption')).toHaveText('Which bird sang it back?')
+  await expect(choose).toBeDisabled()
+  await page.keyboard.press('1')
+  await expect(choose).toBeEnabled()
+})
+
 test('anonymous startup and activation never request microphone access or credentials', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
   try {
@@ -70,7 +160,16 @@ test('anonymous startup and activation never request microphone access or creden
       }
       block(CredentialsContainer.prototype, 'get')
       block(CredentialsContainer.prototype, 'create')
+
+      AudioBufferSourceNode.prototype.start = new Proxy(AudioBufferSourceNode.prototype.start, {
+        apply(start, source: AudioBufferSourceNode, args) {
+          const end = (args[0] ?? source.context.currentTime) + source.buffer!.duration
+          window.previewSilence = () => source.context.currentTime - end
+          return Reflect.apply(start, source, args)
+        },
+      })
     })
+    await context.addInitScript(monitorOutput)
     const page = await context.newPage()
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -83,9 +182,19 @@ test('anonymous startup and activation never request microphone access or creden
     await expect(button(page, 'Mute')).toBeVisible()
     await expect(button(page, 'Pause')).toBeVisible()
     await expect(page.locator('input:not([type=range],[type=checkbox]),audio[autoplay],video[autoplay]')).toHaveCount(0)
+    const peak = () => page.evaluate(() => window.outputPeak())
+    expect(await peak()).toBe(0)
     await button(page, 'Listen').click()
+    await expect.poll(peak, { message: 'Listen should produce a quiet chirp', intervals: [50] }).toBeGreaterThan(.005)
     await expect(page.getByText('Comfortable? Try it again or wake the birds.')).toBeVisible()
+    expect(await page.evaluate(() => window.previewSilence())).toBeGreaterThanOrEqual(2)
+    expect(await peak()).toBe(0)
+    await button(page, 'Again').click()
+    await expect.poll(peak, { message: 'Again should repeat the chirp', intervals: [50] }).toBeGreaterThan(.005)
     await button(page, 'Wake the birds').click()
+    await expect.poll(peak, { message: 'Wake should play the visitor' }).toBeGreaterThan(.005)
+    // The opening lesson finishes both replies before accepting auditions.
+    await expect(button(page, '1 Left nest')).toBeEnabled({ timeout: 8000 })
     await page.keyboard.press('1')
     await expect(button(page, 'Choose')).toBeEnabled()
     await expect(page.getByText(/sign in|log in|password|create account/i)).toHaveCount(0)
@@ -94,6 +203,30 @@ test('anonymous startup and activation never request microphone access or creden
   } finally {
     await context.close()
   }
+})
+
+test('a failed preview offers Listen again and an interrupted preview cannot unlock Wake', async ({ page }) => {
+  await page.route('**/audio/preview.wav', route => route.abort(), { times: 1 })
+  await page.goto('/')
+  const listen = button(page, 'Listen')
+  const wake = button(page, 'Wake the birds')
+  const starts = () => page.evaluate(() => window.soundStarts)
+  await listen.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Sound unavailable' })).toBeVisible()
+  await expect(listen).toBeFocused()
+  await expect(wake).toBeHidden()
+  expect(await starts()).toBe(0)
+
+  await page.keyboard.press('Enter')
+  await expect.poll(starts).toBe(1)
+  await expect(wake).toBeHidden()
+  await page.keyboard.press('m')
+  await page.keyboard.press('m')
+  await expect(listen).toBeVisible()
+  await expect(wake).toBeHidden()
+  await listen.click()
+  await expect(wake).toBeVisible()
+  expect(await starts()).toBe(2)
 })
 
 test('startup stays silent until Listen and exposes guide, residents and shortcut help', async ({ page }) => {
@@ -119,27 +252,36 @@ test('startup stays silent until Listen and exposes guide, residents and shortcu
   expect(await events(page)).toEqual([{ type: 'listen' }, { type: 'listen' }])
   await page.reload()
   await expect(button(page, 'Listen')).toBeVisible()
+  expect(await page.evaluate(() => window.soundStarts)).toBe(0)
   expect(await events(page)).toEqual([])
 })
 
 test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, async ({ page }) => {
   const start = new Date('2026-01-01T00:00:00Z')
   await page.clock.install({ time: start })
+  await page.addInitScript(() => {
+    Object.defineProperty(AudioContext.prototype, 'currentTime', { get: () => performance.now() / 1000 })
+  })
   await page.goto('/')
   await button(page, 'Listen').click()
   await button(page, 'Wake the birds').click()
   await page.getByRole('switch', { name: 'Count-in vibration' }).check()
   await page.clock.pauseAt(new Date(start.getTime() + 60_000))
+  // A controlled 100 Hz display puts every scheduled downbeat on a frame.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = draw => window.setTimeout(() => draw(performance.now()), 10)
+    window.cancelAnimationFrame = id => window.clearTimeout(id)
+  })
   const play = button(page, 'Play with me')
   const vibrationTimes = () => page.evaluate(() => window.vibrationTimes)
-  const firstBeat = await page.evaluate(() => performance.now())
+  const firstBeat = await page.evaluate(() => performance.now() + 50)
   await play.click()
-  await page.clock.runFor(100)
+  await page.clock.runFor(150)
   await page.keyboard.press('s')
   await page.clock.runFor(6000)
   expect((await vibrationTimes()).map(time => time - firstBeat)).toEqual([0, 1500, 3000, 4500])
 
-  const secondStart = await page.evaluate(() => performance.now())
+  const secondStart = await page.evaluate(() => performance.now() + 50)
   await play.click()
   await page.clock.runFor(1000)
   await page.keyboard.press('s')
@@ -167,6 +309,7 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
     await expect(button(page, name)).toBeInViewport({ ratio: 1 })
   }
   await page.keyboard.press('Enter')
+  await expect(button(page, 'Again')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(button(page, 'Wake the birds')).toBeFocused()
   await page.keyboard.press('Enter')
@@ -174,6 +317,7 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
   await page.keyboard.press('s')
   await expect(button(page, 'Slower')).toHaveAttribute('aria-pressed', 'true')
   expect((await events(page)).slice(-2)).toEqual([{ type: 'again' }, { type: 'slow', value: true }])
+  await expect(button(page, '2 Right nest')).toBeEnabled({ timeout: 13000 })
   await page.keyboard.press('2')
   await page.keyboard.press('Space')
   expect((await events(page)).some(e => e.type === 'tap')).toBe(false)
@@ -221,6 +365,7 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
     bounds: n.getBoundingClientRect().toJSON(),
   })))
   await page.evaluate(() => document.fonts.ready)
+  await expect(nests.first()).toBeEnabled({ timeout: 8000 })
   const before = await appearance()
   expect(before[0]?.bounds.x).toBeLessThan(before[1]?.bounds.x)
   expect(before.map(n => n.animation)).toEqual([0, 0])
@@ -235,7 +380,10 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
     expect((await events(page)).filter(e => e.type === 'choose')).toHaveLength(round)
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    if (!round) await button(page, 'Next pair').click()
+    if (!round) {
+      await button(page, 'Next pair').click()
+      await expect(nests.first()).toBeEnabled({ timeout: 8000 })
+    }
   }
   const actions = await events(page)
   const auditions = actions.filter(e => e.type === 'audition')
@@ -251,11 +399,14 @@ test.describe('touch', () => {
 
   test('narrow touch layout separates targets, taps once on contact and offers count-in vibration', { tag: '@count-in' }, async ({ page }) => {
     await page.clock.install()
+    await page.addInitScript(() => {
+      Object.defineProperty(AudioContext.prototype, 'currentTime', { get: () => performance.now() / 1000 })
+    })
     await page.goto('/')
     await button(page, 'Increase volume').tap()
     await expect(page.getByRole('slider')).toHaveValue('15')
-    await button(page, 'Decrease volume').tap()
     await button(page, 'Listen').tap()
+    await expect(page.getByRole('slider')).toHaveValue('10')
     await button(page, 'Wake the birds').tap()
     await page.evaluate(() => document.fonts.ready)
     const boxes = await page.locator('button:visible, footer label').evaluateAll(nodes =>
@@ -276,6 +427,7 @@ test.describe('touch', () => {
     await button(page, 'Play with me').tap()
     await page.clock.runFor(3900)
     expect(await page.evaluate(() => window.vibrations)).toEqual([35,35,35,35])
+    await page.clock.fastForward(4600)
     await button(page, 'Space Stump').tap()
     expect((await events(page)).filter(e => e.type === 'tap')).toHaveLength(1)
     await button(page, '1 Left nest').tap()
