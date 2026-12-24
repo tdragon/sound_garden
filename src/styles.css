@@ -1,0 +1,308 @@
+@font-face {
+  font-family: Fraunces;
+  src: url('@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: Nunito;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2');
+  font-weight: 200 1000;
+}
+:root {
+  font: 800 17px/1.3 Nunito, sans-serif;
+  color: #173f33;
+  background: #c1e9e9;
+  --paper: #fffcef;
+  --green: #18764b;
+  --shadow: 0 4px 0 #30543930, 0 7px 16px #2c543622;
+}
+* { box-sizing: border-box }
+body, h1, p { margin: 0 }
+.symbols { position: absolute; width: 0; height: 0 }
+main {
+  display: flow-root;
+  position: relative;
+  min-height: max(690px, 100svh);
+  overflow: clip;
+  background: linear-gradient(#98d9ee, #e1f7ed 39%, #fff5b9 55%);
+  isolation: isolate;
+}
+#landscape, .residents {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+button, label, input { cursor: pointer; touch-action: manipulation }
+button, .surface, label, h1, header, .actions, .master, .pulse, .residents span, .invitation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: none;
+  padding: 0;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 46px;
+  border-radius: 30px;
+}
+button:disabled { cursor: default }
+button:not(:disabled, .nest):active { translate: 0 2px }
+:focus-visible { outline: 4px solid #5021b0; outline-offset: 4px; box-shadow: 0 0 0 5px white }
+[hidden] { display: none !important }
+button svg[viewBox="0 0 24 24"] {
+  width: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.surface, .residents span {
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border-radius: 40px;
+}
+header {
+  position: sticky;
+  top: 4px;
+  z-index: 1;
+  margin: clamp(20px, 3.8vh, 46px) 4%;
+  justify-content: space-between;
+  gap: 12px;
+}
+h1 {
+  gap: .22em;
+  font: 850 clamp(30px, 3vw, 48px)/1 Fraunces, Georgia, serif;
+  letter-spacing: -.05em;
+  color: #144833;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .13em #fffce9;
+  text-shadow: 0 4px 0 #27482c33;
+}
+h1 svg { width: 1.13em; background: var(--paper); border-radius: 100%; padding: 3px }
+.master { gap: 14px }
+.master > * { min-height: 54px }
+.master > button { padding: 0 20px }
+.volume { padding: 0 14px 0 2px }
+.volume button { font-size: 25px; line-height: 1 }
+output { width: 2.7em; text-align: center; font-variant-numeric: tabular-nums }
+input[type=range] {
+  --level: 10%;
+  width: clamp(86px, 9vw, 160px);
+  appearance: none;
+  height: 46px;
+  margin: 0 4px;
+  background: linear-gradient(to right, var(--green) var(--level), #d5dfce var(--level)) center / 100% 7px no-repeat;
+  accent-color: var(--green);
+  border-radius: 16px;
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  width: 21px;
+  height: 21px;
+  border-radius: 100%;
+  background: var(--green);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.invitation {
+  position: absolute;
+  top: 29%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  gap: clamp(18px, 2.5vw, 42px);
+}
+#guide { width: clamp(140px, min(15vw, 27vh), 255px); border-radius: 50%; rotate: -7deg }
+#guide svg { width: 100%; overflow: visible }
+.bubble {
+  background: var(--paper);
+  border-radius: 42px;
+  box-shadow: var(--shadow), inset 0 -5px #f4eacf;
+  padding: clamp(22px, 3.6vh, 44px) clamp(30px, 3vw, 56px);
+  text-align: center;
+  position: relative;
+}
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: 42%;
+  left: -24px;
+  width: 29px;
+  height: 36px;
+  background: var(--paper);
+  clip-path: polygon(0 40%, 100% 0, 100% 100%);
+}
+#caption {
+  font: 720 clamp(26px, 2.4vw, 42px)/1.15 Fraunces, Georgia, serif;
+  letter-spacing: -.032em;
+  max-width: 26ch;
+  width: max-content;
+  margin: auto;
+  text-wrap: balance;
+}
+.actions { white-space: nowrap; gap: 12px; margin-top: clamp(16px, 2.4vh, 30px) }
+.actions:not(:has(button:not([hidden]))) { display: none }
+.actions button:not(.leaf) { padding: 0 16px; background: #e4efd7 }
+.actions [aria-pressed=true]:not(.leaf) { color: white; background: #315d40 }
+.leaf {
+  color: white;
+  padding: 0 28px;
+  background: linear-gradient(160deg,#379957,#147647 72%);
+  font-size: 20px;
+  font-weight: 900;
+  border-radius: 38px 7px 38px 7px;
+  box-shadow: 0 5px #0f5636, 0 8px 11px #2c71332b, inset 0 2px #72ba5d;
+  min-height: 54px;
+  white-space: nowrap;
+}
+#listen { min-width: 202px; min-height: 65px; font-size: 26px; gap: 13px; border-radius: 56px 8px }
+#listen::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 38px;
+  margin-left: 147px;
+  border-radius: 100% 0;
+  background: #93df7f55;
+  rotate: 18deg;
+}
+.residents button, .woodpecker, .beetle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.nest, #stump {
+  flex-direction: column;
+  gap: 0;
+  width: clamp(170px, min(22vw, 33vh), 395px);
+  border-radius: 38%;
+}
+.residents button svg { width: 100%; pointer-events: none }
+.nest { top: 58% }
+.left { left: 23% }
+.right { left: 77% }
+#stump {
+  left: 50%;
+  top: 75%;
+  width: clamp(165px, min(21vw, 30vh), 330px);
+  touch-action: none;
+}
+.residents span {
+  font-size: 18px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px 0 10px;
+  margin-top: -6px;
+  white-space: nowrap;
+}
+kbd {
+  border-radius: 10px;
+  border: 1px solid #bcc9b1;
+  border-bottom-width: 3px;
+  padding: 3px 7px;
+  min-width: 29px;
+  background: #eef2df;
+  font: 900 15px Nunito, sans-serif;
+}
+#choose { left: 50%; top: 51% }
+#choose:disabled { background: #e5edd8; color: #516652; box-shadow: 0 4px #aec099 }
+.woodpecker { top: 74%; left: 66%; width: min(11vw, 16vh); rotate: 3deg; pointer-events: none }
+.beetle { top: 79%; left: 32%; width: min(14vw, 19vh); pointer-events: none }
+footer {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 20px;
+  padding: 5px 22px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.pulse, label { gap: 10px }
+.pulse i { width: 15px; height: 15px; background: #afbcaa; border-radius: 100%; box-shadow: inset 0 2px 2px #2445332b }
+label { min-height: 46px }
+label::before, label::after { content: ''; height: 24px; width: 1px; background: #d3dcc8 }
+label::before { margin-right: 10px }
+label::after { margin-left: 10px }
+#vibrate { appearance: none; background: #c3cfba; border-radius: 24px; width: 44px; margin: 0; padding: 3px }
+#vibrate::after { display: block; content: ''; width: 19px; height: 19px; background: white; box-shadow: 0 1px 3px #344c3966; border-radius: 50% }
+#vibrate:checked { background: var(--green) }
+#vibrate:checked::after { transform: translateX(100%) }
+dialog { width: min(92vw, 460px); border: 0; padding: 30px; background: var(--paper); color: inherit; border-radius: 30px }
+dialog::backdrop { background: #0e392a88 }
+dialog h2 { font: 750 30px Fraunces, serif; margin: 0 0 14px }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px }
+dd { margin: 0; font-weight: 600 }
+dialog button { margin: 24px auto 6px }
+@media (hover: hover) {
+  button:enabled:not(.nest):hover { filter: brightness(1.055) }
+  .nest:enabled:hover span, #stump:enabled:hover span, .master button:hover, #keys:hover { color: #146b44; background: #f0ffd7 }
+}
+@media (max-width: 920px) {
+  .master { gap: 9px }
+  .master > button { padding: 0 12px }
+  header { margin-inline: 2% }
+  .woodpecker { left: 65%; top: 76% }
+}
+@media (max-width: 790px) {
+  main { min-height: max(790px,100svh) }
+  header { flex-direction: column; margin: 15px auto; gap: 15px }
+  h1 { font-size: 32px }
+  #landscape { width: max(145%, 102svh, 805px); left: 50%; transform: translateX(-50%) }
+  .invitation { top: 30.5%; gap: 14px; width: 97% }
+  .bubble { padding: 20px 14px 24px; border-radius: 28px; max-width: 69% }
+  .bubble::before { width: 20px; left: -17px; height: 26px }
+  #guide { width: min(27%, 170px) }
+  #caption { font-size: clamp(21px,5.6vw,27px); max-width: 100%; width: auto }
+  .actions { flex-wrap: wrap; margin-top: 13px; gap: 9px }
+  #wake { padding: 0 11px }
+  .actions button { font-size: 15px; padding: 0 14px; min-height: 46px }
+  .actions button:not(.leaf) { padding: 0 12px }
+  #listen { min-height: 50px; min-width: 149px; font-size: 21px; gap: 6px }
+  #listen::after { margin-left: 111px; width: 15px; height: 24px }
+  .nest { width: min(37%, 145px); top: 53.5% }
+  .left { left: 24% }
+  .right { left: 76% }
+  .residents span { min-height: 44px; font-size: 15px; gap: 5px; padding: 0 12px 0 7px; margin-top: -1px }
+  kbd { font-size: 13px; min-width: 24px }
+  #stump { width: min(41%,151px); top: 78.5% }
+  #choose { top: 65.7%; min-height: 46px; font-size: 17px }
+  .woodpecker { left: 81%; top: 75%; width: 21%; max-width: 108px }
+  .beetle { left: 15%; top: 78%; width: 25% }
+  footer { bottom: 2.5%; font-size: 14px; gap: 10px; padding: 4px 14px }
+  label, .pulse { gap: 6px }
+  label::before, label::after { margin: 0 }
+}
+@media (max-width: 520px) {
+  .bubble { padding-block: 13px 18px }
+  .actions #again { padding-inline: 8px; gap: 4px }
+  .master, .master button { gap: 6px; font-size: 14px }
+  .master > * { min-height: 46px }
+  .master > button { padding: 0 11px }
+  button svg[viewBox="0 0 24 24"] { width: 19px }
+  .volume { padding: 0 }
+  .volume button { min-width: 44px; font-size: 21px }
+  input[type=range] { width: max(58px, 100vw - 305px) }
+  output { display: none }
+  footer { width: 96%; padding-inline: 8px; gap: 8px }
+  #keys { gap: 5px }
+  #vibrate { width: 36px }
+  #vibrate::after { width: 15px; height: 15px }
+  label::before, label::after { display: none }
+  label { white-space: normal; line-height: 1.1; max-width: 117px }
+  .pulse i { width: 12px; height: 12px }
+  .pulse, label { flex-shrink: 0 }
+}
+@media (max-width: 370px) {
+  .master > button { padding-inline: 7px }
+  .master, .master button { gap: 4px }
+  footer { font-size: 13px }
+  .bubble { max-width: 74%; padding-inline: 9px }
+  #guide { width: 22% }
+  .actions { gap: 7px }
+  .actions button:not(.leaf) { padding-inline: 9px }
+}

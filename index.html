@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#b9e8ed">
+  <title>Sound Garden</title>
+  <link rel="icon" href="data:,">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="sound" d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 6q6 6 0 12"/>
+      <path id="muted" d="M3 9h4l5-4v14l-5-4H3z M16 9l6 6m-6 0 6-6"/>
+      <path id="pause" fill="currentColor" d="M6 5h3v14H6zM15 5h3v14h-3z"/>
+      <path id="play" fill="currentColor" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/>
+      <path id="replay" d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
+      <path id="keyboard" d="M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/>
+      <path id="spark" d="M0 -15 Q2 -2 11 0 Q2 2 0 15 Q-2 2 -11 0 Q-2 -2 0 -15" fill="#fffce1"/>
+      <g id="flower">
+        <path fill="currentColor" d="M-5-6C-11-24 10-25 6-6C22-20 27 3 9 3C27 12 5 24 2 8C1 27-19 18-7 5C-27 8-20-15-5-6"/>
+        <circle r="5.6" fill="#ffb534"/>
+      </g>
+      <g id="sprig">
+        <path d="M0 0q-48-7-48-44Q-9-42 0 0M3-6Q-17-62 19-80Q34-36 3-6M9 1Q30-44 61-28Q51-1 9 1" fill="currentColor"/>
+        <path d="M-31-28L-1-2M4-5l9-45M9 0l32-21" fill="none" stroke="#154933" opacity=".29" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <g id="cloud" fill="#fffef0">
+        <path d="M0 0Q-5-17 32-19Q33-62 79-47C94-107 173-104 184-34Q224-59 234-18Q286-12 271 0Z"/>
+        <rect x="287" y="-9" width="38" height="9" rx="5"/>
+      </g>
+      <linearGradient id="lawn" x2="0" y2="1">
+        <stop stop-color="#f0eb90"/><stop offset="1" stop-color="#9dcd67"/>
+      </linearGradient>
+      <linearGradient id="bush" x2="0" y2="1">
+        <stop stop-color="#83bd50"/><stop offset=".46" stop-color="#43925a"/><stop offset="1" stop-color="#276848"/>
+      </linearGradient>
+      <linearGradient id="bark" x2="0" y2="1">
+        <stop stop-color="#cb7636"/><stop offset="1" stop-color="#914623"/>
+      </linearGradient>
+      <linearGradient id="chick" x2=".3" y2="1">
+        <stop stop-color="#fff68a"/><stop offset=".6" stop-color="#ffce39"/><stop offset="1" stop-color="#ff9e26"/>
+      </linearGradient>
+      <symbol id="nest" viewBox="0 0 270 170">
+        <ellipse cx="135" cy="142" rx="120" ry="19" fill="#174930" opacity=".4"/>
+        <use href="#sprig" color="#9bd440" transform="translate(55 124) rotate(-35) scale(.8)"/>
+        <use href="#sprig" color="#86bf38" transform="translate(213 127) rotate(44) scale(.9)"/>
+        <g stroke-linecap="round" stroke-linejoin="round">
+          <path d="M30 54Q26 144 128 151Q228 157 240 52Z" fill="#975025" stroke="#753f25" stroke-width="5"/>
+          <path d="M20 46Q61 93 237 88M33 95Q176 93 250 35M38 31Q155 96 236 77M51 111Q167 140 228 97" fill="none" stroke="#bf6e31" stroke-width="9"/>
+          <ellipse cx="135" cy="55" rx="106" ry="37" fill="#ffcd69" stroke="#985226" stroke-width="5"/>
+          <ellipse cx="135" cy="57" rx="92" ry="25" fill="#804323"/>
+          <ellipse cx="135" cy="63" rx="78" ry="18" fill="#572e21"/>
+          <g fill="none">
+            <path d="M47 45Q84 11 157 22M139 26Q201 21 230 47M20 65Q83 98 225 87M36 80Q100 154 228 97M54 109Q135 126 237 71M83 135Q157 154 213 114" stroke="#da8b3c" stroke-width="9"/>
+            <path d="M33 51Q29 84 167 91M42 84Q107 122 210 93M75 115Q119 140 181 131M209 76Q231 70 237 55M156 118L204 103M45 37L74 28M93 25L122 22" stroke="#ffbf54" stroke-width="7"/>
+            <path d="M38 54Q59 80 121 82M131 92Q179 90 197 82M176 24L200 30M44 43L63 37M62 96L102 108M112 130L137 133" stroke="#ffe294" stroke-width="4"/>
+          </g>
+        </g>
+        <use href="#sprig" transform="translate(68 141) rotate(-45) scale(.61)" color="#71aa33"/>
+        <use href="#flower" transform="translate(46 123) rotate(-16) scale(.8)" color="#fffced"/>
+        <use href="#flower" transform="translate(218 126) rotate(20) scale(.57)" color="#fffced"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main>
+    <svg id="landscape" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <use href="#cloud" transform="translate(-60 266) scale(1.3)"/>
+      <use href="#cloud" transform="translate(1510 301) scale(-1.65 1.65)"/>
+      <use href="#cloud" transform="translate(347 152) scale(.58)" opacity=".72"/>
+      <use href="#cloud" transform="translate(930 188) scale(.52)" opacity=".8"/>
+      <circle cx="1157" cy="225" r="92" fill="#fffbd0" opacity=".42"/>
+      <circle cx="1157" cy="225" r="70" fill="#ffeb8c"/>
+      <use href="#cloud" transform="translate(1018 302) scale(.76)"/>
+      <path fill="#92d1b3" d="M0 310Q162 250 456 417Q618 307 877 416Q1162 240 1440 353V600H0Z"/>
+      <path fill="#badb76" d="M0 454Q342 300 711 429Q1066 342 1440 448V580H0Z"/>
+      <g id="trees"></g>
+      <path fill="#97c958" d="M0 422Q452 481 722 425T1440 436V670H0Z"/>
+      <g id="hedge" role="presentation"></g>
+      <path fill="url(#lawn)" d="M0 650Q421 640 687 598Q941 580 1440 666V900H0Z"/>
+      <path fill="#fff0a0" opacity=".6" d="M620 609Q765 568 835 606C880 631 588 627 728 677S1003 712 935 900H300Q300 768 609 704T620 609"/>
+      <g id="meadow"></g>
+      <g id="border"></g>
+    </svg>
+    <header>
+      <h1>
+        <svg viewBox="0 0 52 54" aria-hidden="true">
+          <path fill="#196345" d="M24 39V13h5v26C31 51 9 55 7 46C5 39 15 34 24 36Z"/>
+          <path fill="#318951" d="M26 26Q22 1 50 2Q49 25 26 26"/>
+          <path fill="#71ad31" d="M24 28Q2 28 1 9Q22 9 24 28"/>
+        </svg>Sound Garden
+      </h1>
+      <div class="master">
+        <div class="volume surface" role="group" aria-label="Volume">
+          <button id="quieter" aria-label="Decrease volume">−</button>
+          <input type="range" min="0" max="100" value="10" aria-label="Volume">
+          <button id="louder" aria-label="Increase volume">+</button>
+          <output aria-hidden="true">10%</output>
+        </div>
+        <button id="mute" class="surface" aria-keyshortcuts="M"><svg viewBox="0 0 24 24"><use href="#sound"/></svg><span>Mute</span></button>
+        <button id="pause-toggle" class="surface" aria-keyshortcuts="Escape"><svg viewBox="0 0 24 24"><use href="#pause"/></svg><span>Pause</span></button>
+      </div>
+    </header>
+    <section class="invitation" aria-label="Garden guide">
+      <button id="guide" aria-label="Garden guide" aria-haspopup="dialog">
+        <svg viewBox="0 0 230 206" aria-hidden="true">
+          <use href="#spark" x="30" y="46"/><use href="#spark" x="192" y="16"/>
+          <use href="#spark" transform="translate(12 67) scale(.6)"/>
+          <g fill="none" stroke="#6b4225" stroke-width="6" stroke-linecap="round">
+            <path d="M101 165l-4 23-10 5m10-5 5 8M138 166l6 21 11 1m-11-1-4 8"/>
+          </g>
+          <path fill="#f6971c" stroke="#a7541a" stroke-width="4" d="M78 141Q18 171 13 142Q13 131 36 129Q7 107 30 101L73 111M172 94Q209 52 217 70Q221 86 210 91Q227 97 212 111Q220 135 167 136Z"/>
+          <path fill="url(#chick)" stroke="#af601c" stroke-width="4" d="M46 106Q50 41 96 34Q66 9 86 6Q103 3 117 30Q126 9 140 15Q153 23 133 32Q195 41 194 106C195 191 60 205 46 106Z"/>
+          <path fill="#fff4b7" d="M80 143C83 102 172 95 179 140Q164 169 126 170Q95 170 80 143"/>
+          <path fill="#ffc030" stroke="#be7015" stroke-width="4" d="M83 107C67 95 30 66 23 83Q17 94 35 107Q16 110 33 125Q26 143 64 144Q86 146 94 128"/>
+          <path fill="none" stroke="#fff390" stroke-width="6" stroke-linecap="round" d="M68 107L35 87M70 121L46 112M69 132L52 130M81 56Q88 49 99 47"/>
+          <g fill="#382c2a">
+            <ellipse cx="111" cy="83" rx="8" ry="11"/><ellipse cx="169" cy="77" rx="7" ry="10"/>
+          </g>
+          <g fill="white"><circle cx="113" cy="79" r="3"/><circle cx="171" cy="74" r="3"/></g>
+          <g fill="#ff9162"><ellipse cx="99" cy="102" rx="13" ry="7"/><ellipse cx="179" cy="94" rx="10" ry="6"/></g>
+          <path fill="#df6527" stroke="#813e18" stroke-width="3" d="M129 92Q143 76 159 88Q148 120 129 92Z"/>
+          <path fill="#ff9423" stroke="#813e18" stroke-linejoin="round" stroke-width="3" d="M129 92Q142 74 159 88Q148 97 129 92Z"/>
+        </svg>
+      </button>
+      <div class="bubble">
+        <p id="caption" role="status">Want to hear who's here?</p>
+        <div class="actions">
+          <button class="leaf" id="listen"><svg viewBox="0 0 24 24"><use href="#play"/></svg>Listen</button>
+          <button id="again" aria-keyshortcuts="R" hidden><svg viewBox="0 0 24 24"><use href="#replay"/></svg>Again</button>
+          <button class="leaf" id="wake" hidden>Wake the birds</button>
+          <button id="slow" aria-keyshortcuts="S" aria-pressed="false" hidden>Slower</button>
+          <button id="assist" hidden>Play with me</button>
+          <button id="next" class="leaf" hidden>Next pair</button>
+        </div>
+      </div>
+    </section>
+    <section class="residents" aria-label="Garden residents">
+      <button class="nest left" aria-keyshortcuts="1" disabled>
+        <svg viewBox="0 0 270 170"><use href="#nest"/></svg>
+        <span><kbd>1</kbd>Left nest</span>
+      </button>
+      <button class="nest right" aria-keyshortcuts="2" disabled>
+        <svg viewBox="0 0 270 170"><use href="#nest"/></svg>
+        <span><kbd>2</kbd>Right nest</span>
+      </button>
+      <button id="choose" class="leaf" disabled hidden>Choose</button>
+      <button id="stump" aria-keyshortcuts="Space" disabled>
+        <svg viewBox="0 0 270 175" aria-hidden="true">
+          <ellipse cx="135" cy="144" rx="129" ry="25" fill="#639035" opacity=".5"/>
+          <use href="#sprig" color="#72aa39" transform="translate(52 130) rotate(-10) scale(.75)"/>
+          <path fill="url(#bark)" stroke="#6e381f" stroke-width="5" d="M43 40L38 102Q38 112 18 130Q5 142 44 147L75 143Q91 168 124 157Q170 174 197 150Q258 155 247 131Q229 110 227 41Z"/>
+          <path fill="#df8d43" d="M49 58L72 69Q86 89 53 130L32 137Q51 112 49 58M95 74L119 72Q113 139 94 147Q104 112 95 74M136 68L182 64L194 143Q167 133 167 105L162 131Q143 110 136 68M199 63L216 55L226 122Q207 112 199 63"/>
+          <path fill="none" stroke="#78391f" stroke-width="5" stroke-linecap="round" d="M76 71Q82 115 56 136M89 123L91 101M126 86L120 136M183 87L191 126M201 106L212 135M47 100L44 109"/>
+          <ellipse cx="135" cy="46" rx="93" ry="36" fill="#ffdf91" stroke="#78391f" stroke-width="5"/>
+          <g fill="none" stroke="#da9048" stroke-width="4">
+            <ellipse cx="135" cy="46" rx="76" ry="25"/>
+            <ellipse cx="135" cy="46" rx="53" ry="16"/>
+            <ellipse cx="135" cy="46" rx="25" ry="7"/>
+            <path d="M48 54L81 49M192 70L169 56M146 13L141 27"/>
+          </g>
+          <use href="#sprig" transform="translate(216 151) scale(.8)" color="#4d9534"/>
+          <use href="#flower" transform="translate(231 129) scale(.71)" color="#fffce2"/>
+        </svg>
+        <span><kbd>Space</kbd>Stump</span>
+      </button>
+      <svg class="woodpecker" viewBox="0 0 160 194" role="img" aria-label="Woodpecker">
+        <path d="M76 144L55 177H42M92 150L83 179H68" fill="none" stroke="#673a21" stroke-width="7" stroke-linecap="round"/>
+        <path fill="#233444" d="M75 135L150 188Q162 185 128 123L105 95Z"/>
+        <path fill="#293d4d" d="M37 73Q20 36 62 25Q111 10 110 71Q117 87 130 116Q141 165 82 164Q15 163 37 73"/>
+        <path fill="#fff1cd" d="M42 83Q21 43 58 45Q80 49 80 77L105 69Q103 84 70 98Q110 127 92 159C43 169 25 126 42 83"/>
+        <path fill="#ef4936" stroke="#992729" stroke-width="3" d="M33 49Q30 16 80 11L110 3L101 16L128 15L111 28L125 34Q98 35 94 50Q70 26 33 49Z"/>
+        <path fill="#fff0cc" d="M57 77Q91 54 100 59Q99 70 68 84Z"/>
+        <circle cx="55" cy="60" r="7" fill="#1e2732"/><circle cx="53" cy="58" r="2" fill="white"/>
+        <path fill="#ffb034" stroke="#6b3823" stroke-width="3" d="M39 64L3 78L41 81Z"/>
+        <path fill="#1c2d3b" d="M81 106Q88 76 115 93Q136 108 144 158Q93 153 81 106"/>
+        <path fill="none" stroke="#fff0d9" stroke-width="7" stroke-linecap="round" d="M94 106L103 109M110 119L119 122M104 130L116 135"/>
+      </svg>
+      <svg class="beetle" viewBox="0 0 180 95" role="img" aria-label="Beetle">
+        <path fill="none" stroke="#856631" stroke-width="3" stroke-dasharray="5 9" stroke-linecap="round" d="M4 35Q20 67 46 55T56 34Q33 40 56 67T115 67"/>
+        <g fill="none" stroke="#282637" stroke-width="4" stroke-linecap="round">
+          <path d="M109 56L100 77M126 63L122 80M143 57L153 74M159 44L169 24M149 38L148 16"/>
+          <circle cx="148" cy="16" r="2"/><circle cx="170" cy="23" r="2"/>
+          <path fill="#fc5840" d="M94 61C88 18 141 8 151 53Q137 73 94 61Z"/>
+          <path fill="#282637" d="M138 58Q135 36 153 36Q172 39 165 58Q155 71 138 58"/>
+        </g>
+        <circle cx="111" cy="41" r="6" fill="#282637"/><circle cx="130" cy="53" r="5" fill="#282637"/>
+        <circle cx="157" cy="46" r="4" fill="white"/>
+      </svg>
+    </section>
+    <footer class="surface">
+      <span class="pulse"><i></i>Pulse</span>
+      <label><input id="vibrate" type="checkbox" role="switch">Count-in vibration</label>
+      <button id="keys" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#keyboard"/></svg>Shortcuts</button>
+    </footer>
+    <dialog aria-labelledby="help-title">
+      <h2 id="help-title">Garden guide</h2>
+      <p>Start with Listen. Wake the birds, then tap either nest to hear its call. Choose confirms the last nest you heard.</p>
+      <dl>
+        <dt>Tab / Shift+Tab</dt><dd>Move focus</dd>
+        <dt>Enter</dt><dd>Activate button</dd>
+        <dt>1 / 2</dt><dd>Left / right nest</dd>
+        <dt>Space</dt><dd>Tap focused stump</dd>
+        <dt>R / S</dt><dd>Replay / slower</dd>
+        <dt>Esc / M</dt><dd>Pause / mute</dd>
+        <dt>← / →</dt><dd>Adjust volume slider</dd>
+      </dl>
+      <p>Count-in vibration works on supported devices.</p>
+      <form method="dialog"><button class="leaf">Close</button></form>
+    </dialog>
+  </main>
+</body>
+</html>

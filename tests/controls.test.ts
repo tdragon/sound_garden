@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { Choices, shortcut } from '../src/controls'
+
+describe('garden controls', () => {
+  it('auditions without committing and confirms only the latest position once', () => {
+    const choices = new Choices(['whistle', 'buzz'])
+    expect(choices.confirm()).toBeUndefined()
+    expect(choices.audition(0)).toBe('whistle')
+    expect(choices.audition(1)).toBe('buzz')
+    expect(choices.confirm()).toEqual({ position: 1, voice: 'buzz' })
+    expect(choices.confirm()).toBeUndefined()
+  })
+
+  it('resets the last audition whenever voices change positions', () => {
+    const choices = new Choices(['a', 'b'])
+    choices.audition(0)
+    choices.reverse()
+    expect(choices.confirm()).toBeUndefined()
+    expect(choices.audition(0)).toBe('b')
+    choices.setPair(['c', 'd'])
+    expect(choices.confirm()).toBeUndefined()
+    expect(choices.audition(1)).toBe('d')
+  })
+
+  it('maps shortcuts by screen position and leaves native keys alone', () => {
+    expect(['1','2','R','s','Escape','M'].map(shortcut))
+      .toEqual(['left','right','again','slow','pause-toggle','mute'])
+    for (const key of ['3', ' ', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab']) {
+      expect(shortcut(key)).toBeUndefined()
+    }
+  })
+})
