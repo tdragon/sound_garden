@@ -23,6 +23,8 @@ let counting: { remaining: number, last?: number, next: number } | undefined
 let routeChanged = false
 let returnToBird = false
 let target: Voice = 'whistle'
+let pulseFrame: number | undefined
+let pulseStart = 0
 let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' } | undefined
 let practice: { cues: Cue[], walk?: WalkRecord } | undefined
 let pattern: boolean[] | undefined
@@ -64,6 +66,7 @@ function interrupt(reason: 'stall' | 'latency' | 'interrupted' | 'route') {
 navigator.mediaDevices?.addEventListener('devicechange', () => interrupt('route'))
 
 function openSetup() {
+  stopPulse()
   interruption.endActivity()
   if (routeChanged) returnToBird = true
   routeChanged = false
@@ -78,6 +81,8 @@ function leaveSetup() {
     interruption.resume()
   } else if (garden.phase === 'visitor' || garden.phase === 'replies') {
     bird()
+  } else if (garden.phase === 'question') {
+    startPulse()
   }
 }
 
@@ -217,6 +222,28 @@ function tap(timestamp: number, method: Input) {
   if (capture?.kind !== 'calibration') audio.sound({ sound: 'click', at: reading.audio })
 }
 
+function stopPulse() {
+  if (pulseFrame !== undefined) cancelAnimationFrame(pulseFrame)
+  pulseFrame = undefined
+}
+
+// Returning from Timing skips elapsed beats and keeps the original downbeat.
+function startPulse(start?: number) {
+  if (start !== undefined) pulseStart = start
+  const interval = garden.slow ? 2 * beat : beat
+  const beatIndex = () => Math.floor((audio.reading().audio - pulseStart) / interval)
+  let lastBeat = start === undefined ? beatIndex() : -1
+  function draw() {
+    const current = beatIndex()
+    if (current > lastBeat) {
+      lastBeat = current
+      garden.beat(false)
+    }
+    pulseFrame = requestAnimationFrame(draw)
+  }
+  draw()
+}
+
 function startBird(voice: Voice, count = false) {
   target = voice
   interruption.phrase(restartBird)
@@ -231,6 +258,7 @@ function restartBird(fresh: boolean) {
 }
 
 function bird(count = false, progress?: typeof counting) {
+  stopPulse()
   const [left, right] = garden.beginCalls()
   const interval = garden.slow ? 2 * beat : beat
   const now = audio.reading().audio
@@ -252,6 +280,7 @@ function bird(count = false, progress?: typeof counting) {
     { at, sound: target, sustain: 600, draw() {
       counting = undefined
       interruption.heardTarget()
+      startPulse(start + remaining * interval)
     } },
     { at: at + 2 * beat, sound: target, sustain: 600 },
     { at: at + 3 * beat, draw: garden.replies },
@@ -295,6 +324,7 @@ function handle(action: GardenAction) {
     case 'mute':
     case 'pause':
       if (action.value) {
+        stopPulse()
         interruption.pause()
         setup.close()
         clearTake()
@@ -313,6 +343,7 @@ function handle(action: GardenAction) {
       audio.cancel()
       interruption.endActivity()
       clearTake()
+      if (!garden.muted && garden.phase === 'question' && pulseFrame === undefined) startPulse()
       break
     case 'tap':
       if (garden.muted || garden.paused) return
@@ -336,6 +367,7 @@ function handle(action: GardenAction) {
       audio.play([{ at: 0, sound: action.voice, sustain: action.voice === 'rattle' ? undefined : 600 }], garden.slow)
       break
     case 'choose':
+      stopPulse()
       interruption.complete()
       audio.cancel()
       break

@@ -369,23 +369,23 @@ async function waitingQuestion(page: Page) {
   return flashes
 }
 
-test('question stays unlit before and after a practice walk', async ({ page }) => {
+test('Timing suspends the question pulse and returns to its beat after a practice walk', async ({ page }) => {
   const flashes = await waitingQuestion(page)
   await page.click('#timing')
   await advance(page, 1000)
-  expect(await flashes()).toEqual([])
+  expect(await flashes()).toHaveLength(8)
   await page.click('#walk')
   await advance(page, 6300)
-  const practice = await flashes()
-  expect(practice).toEqual(Array.from({ length: 8 }, (_, i) => i * 750))
+  expect((await flashes()).slice(8)).toEqual(Array.from({ length: 8 }, (_, i) => 6400 + i * 750))
   await page.getByText('Back to garden').click()
   await advance(page, 900)
-  expect(await flashes()).toEqual(practice)
+  const resumed = await flashes()
+  expect(resumed.slice(16)).toEqual([17 * 750, 18 * 750])
   await page.click('#mute')
   await page.click('#guide')
   await page.keyboard.press('Escape')
   await advance(page, 1500)
-  expect(await flashes()).toEqual(practice)
+  expect(await flashes()).toEqual(resumed)
 })
 
 test('pausing a practice walk keeps the waiting question locked until practice ends', async ({ page }) => {
@@ -415,7 +415,9 @@ test('pausing a practice walk keeps the waiting question locked until practice e
   await expect(page.locator('#choose')).toBeDisabled()
   await advance(page, 1500)
   expect(await plays(page)).toHaveLength(before + 8)
-  expect(await flashes()).toHaveLength(count)
+  const resumed = (await flashes()).slice(count)
+  expect(resumed).toHaveLength(2)
+  expect(resumed.map(time => time % 750)).toEqual([0, 0])
 })
 
 test('closing Timing during the replies restarts the calls before allowing auditions', async ({ page }) => {

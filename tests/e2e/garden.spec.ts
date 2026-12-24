@@ -339,18 +339,20 @@ test('resuming a question locks both nests through slow activation, count-in and
   await expect(choose).toBeDisabled()
 })
 
-test('no steady pulse during bird calls, waiting or nest auditions', async ({ page }) => {
+test('neutral pulse continues through Wake, quiet beats and nest auditions', async ({ page }) => {
   await prepareBeatClock(page)
-  const flashes = () => page.evaluate(() => window.pulseTimes)
+  const firstBeat = await page.evaluate(() => performance.now() + 50)
+  const flashes = () => page.evaluate(start => window.pulseTimes.map(t => t - start), firstBeat)
   await button(page, 'Wake the birds').click()
   await page.clock.runFor(6100)
   await button(page, '1 Left nest').click()
   await page.clock.runFor(1500)
-  expect(await flashes()).toEqual([])
+  const expected = Array.from({ length: 11 }, (_, i) => i * 750)
+  expect(await flashes()).toEqual(expected)
   expect(await page.evaluate(() => window.vibrations)).toEqual([])
   await button(page, 'Choose').click()
   await page.clock.runFor(1500)
-  expect(await flashes()).toEqual([])
+  expect(await flashes()).toEqual(expected)
 })
 
 test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, async ({ page }) => {
@@ -365,7 +367,7 @@ test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, asy
   await page.clock.runFor(7500)
   expect((await vibrationTimes()).map(time => time - firstBeat)).toEqual([0, 1500, 3000, 4500])
   expect(await page.evaluate(start => window.pulseTimes.map(t => t - start), firstBeat))
-    .toEqual([0, 1500, 3000, 4500])
+    .toEqual([0, 1500, 3000, 4500, 6000, 7500])
 
   const secondStart = await page.evaluate(() => performance.now() + 50)
   await play.click()
@@ -375,8 +377,8 @@ test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, asy
   expect((await vibrationTimes()).slice(4).map(time => time - secondStart)).toEqual([0, 1500, 2250, 3000])
   await button(page, 'Pause').click()
   await page.clock.runFor(1500)
-  expect(await page.evaluate(start => window.pulseTimes.slice(4).map(t => t - start), secondStart))
-    .toEqual([0, 1500, 2250, 3000])
+  expect(await page.evaluate(start => window.pulseTimes.slice(6).map(t => t - start), secondStart))
+    .toEqual([0, 1500, 2250, 3000, 3750, 4500])
 })
 
 test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focused stump Space', { tag: '@count-in' }, async ({ page }) => {
