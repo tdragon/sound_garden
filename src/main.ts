@@ -1,36 +1,220 @@
 import './styles.css'
 import { GardenAudio, type Cue } from './audio'
+import { beat, Calibration, total, warmups } from './calibration'
 import { mountGarden, type GardenAction } from './garden'
 import { Interruption } from './interruption'
+import { Take, type WalkRecord } from './scoring'
+import { audioTime, captureEnd, type Input } from './timing'
 import type { Voice } from './sounds'
 
+const setup = document.querySelector<HTMLDialogElement>('#setup')!
+const status = document.querySelector('#timing-status')!
+const input = document.querySelector<HTMLSelectElement>('#input-route')!
+const output = document.querySelector<HTMLSelectElement>('#output-route')!
+const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
+const calibration = new Calibration('pointer', 'speakers')
 const garden = mountGarden(handle)
-const audio = new GardenAudio(() => garden.pause())
+const audio = new GardenAudio(interrupt)
 const interruption = new Interruption(audio)
-const beat = 750
+const varied = "The timing varied. Let's listen together. Try a practice walk, then compare speakers and Bluetooth with the same input. Tapping or playback can vary."
 let volume = .1
 let needsCount = false
 let counting: { remaining: number, last?: number, next: number } | undefined
+let routeChanged = false
+let returnToBird = false
 let target: Voice = 'whistle'
-let pulseFrame: number | undefined
+let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' } | undefined
+let practice: { cues: Cue[], walk?: WalkRecord } | undefined
+let pattern: boolean[] | undefined
 
-function stopPulse() {
-  if (pulseFrame !== undefined) cancelAnimationFrame(pulseFrame)
-  pulseFrame = undefined
+function steps(count: number, countingIn = false, interval = beat): Cue[] {
+  return Array.from({ length: count }, (_, i) => ({
+    at: i * interval, sound: 'step', draw: () => garden.beat(countingIn),
+  }))
 }
 
-// Auditions replace the sound schedule, but the question keeps its original beat.
-function startPulse(start: number, interval: number) {
-  let lastBeat = -1
-  function draw() {
-    const current = Math.floor((audio.reading().audio - start) / interval)
-    if (current > lastBeat) {
-      lastBeat = current
-      garden.beat(false)
-    }
-    pulseFrame = requestAnimationFrame(draw)
+function clearTake() {
+  counting = undefined
+  capture = undefined
+  pattern = undefined
+  button('knock').hidden = button('rest').hidden = true
+  // Keep the activity over its underlying question until audio restarts.
+  if (!garden.paused) garden.activity('')
+}
+
+function interrupt(reason: 'stall' | 'latency' | 'interrupted' | 'route') {
+  if (reason === 'latency' && calibration.uncertain && capture?.kind !== 'calibration') {
+    calibration.suspend()
+    status.textContent = varied + ' Two consistent checks are needed.'
+    return
   }
-  draw()
+  if (reason !== 'interrupted') {
+    routeChanged = true
+    if (reason === 'route') {
+      calibration.change(calibration.input, calibration.output)
+      status.textContent = 'Check timing again for this setup.'
+    } else {
+      calibration.suspend()
+      status.textContent = varied + ' Two consistent checks are needed.'
+    }
+  }
+  if (garden.phase !== 'entry' && !garden.muted) garden.pause()
+}
+
+navigator.mediaDevices?.addEventListener('devicechange', () => interrupt('route'))
+
+function openSetup() {
+  interruption.endActivity()
+  if (routeChanged) returnToBird = true
+  routeChanged = false
+  audio.cancel()
+  clearTake()
+  setup.showModal()
+}
+
+function leaveSetup() {
+  if (returnToBird) {
+    returnToBird = false
+    interruption.resume()
+  } else if (garden.phase === 'visitor' || garden.phase === 'replies') {
+    bird()
+  }
+}
+
+setup.querySelector('form')!.onsubmit = leaveSetup
+setup.oncancel = leaveSetup
+
+function changeRoute() {
+  const sink = output.value === 'speakers' || output.value === 'bluetooth' ? output.value : 'other'
+  calibration.change(input.value === 'keyboard' ? 'keyboard' : 'pointer', sink)
+  status.textContent = calibration.uncertain ? varied + ' Repeat two consistent checks.' :
+    'Check timing for this setup. Practice is always available.'
+}
+
+input.onchange = output.onchange = changeRoute
+
+function startCalibration() {
+  setup.close()
+  garden.activity('Listen for four clicks.')
+  interruption.startActivity(startCalibration)
+  const taps: number[] = []
+  const clicks: Cue[] = Array.from({ length: total }, (_, i) => ({
+    at: i * beat, sound: 'click',
+    draw() {
+      garden.beat(i < warmups)
+      if (i === warmups - 1) garden.activity('Tap along from the next click.')
+    },
+  }))
+  capture = { record: time => taps.push(time), kind: 'calibration' }
+  const start = audio.play([...clicks, {
+    at: captureEnd((total - 1) * beat, beat, beat / 2),
+    draw() {
+      const result = calibration.finish(start, taps)
+      status.textContent = result.correction !== undefined ? 'Timing ready for this setup.' :
+        result.valid ? 'One more consistent check on this setup will confirm the timing.' :
+        varied + ' Repeat two consistent checks or play untimed.'
+      const comparison = calibration.compareOutputs()
+      if (comparison) status.textContent += ' ' + comparison
+      openSetup()
+    },
+  }])
+}
+button('calibrate').onclick = startCalibration
+
+function savePractice(cues: Cue[], walk?: WalkRecord) {
+  practice = { cues, walk }
+  button('replay-practice').hidden = false
+  if (walk?.score) document.dispatchEvent(new CustomEvent('garden-walk', { detail: walk }))
+  document.dispatchEvent(new CustomEvent('garden-practice', { detail: cues.map(({ at, sound }) => ({ at, sound })) }))
+}
+
+function replayPractice() {
+  if (!practice) return
+  setup.close()
+  interruption.startActivity(replayPractice)
+  garden.activity('Listen to your steps.')
+  const scale = beat / (practice.walk?.beat ?? beat)
+  const cues = practice.cues.map(cue => ({ ...cue, at: cue.at * scale + 4 * beat }))
+  audio.play([...steps(4, true), ...cues, {
+    at: Math.max(...cues.map(cue => cue.at)) + beat,
+    draw: openSetup,
+  }], garden.slow)
+}
+button('replay-practice').onclick = replayPractice
+
+function walk() {
+  setup.close()
+  garden.activity('Listen for four steps.')
+  interruption.startActivity(walk)
+  const interval = garden.slow ? 2 * beat : beat
+  const delay = calibration.correction
+  const model = steps(4, false, interval)
+  const response = model.map(cue => ({ ...cue, at: cue.at + 4 * interval }))
+  const cues = [...steps(4, true, interval), ...response]
+  cues[3]!.draw = () => {
+    garden.beat(true)
+    garden.activity('Tap the next four steps.')
+  }
+  const start = audio.play([...cues, {
+    at: 8 * interval + Math.max(0, delay ?? 0),
+    draw() {
+      const result = take.finish(audio.reading().audio)
+      if (!result) return
+      savePractice([...model, ...result.comparison], { beat: interval, delay, onsets, score: result.score })
+      openSetup()
+    },
+  }])
+  const onsets = response.map(cue => start + cue.at)
+  const take = new Take(onsets, interval, delay, onsets[3]! + interval / 2)
+  capture = {
+    kind: 'walk',
+    record(time) {
+      if (time >= onsets[0]! - interval / 2) take.tap(time)
+    }
+  }
+}
+button('walk').onclick = walk
+
+function untimed() {
+  setup.close()
+  pattern = []
+  interruption.startActivity(untimed)
+  garden.activity('Step 1 of 4')
+  button('knock').hidden = button('rest').hidden = false
+  button('knock').focus()
+}
+button('untimed').onclick = untimed
+
+function enter(knock: boolean) {
+  if (!pattern) return
+  pattern.push(knock)
+  if (pattern.length === 4) {
+    savePractice([...steps(4), ...pattern.flatMap((hit, i): Cue[] => hit ? [{ at: i * beat, sound: 'knock' }] : [])])
+    clearTake()
+    replayPractice()
+  } else {
+    garden.activity(`Step ${pattern.length + 1} of 4`)
+    button(knock ? 'knock' : 'rest').focus()
+    if (knock) audio.sound({ at: audio.reading().audio, sound: 'knock' })
+  }
+}
+button('knock').onclick = () => enter(true)
+button('rest').onclick = () => enter(false)
+
+function tap(timestamp: number, method: Input) {
+  if (!audio.check()) return
+  const reading = audio.reading()
+  if (method !== calibration.input) {
+    input.value = method
+    changeRoute()
+    if (capture) {
+      openSetup()
+      return
+    }
+  }
+  const raw = audioTime(timestamp, reading)
+  capture?.record(raw)
+  if (capture?.kind !== 'calibration') audio.sound({ sound: 'click', at: reading.audio })
 }
 
 function startBird(voice: Voice, count = false) {
@@ -47,7 +231,6 @@ function restartBird(fresh: boolean) {
 }
 
 function bird(count = false, progress?: typeof counting) {
-  stopPulse()
   const [left, right] = garden.beginCalls()
   const interval = garden.slow ? 2 * beat : beat
   const now = audio.reading().audio
@@ -56,20 +239,19 @@ function bird(count = false, progress?: typeof counting) {
   const remaining = progress?.remaining ?? (count ? 4 : 0)
   const at = remaining * beat
   counting = count ? { remaining, next: start, last: progress?.last } : undefined
-  const lead = Array.from({ length: remaining }, (_, i): Cue => ({
-    at: i * beat, sound: 'step',
-    draw() {
+  const lead = steps(remaining, true)
+  lead.forEach((cue, i) => {
+    cue.draw = () => {
       const last = start + i * interval
       counting = { remaining: remaining - i - 1, last, next: last + interval }
       garden.beat(true)
-    },
-  }))
+    }
+  })
   audio.play([
     ...lead,
     { at, sound: target, sustain: 600, draw() {
       counting = undefined
       interruption.heardTarget()
-      startPulse(start + remaining * interval, interval)
     } },
     { at: at + 2 * beat, sound: target, sustain: 600 },
     { at: at + 3 * beat, draw: garden.replies },
@@ -80,12 +262,22 @@ function bird(count = false, progress?: typeof counting) {
 }
 
 function activate(preview: boolean) {
-  void interruption.activate(() => {
+  void interruption.activate(changed => {
+    if (changed) {
+      calibration.change(calibration.input, calibration.output)
+      routeChanged = true
+      status.textContent = 'Check timing again for this setup.'
+    }
     if (preview) {
       audio.play([{ at: 0, sound: 'preview' }, {
         at: audio.duration('preview') + 2000,
-        draw: garden.previewReady,
+        draw() {
+          garden.previewReady()
+          if (routeChanged) openSetup()
+        },
       }])
+    } else if (routeChanged) {
+      openSetup()
     } else {
       interruption.resume()
       garden.restoreFocus()
@@ -103,23 +295,28 @@ function handle(action: GardenAction) {
     case 'mute':
     case 'pause':
       if (action.value) {
-        stopPulse()
         interruption.pause()
-        counting = undefined
+        setup.close()
+        clearTake()
         if (action.type === 'mute') {
+          returnToBird = false
           needsCount = true
           interruption.complete()
         }
       } else if (action.type === 'mute') audio.level(volume, false)
       else if (!garden.muted && garden.phase !== 'entry') activate(false)
       break
+    case 'timing':
+      openSetup()
+      break
     case 'help':
       audio.cancel()
-      counting = undefined
+      interruption.endActivity()
+      clearTake()
       break
     case 'tap':
       if (garden.muted || garden.paused) return
-      if (audio.check()) audio.sound({ sound: 'click', at: audio.reading().audio })
+      tap(action.time, action.input)
       break
     case 'wake':
       startBird('whistle', needsCount)
@@ -139,7 +336,6 @@ function handle(action: GardenAction) {
       audio.play([{ at: 0, sound: action.voice, sustain: action.voice === 'rattle' ? undefined : 600 }], garden.slow)
       break
     case 'choose':
-      stopPulse()
       interruption.complete()
       audio.cancel()
       break

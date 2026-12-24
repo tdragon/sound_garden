@@ -41,26 +41,32 @@ export function shortcut(key: string) {
   }
 }
 
-export function bindInputs(stump: HTMLButtonElement, tap: (time: number) => void) {
+export function bindInputs(stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void) {
+  // A physical tap may also send a zero-detail click. Only filter its immediate echo.
+  let lastPhysicalTap = -Infinity
+  function physicalTap(event: Event, input: 'pointer' | 'keyboard') {
+    lastPhysicalTap = performance.now()
+    tap(event.timeStamp, input)
+  }
+  stump.addEventListener('click', event => {
+    if (event.detail !== 0 || stump.disabled || performance.now() - lastPhysicalTap < 100) return
+    tap(event.timeStamp, 'keyboard')
+  })
   stump.addEventListener('pointerdown', event => {
     if (event.isPrimary && event.button === 0 && !stump.disabled) {
       stump.focus({ preventScroll: true })
-      tap(event.timeStamp)
+      physicalTap(event, 'pointer')
     }
-  })
-  // Native keyboard and assistive activation can also produce a click.
-  stump.addEventListener('click', event => {
-    if (event.detail === 0 && !stump.disabled) tap(event.timeStamp)
   })
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
         document.querySelector('dialog[open]')) return
     const id = shortcut(event.key)
-    const onStump = event.target === stump && event.key === ' '
+    const onStump = event.target === stump && (event.key === ' ' || event.key === 'Enter')
     if (!id && !onStump && !(event.repeat && event.key === 'Enter')) return
     event.preventDefault()
     if (event.repeat) return
-    if (onStump && !stump.disabled) tap(event.timeStamp)
+    if (onStump && !stump.disabled) physicalTap(event, 'keyboard')
     if (id) {
       const button = document.querySelector<HTMLButtonElement>(`#${id}, .nest.${id}`)
       if (button && !button.hidden && !button.disabled) {

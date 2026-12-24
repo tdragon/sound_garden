@@ -128,6 +128,8 @@
         <p id="caption" role="status">Want to hear who's here?</p>
         <div class="actions">
           <button class="leaf" id="listen"><svg viewBox="0 0 24 24"><use href="#play"/></svg>Listen</button>
+          <button id="knock" hidden>Knock</button>
+          <button id="rest" hidden>Rest</button>
           <button id="again" aria-keyshortcuts="R" hidden><svg viewBox="0 0 24 24"><use href="#replay"/></svg>Again</button>
           <button class="leaf" id="wake" hidden>Wake the birds</button>
           <button id="slow" aria-keyshortcuts="S" aria-pressed="false" hidden>Slower</button>
@@ -192,8 +194,32 @@
     <footer class="surface">
       <span class="pulse"><i></i>Pulse</span>
       <label><input id="vibrate" type="checkbox" role="switch">Count-in vibration</label>
-      <button id="keys" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#keyboard"/></svg>Shortcuts</button>
+      <button id="timing" aria-haspopup="dialog" hidden>Timing</button>
+      <button id="keys" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#keyboard"/></svg><span>Shortcuts</span></button>
     </footer>
+    <dialog id="setup" aria-labelledby="timing-title">
+      <h2 id="timing-title">Tap timing</h2>
+      <p id="timing-status" role="status">Check timing before scored walks.</p>
+      <div class="routes">
+        <select id="input-route" aria-label="Tap with">
+          <option value="pointer">Touch or mouse</option>
+          <option value="keyboard">Keyboard</option>
+        </select>
+        <select id="output-route" aria-label="Listening on">
+          <option value="speakers">Speakers</option>
+          <option value="bluetooth">Bluetooth</option>
+          <option value="other">Other output</option>
+        </select>
+      </div>
+      <p>Choose your current setup. Listen for four clicks, then tap the stump with each click until they stop. On a keyboard use Space.</p>
+      <div class="timing-actions">
+        <button id="calibrate" class="leaf">Calibrate</button>
+        <button id="walk">Practice walk</button>
+        <button id="untimed">Untimed pattern</button>
+        <button id="replay-practice" hidden>Replay practice</button>
+      </div>
+      <form method="dialog"><button>Back to garden</button></form>
+    </dialog>
     <dialog aria-labelledby="help-title">
       <h2 id="help-title">Garden guide</h2>
       <p>Press Listen to hear a quiet chirp. No microphone or sign-in needed. Adjust the volume and press Again to try it once more.</p>
