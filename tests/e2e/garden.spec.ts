@@ -13,6 +13,7 @@ declare global {
     soundStarts: number
     vibrations: number[]
     vibrationTimes: number[]
+    pulseTimes: number[]
   }
 }
 
@@ -256,7 +257,7 @@ test('startup stays silent until Listen and exposes guide, residents and shortcu
   expect(await events(page)).toEqual([])
 })
 
-test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, async ({ page }) => {
+async function prepareBeatClock(page: Page) {
   const start = new Date('2026-01-01T00:00:00Z')
   await page.clock.install({ time: start })
   await page.addInitScript(() => {
@@ -264,29 +265,63 @@ test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, asy
   })
   await page.goto('/')
   await button(page, 'Listen').click()
-  await button(page, 'Wake the birds').click()
+  await expect(button(page, 'Wake the birds')).toBeVisible()
   await page.getByRole('switch', { name: 'Count-in vibration' }).check()
   await page.clock.pauseAt(new Date(start.getTime() + 60_000))
-  // A controlled 100 Hz display puts every scheduled downbeat on a frame.
+  // A controlled 20 Hz display puts every scheduled downbeat on a frame.
   await page.evaluate(() => {
-    window.requestAnimationFrame = draw => window.setTimeout(() => draw(performance.now()), 10)
+    window.requestAnimationFrame = draw => window.setTimeout(() => draw(performance.now()), 50)
     window.cancelAnimationFrame = id => window.clearTimeout(id)
+    window.pulseTimes = []
+    const light = document.querySelector<HTMLElement>('.pulse i')!
+    const animate = light.animate.bind(light)
+    light.animate = (...args) => {
+      window.pulseTimes.push(performance.now())
+      return animate(...args)
+    }
   })
+}
+
+test('neutral pulse continues through Wake, quiet beats and nest auditions', async ({ page }) => {
+  await prepareBeatClock(page)
+  const firstBeat = await page.evaluate(() => performance.now() + 50)
+  const flashes = () => page.evaluate(start => window.pulseTimes.map(t => t - start), firstBeat)
+  await button(page, 'Wake the birds').click()
+  await page.clock.runFor(6100)
+  await button(page, '1 Left nest').click()
+  await page.clock.runFor(1500)
+  const expected = Array.from({ length: 11 }, (_, i) => i * 750)
+  expect(await flashes()).toEqual(expected)
+  expect(await page.evaluate(() => window.vibrations)).toEqual([])
+  await button(page, 'Choose').click()
+  await page.clock.runFor(1500)
+  expect(await flashes()).toEqual(expected)
+})
+
+test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, async ({ page }) => {
+  await prepareBeatClock(page)
+  await button(page, 'Wake the birds').click()
   const play = button(page, 'Play with me')
   const vibrationTimes = () => page.evaluate(() => window.vibrationTimes)
   const firstBeat = await page.evaluate(() => performance.now() + 50)
   await play.click()
   await page.clock.runFor(150)
   await page.keyboard.press('s')
-  await page.clock.runFor(6000)
+  await page.clock.runFor(7500)
   expect((await vibrationTimes()).map(time => time - firstBeat)).toEqual([0, 1500, 3000, 4500])
+  expect(await page.evaluate(start => window.pulseTimes.map(t => t - start), firstBeat))
+    .toEqual([0, 1500, 3000, 4500, 6000, 7500])
 
   const secondStart = await page.evaluate(() => performance.now() + 50)
   await play.click()
   await page.clock.runFor(1000)
   await page.keyboard.press('s')
-  await page.clock.runFor(3000)
+  await page.clock.runFor(3750)
   expect((await vibrationTimes()).slice(4).map(time => time - secondStart)).toEqual([0, 1500, 2250, 3000])
+  await button(page, 'Pause').click()
+  await page.clock.runFor(1500)
+  expect(await page.evaluate(start => window.pulseTimes.slice(6).map(t => t - start), secondStart))
+    .toEqual([0, 1500, 2250, 3000, 3750, 4500])
 })
 
 test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focused stump Space', { tag: '@count-in' }, async ({ page }) => {

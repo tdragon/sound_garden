@@ -12,6 +12,26 @@ let volume = .1
 let needsCount = false
 let counting: { remaining: number, last?: number, next: number } | undefined
 let target: Voice = 'whistle'
+let pulseFrame: number | undefined
+
+function stopPulse() {
+  if (pulseFrame !== undefined) cancelAnimationFrame(pulseFrame)
+  pulseFrame = undefined
+}
+
+// Auditions replace the sound schedule, but the question keeps its original beat.
+function startPulse(start: number, interval: number) {
+  let lastBeat = -1
+  function draw() {
+    const current = Math.floor((audio.reading().audio - start) / interval)
+    if (current > lastBeat) {
+      lastBeat = current
+      garden.beat(false)
+    }
+    pulseFrame = requestAnimationFrame(draw)
+  }
+  draw()
+}
 
 function startBird(voice: Voice, count = false) {
   target = voice
@@ -27,6 +47,7 @@ function restartBird(fresh: boolean) {
 }
 
 function bird(count = false, progress?: typeof counting) {
+  stopPulse()
   const [left, right] = garden.beginCalls()
   const interval = garden.slow ? 2 * beat : beat
   const now = audio.reading().audio
@@ -48,6 +69,7 @@ function bird(count = false, progress?: typeof counting) {
     { at, sound: target, sustain: 600, draw() {
       counting = undefined
       interruption.heardTarget()
+      startPulse(start + remaining * interval, interval)
     } },
     { at: at + 2 * beat, sound: target, sustain: 600 },
     { at: at + 3 * beat, draw: garden.replies },
@@ -81,6 +103,7 @@ function handle(action: GardenAction) {
     case 'mute':
     case 'pause':
       if (action.value) {
+        stopPulse()
         interruption.pause()
         counting = undefined
         if (action.type === 'mute') {
@@ -116,6 +139,7 @@ function handle(action: GardenAction) {
       audio.play([{ at: 0, sound: action.voice, sustain: action.voice === 'rattle' ? undefined : 600 }], garden.slow)
       break
     case 'choose':
+      stopPulse()
       interruption.complete()
       audio.cancel()
       break
