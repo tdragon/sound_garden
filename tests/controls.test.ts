@@ -11,12 +11,12 @@ describe('garden controls', () => {
     expect(choices.confirm()).toBeUndefined()
   })
 
-  it('resets the last audition whenever voices change positions', () => {
+  it('resets the last audition even when a new pair keeps the same order', () => {
     const choices = new Choices(['a', 'b'])
     choices.audition(0)
-    choices.reverse()
+    choices.setPair(['a', 'b'])
     expect(choices.confirm()).toBeUndefined()
-    expect(choices.audition(0)).toBe('b')
+    expect(choices.audition(0)).toBe('a')
     choices.setPair(['c', 'd'])
     expect(choices.confirm()).toBeUndefined()
     expect(choices.audition(1)).toBe('d')

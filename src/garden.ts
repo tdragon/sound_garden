@@ -163,13 +163,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
 
   button('listen').onclick = preview
-  button('wake').onclick = () => {
-    showPair(Math.random() < .5 ? ['whistle', 'buzz'] : ['buzz', 'whistle'])
-    emit({ type: 'wake' })
-  }
-  button('next').onclick = () => {
-    voices.reverse()
-    emit({ type: 'next' })
+  for (const type of ['wake', 'next'] as const) {
+    button(type).onclick = () => {
+      showPair(Math.random() < .5 ? ['whistle', 'buzz'] : ['buzz', 'whistle'])
+      emit({ type })
+    }
   }
   button('again').onclick = () => {
     if (phase === 'preview') preview()
@@ -210,7 +208,10 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     voices.clear()
     choose.disabled = true
     notice = ''
-    if (!muted) phase = 'entry'
+    if (!muted) {
+      firstPreview = true
+      phase = 'entry'
+    }
     render()
     emit({ type: 'mute', value: muted })
   }
@@ -221,6 +222,9 @@ export function mountGarden(emit: (action: GardenAction) => void) {
       focusBeforePause = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
       voices.clear()
       choose.disabled = true
+    } else if (phase === 'question') {
+      // Lock auditions before the asynchronous audio restart.
+      phase = 'visitor'
     }
     render()
     if (!paused) focusBeforePause?.focus({ preventScroll: true })

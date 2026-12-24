@@ -13,10 +13,6 @@ export class Choices<T> {
     this.clear()
   }
 
-  reverse() {
-    this.setPair([this.pair[1], this.pair[0]])
-  }
-
   clear() {
     this.last = undefined
   }

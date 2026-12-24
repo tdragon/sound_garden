@@ -15,7 +15,7 @@ Open the local URL Vite prints (usually http://127.0.0.1:5173/). Press Ctrl+C to
 
 ## Controls
 
-Select **Listen** to hear a quiet chirp. The first preview caps the volume at 10% and keeps any quieter setting. After two seconds of silence, adjust the level and select **Again** to hear it once more, or select **Wake the birds**. If you hear nothing, check the volume and mute controls in the garden, browser tab and device.
+Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Listen** caps the volume at 10% and keeps any quieter setting. After two seconds of silence, adjust the level and select **Again** to hear it once more, or select **Wake the birds**. If you hear nothing, check the volume and mute controls in the garden, browser tab and device.
 
 Listen to the visitor call twice, then the left and right birds reply. When the guide asks which bird sang it back, tap a nest or press 1 or 2 to hear it again. **Choose** confirms the last audition.
 

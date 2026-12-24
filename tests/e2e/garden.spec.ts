@@ -11,6 +11,7 @@ declare global {
     previewSilence: () => number
     actions: GardenAction[]
     soundStarts: number
+    startedBuffers: AudioBuffer[]
     vibrations: number[]
     vibrationTimes: number[]
     pulseTimes: number[]
@@ -20,6 +21,7 @@ declare global {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.soundStarts = 0
+    window.startedBuffers = []
     for (const [prototype, method] of [
       [AudioScheduledSourceNode.prototype, 'start'],
       [AudioBufferSourceNode.prototype, 'start'],
@@ -32,6 +34,7 @@ test.beforeEach(async ({ page }) => {
         value: new Proxy(original.value, {
           apply(target, receiver, args) {
             window.soundStarts++
+            if (receiver instanceof AudioBufferSourceNode && receiver.buffer) window.startedBuffers.push(receiver.buffer)
             return Reflect.apply(target, receiver, args)
           },
         }),
@@ -95,11 +98,23 @@ test('first chirp caps high entry volume, respects quieter settings and allows l
   // The preview sample reaches the mix ceiling of 0.9 before master gain.
   expect(await chirpPeak()).toBeCloseTo(.09, 2)
   await expect(slider).toHaveValue('10')
+  await slider.press('End')
+  await expect(slider).toHaveValue('100')
+  await button(page, 'Mute').click()
+  await button(page, 'Unmute').click()
+  await button(page, 'Listen').click()
+  expect(await chirpPeak()).toBeCloseTo(.09, 2)
+  await expect(slider).toHaveValue('10')
   await button(page, 'Increase volume').click()
   await button(page, 'Again').click()
   expect(await chirpPeak()).toBeCloseTo(.135, 2)
   await page.reload()
   await button(page, 'Decrease volume').click()
+  await button(page, 'Listen').click()
+  expect(await chirpPeak()).toBeCloseTo(.045, 2)
+  await expect(slider).toHaveValue('5')
+  await button(page, 'Mute').click()
+  await button(page, 'Unmute').click()
   await button(page, 'Listen').click()
   expect(await chirpPeak()).toBeCloseTo(.045, 2)
   await expect(slider).toHaveValue('5')
@@ -282,6 +297,48 @@ async function prepareBeatClock(page: Page) {
   })
 }
 
+test('resuming a question locks both nests through slow activation, count-in and replies', async ({ page }) => {
+  await prepareBeatClock(page)
+  await button(page, 'Wake the birds').click()
+  await page.clock.fastForward(5400)
+  const left = button(page, '1 Left nest')
+  const right = button(page, '2 Right nest')
+  const choose = button(page, 'Choose')
+  await expect(left).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const resume = AudioContext.prototype.resume
+    AudioContext.prototype.resume = async function () {
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      return resume.call(this)
+    }
+    window.soundStarts = 0
+  })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('1')
+  await page.clock.fastForward(500)
+  expect((await events(page)).filter(e => e.type === 'audition')).toEqual([])
+  async function locked(starts: number) {
+    expect(await page.evaluate(() => window.soundStarts)).toBe(starts)
+    await expect(left).toBeDisabled()
+    await expect(right).toBeDisabled()
+    await expect(choose).toBeDisabled()
+  }
+  await locked(0)
+  await page.clock.fastForward(500)
+  await page.clock.runFor(2500)
+  await locked(4)
+  expect(await page.evaluate(() => window.vibrations)).toHaveLength(4)
+  for (let call = 1; call <= 4; call++) {
+    await page.clock.fastForward(call === 1 ? 1000 : 1500)
+    await locked(4 + call)
+  }
+  await page.clock.fastForward(500)
+  await expect(left).toBeEnabled()
+  await expect(right).toBeEnabled()
+  await expect(choose).toBeDisabled()
+})
+
 test('neutral pulse continues through Wake, quiet beats and nest auditions', async ({ page }) => {
   await prepareBeatClock(page)
   const firstBeat = await page.evaluate(() => performance.now() + 50)
@@ -391,8 +448,8 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
 })
 
 test('shuffled positional shortcuts audition without revealing the answer and Choose confirms separately', async ({ page }) => {
-  await page.goto('/')
-  await button(page, 'Listen').click()
+  await prepareBeatClock(page)
+  await page.evaluate(() => { Math.random = () => .25 })
   await button(page, 'Wake the birds').click()
   const nests = page.locator('.nest')
   const appearance = () => nests.evaluateAll(nodes => nodes.map(n => ({
@@ -400,11 +457,18 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
     bounds: n.getBoundingClientRect().toJSON(),
   })))
   await page.evaluate(() => document.fonts.ready)
-  await expect(nests.first()).toBeEnabled({ timeout: 8000 })
+  await page.clock.fastForward(5400)
+  await expect(nests.first()).toBeEnabled()
   const before = await appearance()
   expect(before[0]?.bounds.x).toBeLessThan(before[1]?.bounds.x)
   expect(before.map(n => n.animation)).toEqual([0, 0])
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < 3; round++) {
+    // Compare the actual visitor buffer with the two automatic replies.
+    const matches = await page.evaluate(() => {
+      const [visitor, repeat, left, right] = window.startedBuffers.slice(-4)
+      return [repeat, left, right].map(buffer => buffer === visitor)
+    })
+    expect(matches).toEqual(round === 0 ? [true, true, false] : [true, false, true])
     await expect(button(page, 'Choose')).toBeDisabled()
     for (const name of ['1 Left nest', '2 Right nest']) {
       await page.keyboard.press(name[0]!)
@@ -415,18 +479,18 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
     expect((await events(page)).filter(e => e.type === 'choose')).toHaveLength(round)
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    if (!round) {
+    if (round < 2) {
+      if (round === 1) await page.evaluate(() => { Math.random = () => .75 })
       await button(page, 'Next pair').click()
-      await expect(nests.first()).toBeEnabled({ timeout: 8000 })
+      await page.clock.fastForward(5400)
+      await expect(nests.first()).toBeEnabled()
     }
   }
   const actions = await events(page)
   const auditions = actions.filter(e => e.type === 'audition')
-  expect(auditions.map(e => e.position)).toEqual([0, 1, 0, 1])
-  const voices = auditions.map(e => e.voice)
-  expect(voices[0]).not.toEqual(voices[1])
-  expect(voices.slice(2)).toEqual(voices.slice(0, 2).reverse())
-  expect(actions.filter(e => e.type === 'choose').map(e => e.voice)).toEqual([voices[1], voices[3]])
+  expect(auditions.map(e => e.position)).toEqual([0, 1, 0, 1, 0, 1])
+  expect(auditions.map(e => e.voice)).toEqual(['whistle', 'buzz', 'whistle', 'buzz', 'buzz', 'whistle'])
+  expect(actions.filter(e => e.type === 'choose').map(e => e.voice)).toEqual(['buzz', 'buzz', 'whistle'])
 })
 
 test.describe('touch', () => {
