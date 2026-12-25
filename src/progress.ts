@@ -2,6 +2,7 @@ import type { Place } from './garden'
 import type { Opening } from './map'
 import type { BirdProgress } from './lessons/birds'
 import type { TapProgress } from './lessons/taps'
+import type { PitchProgress } from './lessons/pitch'
 import type { MixChoices } from './mixer'
 import type { Schedules } from './review'
 
@@ -9,6 +10,9 @@ export interface Saved {
   birds?: BirdProgress
   pulse?: TapProgress
   rhythm?: TapProgress
+  higher?: PitchProgress
+  order?: PitchProgress
+  tune?: PitchProgress
   reviews?: Schedules
   mix?: MixChoices
   vibration?: boolean

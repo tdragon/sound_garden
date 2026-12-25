@@ -1,5 +1,5 @@
 import type { GardenAction, Place } from './garden'
-import type { Exercise, Stage } from './review'
+import { pitchStages, type Exercise, type Stage } from './review'
 
 export type Activity = Place | 'Birds'
 export type Opening = 'Birds' | 'Walk' | 'Woodpecker' | 'Concert'
@@ -12,6 +12,9 @@ const cards = [
   ['Stage 1', 'Find the bird', 'Telling voices apart (timbre)'],
   ['Stage 2', 'Keep the beat', 'Keeping a pulse'],
   ['Stage 3', 'Echo the rhythm', 'Rhythm and rests'],
+  ['Higher or lower', 'Higher or lower', 'Hearing which note is higher'],
+  ['Order the notes', 'Order the notes', 'Sorting notes by pitch'],
+  ['Follow the tune', 'Follow the tune', 'Hearing a tune rise, fall or stay'],
   ['Mix', 'Mix', 'Arranging the parts'],
   ['Review', 'Review', 'Remembering an earlier level'],
 ] as const satisfies readonly (readonly [Activity, string, string])[]
@@ -27,6 +30,8 @@ export function label(place: Place) {
 type Lines = readonly [string, string, string, string]
 const nest = 'Tap a nest or press 1 / 2, then Choose'
 const stump = 'Click the stump or press Space'
+const row = 'Tap a bird or press 1 to 4, then Move left, Move right and Confirm'
+const moves = 'Up, Same or Down for each move, then Confirm'
 
 const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
   Birds: ["A visitor's call, then two birds reply", 'Pick the bird that sounds the same', nest,
@@ -42,6 +47,12 @@ const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
     'You learn to keep time alone'],
   'Stage 3': ['One bar of knocks', 'Tap it back after the count, then again faster', stump,
     'You learn to remember knocks and gaps'],
+  'Higher or lower': ['Two birds, one note each', 'Pick the bird that sang higher, or lower when the question says so', nest,
+    'You learn to hear which note is higher'],
+  'Order the notes': ['Three or four birds, one note each', 'Arrange them from the lowest note to the highest', row,
+    'You learn to place notes from low to high'],
+  'Follow the tune': ['Three notes in a row', 'Say for each of the two moves if the tune went up, stayed or went down', moves,
+    'You learn to follow the shape of a tune'],
   Mix: ['Your garden in a loop', 'Change, mute or solo a creature', 'The buttons beside each creature',
     'You hear how parts fit together'],
 }
@@ -69,29 +80,61 @@ const reviews: Record<Stage, Record<Exercise['day'], Lines>> = {
     7: ['One bar of knocks', 'Tap it back after the count, then again faster', stump,
       'You check that a rhythm stays with you at another speed'],
   },
+  'Higher or lower': {
+    1: ['Two birds with notes far apart', 'Pick the bird that sang higher, or lower when the question says so', nest,
+      'You check that you still tell high from low'],
+    3: ['Two birds with notes closer together', 'Pick the bird that sang higher, or lower when the question says so', nest,
+      'You check that you still hear a smaller distance'],
+    7: ['Two birds with neighbouring notes', 'Pick the bird that sang higher, or lower when the question says so', nest,
+      'You check that you still hear a very small distance'],
+  },
+  'Order the notes': {
+    1: ['Three birds with notes far apart', 'Arrange them from the lowest note to the highest', row,
+      'You check that you still place notes from low to high'],
+    3: ['Three birds with neighbouring notes', 'Arrange them from the lowest note to the highest', row,
+      'You check that you still order notes that are close'],
+    7: ['Four birds with neighbouring notes', 'Arrange them from the lowest note to the highest', row,
+      'You check that you still keep four notes in mind'],
+  },
+  'Follow the tune': {
+    1: ['Three notes in a row', 'Say for each of the two moves if the tune went up, stayed or went down', moves,
+      'You check that you still hear a tune move'],
+    3: ['Three notes of a new tune', 'Say for each of the two moves if the tune went up, stayed or went down', moves,
+      'You check that you still tell a move from a repeated note'],
+    7: ['Three notes of another new tune', 'Say for each of the two moves if the tune went up, stayed or went down', moves,
+      'You check that you still follow the shape of a tune'],
+  },
 }
 
 const goals: Partial<Record<Activity, string>> = {
   'Stage 1': 'You need 5 right answers in a set of 6 rounds.',
   'Stage 2': 'You need 3 right answers in a set of 4 rounds.',
   'Stage 3': 'You need 4 right answers in a set of 5 rounds.',
+  'Higher or lower': 'You need 5 right answers in a set of 6 rounds.',
+  'Order the notes': 'You need 5 right answers in a set of 6 rounds.',
+  'Follow the tune': 'You need 5 right answers in a set of 6 rounds.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
+const easier = 'The easier retry is practice too.'
+const free = 'Tapping one bird to hear it is free.'
 const timing = 'Taps are scored only after Timing is set up.'
+
+const tapped = (to: Activity) => to === 'Stage 2' || to === 'Stage 3'
+const sung = (to: Activity) => pitchStages.some(stage => stage === to)
 
 export function instruction(to: Activity, review?: Exercise & { stage: Stage }) {
   if (to === 'Review' && review) {
     return {
       title: `Review: ${names[review.stage]}`, lines: reviews[review.stage][review.day],
-      notes: ["A review does not change the level's count.", ...review.stage === 'Stage 1' ? [] : [timing]],
+      notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : []],
     }
   }
   const goal = goals[to]
   return {
     title: names[to], lines: lines[to as keyof typeof lines],
     notes: [...goal ? [goal, practice] : [], ...to === 'Stage 3' ? [warmup] : [],
-      ...to === 'Stage 2' || to === 'Stage 3' ? [timing] : []],
+      ...tapped(to) ? [timing] : [], ...sung(to) ? [easier] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : []],
   }
 }
 

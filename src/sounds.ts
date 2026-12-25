@@ -11,7 +11,7 @@ export type Voice = Exclude<Instrument, 'cello'> | 'maraca'
 const effects = ['preview', 'step', 'knock', 'click', 'maraca'] as const
 type Effect = typeof effects[number]
 type Concert = 'concert flute' | 'concert cello'
-export type Sound = Effect | Concert | { voice: Voice, take: number }
+export type Sound = Effect | Concert | { voice: Voice, take: number } | Note
 
 const files = (Object.keys(recordings) as Instrument[]).flatMap(instrument =>
   Object.entries(recordings[instrument]).map(([note, pitch]) => ({ name: `${instrument}-${note}`, instrument, pitch })))
@@ -30,6 +30,14 @@ export function noteOf(take: number) { return notes[(take + Math.floor(take / 5)
 
 export const pitchOf = (take: number) => 72 + noteOf(take).semitones
 
+// The notes of the pitch games. Their voices leave out the maraca, which has no pitch.
+export const pitches = [60, 62, 64, 67, 69, 72] as const
+export type Pitch = typeof pitches[number]
+export const pitchNames: Record<Pitch, string> = { 60: 'low C', 62: 'D', 64: 'E', 67: 'G', 69: 'A', 72: 'high C' }
+export const singers = ['flute', 'violin', 'trumpet'] as const
+export type Singer = typeof singers[number]
+export interface Note { voice: Singer, pitch: Pitch }
+
 // Between two equally near recordings it takes the higher one.
 export function nearest(instrument: Instrument, pitch: number) {
   return files.filter(file => file.instrument === instrument)
@@ -39,11 +47,12 @@ export function nearest(instrument: Instrument, pitch: number) {
 interface Recording { data: Float32Array, rate: number }
 
 // Edits the nearest recording to a pitch and length. Every instrument gets the same edits
-// and level, and the playback rate of the audio clock never changes.
-export function sing(read: (name: string) => Recording, instrument: Instrument, pitch: number, ms: number) {
+// and level, and the playback rate of the audio clock never changes. In a pitch game one voice
+// sings low and high notes. There the level is A-weighted, as the ear hears low notes weaker.
+export function sing(read: (name: string) => Recording, instrument: Instrument, pitch: number, ms: number, even = false) {
   const { name, pitch: recorded } = nearest(instrument, pitch)
   const { data, rate } = read(name)
-  return retuned(data, rate, 2 ** ((pitch - recorded) / 12), ms)
+  return retuned(data, rate, 2 ** ((pitch - recorded) / 12), ms, even)
 }
 
 const concert = { 'concert flute': ['flute', 72], 'concert cello': ['cello', 55] } as const
@@ -66,9 +75,20 @@ export function weighting(rate: number) {
   ] as const
 }
 
-function loudness(data: Float32Array, rate: number) {
+// The A curve of IEC 61672 as first-order sections in the same form: four high passes, then two
+// low passes. It leaves out the constant gain, so it only compares levels.
+function aWeighting(rate: number) {
+  const section = (hz: number, high: boolean) => {
+    const c = Math.PI * hz / rate
+    const b = (high ? 1 : c) / (1 + c)
+    return [b, high ? -b : b, 0, (c - 1) / (c + 1), 0] as const
+  }
+  return [...[20.6, 20.6, 107.7, 737.9].map(hz => section(hz, true)), ...[12194, 12194].map(hz => section(hz, false))]
+}
+
+function loudness(data: Float32Array, filters: ReturnType<typeof aWeighting> | ReturnType<typeof weighting>) {
   let heard: ArrayLike<number> = data
-  for (const [b0, b1, b2, a1, a2] of weighting(rate)) {
+  for (const [b0, b1, b2, a1, a2] of filters) {
     let [x1, x2, y1, y2] = [0, 0, 0, 0]
     heard = Float64Array.from(heard, x => {
       const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
@@ -81,7 +101,7 @@ function loudness(data: Float32Array, rate: number) {
   return Math.sqrt(energy / heard.length)
 }
 
-function retuned(source: Float32Array, rate: number, ratio: number, ms: number) {
+function retuned(source: Float32Array, rate: number, ratio: number, ms: number, even: boolean) {
   const length = Math.round(rate * ms / 1000)
   const data = new Float32Array(length)
   for (let i = 0; i < length; i++) {
@@ -91,7 +111,7 @@ function retuned(source: Float32Array, rate: number, ratio: number, ms: number) 
     // The recording brings its own attack. Only the end fades.
     data[i] = sample * Math.min(1, (length - i - 1) / (.04 * rate))
   }
-  const gain = .14 / loudness(data, rate)
+  const gain = even ? .08 / loudness(data, aWeighting(rate)) : .14 / loudness(data, weighting(rate))
   for (let i = 0; i < length; i++) data[i] = data[i]! * gain
   return data
 }
@@ -127,13 +147,13 @@ export async function loadSounds(context: AudioContext) {
     if (!response.ok) throw new Error(`Missing sound: ${name}`)
     buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()))
   }))
-  function build(instrument: Instrument, pitch: number, ms: number) {
+  function build(instrument: Instrument, pitch: number, ms: number, even = false) {
     let rate = 0
     const data = sing(name => {
       const recording = buffers.get(name)!
       rate = recording.sampleRate
       return { data: recording.getChannelData(0), rate }
-    }, instrument, pitch, ms)
+    }, instrument, pitch, ms, even)
     const buffer = context.createBuffer(1, data.length, rate)
     buffer.copyToChannel(data, 0)
     return buffer
@@ -141,9 +161,16 @@ export async function loadSounds(context: AudioContext) {
   for (const [name, [instrument, pitch]] of Object.entries(concert)) buffers.set(name, build(instrument, pitch, callLength()))
   const edited = new Map<Voice, AudioBuffer>()
   let current: number | undefined
+  const sung = new Map<string, AudioBuffer>()
   return {
     get(sound: Sound) {
       if (typeof sound === 'string') return buffers.get(sound)!
+      if ('pitch' in sound) {
+        const { voice, pitch } = sound
+        let note = sung.get(voice + pitch)
+        if (!note) sung.set(voice + pitch, note = build(voice, pitch, callLength(), true))
+        return note
+      }
       const { voice, take } = sound
       if (voice === 'maraca') return buffers.get(voice)!
       if (current !== take) {

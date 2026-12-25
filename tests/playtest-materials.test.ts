@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { freshPattern, patterns } from '../src/lessons/examples'
 import { instruction } from '../src/map'
+import { pitchStages } from '../src/review'
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const section = (text: string, heading: string) => text.split(`\n${heading}\n`)[1]?.split(/^#{2,3} /m)[0] ?? ''
@@ -33,7 +34,7 @@ const ids = setups.map(([id]) => id)
 
 it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the instruction, the count and the bird steps', path => {
   const text = read(path)
-  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', 'Mix'] as const) {
+  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, 'Mix'] as const) {
     expect(text).toContain(instruction(to).title)
   }
   expect(text).toMatch(/what you will hear, what to do, the control and why/i)
@@ -45,6 +46,71 @@ it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the
   expect(text).toMatch(/flute plays C5 .*cello G3/i)
   expect(text).toMatch(/easier retry.*maraca/i)
   expect(text).not.toMatch(/whistle|buzz|husky|rattle/i)
+})
+
+// The part of a file from a heading to the next one of the same or a higher level.
+function part(path: string, heading: string) {
+  const text = read(path)
+  const level = heading.indexOf(' ')
+  const start = text.indexOf(`\n${heading}\n`)
+  expect(start, `${path}: ${heading}`).toBeGreaterThan(-1)
+  return text.slice(start + heading.length + 2).split(new RegExp(`^#{1,${level}} `, 'm'))[0]!
+}
+
+describe('the pitch games in the documents', () => {
+  const design = 'docs/sound-garden.md'
+  const steps = {
+    'Higher or lower': [/1\. An octave or a fifth apart \(12 or 7 semitones\)/, /2\. A third apart \(3 or 4\)/, /3\. Neighbouring notes \(1 or 2\)/],
+    'Order the notes': [/1\. Three birds, each at least 4 semitones from the next/, /2\. Three birds on notes next to each other/, /3\. Four birds on notes next to each other/],
+    'Follow the tune': [],
+  }
+  const retries = {
+    'Higher or lower': 'The same question with a gap one step wider. At step 1 it is an octave.',
+    'Order the notes': 'After four birds, three birds. After three birds, wider gaps. At step 1, two birds an octave apart.',
+    'Follow the tune': 'A new tune where every move that is not Same is at least 5 semitones.',
+  }
+  const reviews = {
+    'Higher or lower': 'Day 1, an octave or a fifth. Day 3, a third. Day 7, neighbouring notes.',
+    'Order the notes': 'Day 1, step 1. Day 3, step 2. Day 7, step 3.',
+    'Follow the tune': 'Day 1, a tune with a rise. Day 3, a tune with a repeated note. Day 7, a tune that changes direction.',
+  }
+
+  it.each(pitchStages)('stage 4 gives %s its steps, easier retry, goal and reviews', stage => {
+    expect(part(design, '### Stage 4. Pitch and contour')).toContain(`#### ${stage}\n`)
+    const game = part(design, '#### ' + stage)
+    expect(game).toContain(`**Easier retry:** ${retries[stage]}`)
+    expect(game).toContain('**Mastery:** 5 of 6 right in one set.')
+    expect(game).toContain(`**Review:** ${reviews[stage]}`)
+    for (const step of steps[stage]) expect(game).toMatch(step)
+  })
+
+  it('the design lists eleven activities, the new controls and stage 4 in the release', () => {
+    const map = part(design, '## Map, instructions and answers')
+    expect(map).toContain('lists eleven activities')
+    for (const stage of pitchStages) expect(map).toContain(`**${stage}**`)
+    const controls = part(design, '## Controls and listening comfort')
+    for (const text of ['Press 1 to 4', 'Move left', 'Move right']) expect(controls).toContain(text)
+    const release = part(design, '## First release')
+    expect(release).toContain('Stage 4 is in the game')
+    expect(release).toContain('Keep only stages 5–8 for later')
+  })
+
+  it('the README has the cards, steps, controls and checks', () => {
+    const rows = table(part('README.md', '## Controls'), 'Activity')
+    for (const stage of pitchStages) expect(rows.find(([name]) => name === stage)?.[2]).toContain('5 of 6')
+    const games = part('README.md', '## Pitch games')
+    expect(games).toContain('Step 1 is an octave or a fifth apart, step 2 a third, and step 3 neighbouring notes.')
+    expect(games).toContain('Step 1 is three birds with wide gaps, step 2 three birds on neighbouring notes, and step 3 four birds on neighbouring notes.')
+    const controls = part('README.md', '## Controls')
+    for (const text of ['press 1 to 4', '**Move left**', '**Move right**', '**Up**, **Same** or **Down**']) expect(controls).toContain(text)
+    const checks = part('README.md', '## Focused checks')
+    for (const line of ['npm test -- tests/pitch.test.ts', 'npm run e2e -- tests/e2e/pitch.spec.ts']) expect(checks).toContain(line)
+  })
+
+  it('the garden guide covers the three games and their keys', () => {
+    const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
+    for (const text of [...pitchStages, 'Move left', 'Move right', 'Up, Same or Down', '<dt>1 to 4</dt>']) expect(help).toContain(text)
+  })
 })
 
 describe('playtest materials', () => {

@@ -1,25 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { GardenAudio } from '../src/audio'
-import { callLength, names, nearest, noteOf, pitchOf, recordings, weighting, type Instrument, type Sound } from '../src/sounds'
-import { birds, hertz, jump, peak, rate, recording, steps, sung, taken, takes } from './recordings'
+import { callLength, names, nearest, noteOf, pitchOf, recordings, weighting, type Instrument } from '../src/sounds'
+import { birds, cents, joins, jump, peak, player, rate, recording, spectrum, sung, taken, takes } from './recordings'
 
 const folder = new URL('../public/audio/', import.meta.url)
-
-// The first lag that repeats nearly as well as the best one, so an octave below never wins.
-function fundamental(data: Float32Array) {
-  const correlation = (lag: number) => {
-    let sum = 0
-    for (let i = lag; i < data.length; i++) sum += data[i]! * data[i - lag]!
-    return sum / (data.length - lag)
-  }
-  const scores = Array.from({ length: 130 }, (_, i) => correlation(30 + i))
-  const best = Math.max(...scores)
-  const first = scores.findIndex((score, i) => i > 0 && score > .9 * best && score >= scores[i - 1]! && score >= scores[i + 1]!)
-  const [left, top, right] = [scores[first - 1]!, scores[first]!, scores[first + 1]!]
-  return rate / (30 + first + .5 * (right - left) / (2 * top - left - right))
-}
-const cents = (data: Float32Array, pitch: number) => 1200 * Math.log2(fundamental(data) / hertz(pitch))
 
 // ITU-R BS.1770 loudness of a whole short call, in LUFS.
 function loudness(data: Float32Array) {
@@ -33,30 +17,13 @@ function loudness(data: Float32Array) {
   return -.691 + 10 * Math.log10(heard.reduce((sum, value) => sum + value * value, 0) / heard.length)
 }
 
-// Power-weighted mean frequency up to 8 kHz, from a Fourier transform with 1.5 Hz between lines.
+// Power-weighted mean frequency up to 8 kHz.
 // The 50 Hz lines of tests/mixer.test.ts fall between the harmonics of a steady note.
 function brightness(data: Float32Array) {
-  const size = 16384
-  const real = new Float64Array(size)
-  const imaginary = new Float64Array(size)
-  data.forEach((value, i) => { real[parseInt(i.toString(2).padStart(14, '0').split('').reverse().join(''), 2)] = value })
-  for (let span = 2; span <= size; span *= 2) {
-    for (let k = 0; k < span / 2; k++) {
-      const [x, y] = [Math.cos(2 * Math.PI * k / span), -Math.sin(2 * Math.PI * k / span)]
-      for (let low = k; low < size; low += span) {
-        const high = low + span / 2
-        const [a, b] = [real[high]! * x - imaginary[high]! * y, real[high]! * y + imaginary[high]! * x]
-        real[high] = real[low]! - a
-        imaginary[high] = imaginary[low]! - b
-        real[low]! += a
-        imaginary[low]! += b
-      }
-    }
-  }
   let [sum, power] = [0, 0]
-  for (let line = 1; line * rate / size <= 8000; line++) {
-    const energy = real[line]! ** 2 + imaginary[line]! ** 2
-    sum += line * rate / size * energy
+  for (const { hz, energy } of spectrum(data)) {
+    if (hz > 8000) break
+    sum += hz * energy
     power += energy
   }
   return sum / power
@@ -154,59 +121,6 @@ it('keeps each step 1 pair further apart in brightness than the step 3 pair', ()
 
 afterEach(() => vi.unstubAllGlobals())
 
-// Records the buffer sources that GardenAudio starts.
-async function player() {
-  const started: AudioBufferSourceNode[] = []
-  // Every gain change as [value, time in seconds].
-  const changes: [number, number][] = []
-  const param = () => ({
-    value: 0, cancelScheduledValues() {},
-    setValueAtTime(value: number, at: number) {
-      changes.push([value, at])
-      return this
-    },
-    linearRampToValueAtTime(value: number, at: number) {
-      changes.push([value, at])
-      return this
-    },
-  })
-  const node = () => ({ context: { currentTime: 0 }, gain: param(), connect: (next: unknown) => next })
-  const buffer = (data: Float32Array) => ({
-    duration: data.length / 24000, sampleRate: 24000, length: data.length,
-    getChannelData: () => data, copyToChannel: (from: Float32Array) => data.set(from),
-  })
-  let now = 0
-  vi.stubGlobal('window', globalThis)
-  vi.stubGlobal('AudioContext', class {
-    state = 'running'
-    destination = {}
-    get currentTime() { return now += .03 }
-    resume() {}
-    addEventListener() {}
-    createGain = node
-    createWaveShaper = node
-    createBuffer = (_channels: number, length: number) => buffer(new Float32Array(length))
-    decodeAudioData = (data: Float32Array) => buffer(data)
-    createBufferSource() {
-      const source = { ...node(), loop: false, playbackRate: { value: 1 }, start() {}, stop() {} }
-      started.push(source as unknown as AudioBufferSourceNode)
-      return source
-    }
-  })
-  vi.stubGlobal('fetch', async (url: string) => ({
-    ok: true,
-    arrayBuffer: async () => recording(url.split('/').at(-1)!.slice(0, -4)).slice(),
-  }))
-  const audio = new GardenAudio(() => {})
-  await audio.activate()
-  audio.synchronize()
-  return (sound: Sound, sustain: number) => {
-    changes.length = 0
-    audio.sound({ sound, at: 0, sustain })
-    return { source: started.at(-1)!, changes: [...changes] }
-  }
-}
-
 it('ends a call that is shortened to 250 ms in a soft fade, and leaves a whole one alone', async () => {
   const play = await player()
   for (const voice of birds) {
@@ -226,29 +140,7 @@ it.each([...birds, 'concert flute', 'concert cello'] as const)('slows a %s to tw
   const concert = voice === 'concert flute' || voice === 'concert cello'
   for (const take of concert ? [0] : takes.slice(0, 25)) {
     const length = concert ? callLength() : callLength(take)
-    const { source, changes } = play(concert ? voice : { voice, take }, 2 * length)
-    expect(changes.at(-1)).toEqual([0, 2 * length / 1000])
-    const data = source.buffer!.getChannelData(0)
-    const start = Math.round(source.loopStart * rate)
-    const end = Math.round(source.loopEnd * rate)
-    expect(source.loop).toBe(true)
-    expect(source.playbackRate.value).toBe(1)
-    expect(end - start).toBeGreaterThan(.14 * rate)
-    expect(Math.abs(data[start]! - data[end - 1]!)).toBeLessThanOrEqual(steps(data).sort((a, b) => a - b)[data.length >> 1]!)
-    // The section holds whole periods, so the wave runs on in the same direction.
-    let same = 0
-    let ending = 0
-    let starting = 0
-    for (let i = -48; i < 48; i++) {
-      same += data[end + i]! * data[start + i]!
-      ending += data[end + i]! ** 2
-      starting += data[start + i]! ** 2
-    }
-    expect(same / Math.sqrt(ending * starting), `take ${take}`).toBeGreaterThan(.75)
-    // What the player hears: the start, then the section again and again.
-    const heard = Float32Array.from({ length: 2 * data.length }, (_, i) => data[i < end ? i : start + (i - start) % (end - start)]!)
-    expect(jump(heard), `take ${take}`).toBeLessThan(1.6)
     const pitch = voice === 'concert flute' ? 72 : voice === 'concert cello' ? 55 : pitchOf(take)
-    expect(Math.abs(cents(heard, pitch)), `take ${take}`).toBeLessThan(15)
+    joins(play(concert ? voice : { voice, take }, 2 * length), length, pitch, `take ${take}`)
   }
 })

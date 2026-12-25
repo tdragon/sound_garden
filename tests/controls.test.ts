@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Choices, shortcut } from '../src/controls'
+import { BirdRow, Choices, shortcut } from '../src/controls'
 
 describe('garden controls', () => {
   it('auditions without committing and confirms only the latest position once', () => {
@@ -22,11 +22,23 @@ describe('garden controls', () => {
     expect(choices.audition(1)).toBe('d')
   })
 
-  it('maps shortcuts by screen position and leaves native keys alone', () => {
-    expect(['1','2','R','s','Escape','M'].map(shortcut))
-      .toEqual(['left','right','again','slow','pause-toggle','mute'])
-    for (const key of ['3', ' ', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab']) {
+  it('maps keys 1 to 4 to the bird at that place and leaves native keys alone', () => {
+    expect(['1','2','3','4'].map(shortcut)).toEqual([1,2,3,4])
+    expect(['R','s','Escape','M'].map(shortcut)).toEqual(['again','slow','pause-toggle','mute'])
+    for (const key of ['0', '5', ' ', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab']) {
       expect(shortcut(key)).toBeUndefined()
     }
+  })
+
+  it('moves the selected bird one place at a time and keeps it selected', () => {
+    const row = new BirdRow(3)
+    row.move(1)
+    expect([row.order, row.selected]).toEqual([[0, 1, 2], undefined])
+    expect(row.select(1)).toBe(1)
+    row.move(-1)
+    row.move(-1)
+    expect([row.order, row.selected]).toEqual([[1, 0, 2], 0])
+    // A place now holds another bird.
+    expect(row.select(1)).toBe(0)
   })
 })

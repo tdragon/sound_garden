@@ -63,6 +63,10 @@
         <use href="#flower" transform="translate(46 123) rotate(-16) scale(.8)" color="#fffced"/>
         <use href="#flower" transform="translate(218 126) rotate(20) scale(.57)" color="#fffced"/>
       </symbol>
+      <path id="mark-leaf" fill="#4b9651" d="M3 21Q1 5 21 3Q22 21 7 19Z"/>
+      <path id="mark-star" fill="#e08a00" d="M12 1l3.2 7 7.8.9-5.8 5.2 1.6 7.7L12 17.9 5.2 21.8l1.6-7.7L1 8.900 8.800 8Z"/>
+      <path id="mark-berry" fill="#b3205f" d="M7 10a6 6 0 1 0 .1 0M17 9a5 5 0 1 0 .1 0M8 9Q9 3 14 1Q17 4 17 8L14.5 4Q11 6 10 10Z"/>
+      <path id="mark-shell" fill="#7a5bb5" d="M9 22L8 19Q-1 12 4 6Q12-2 20 6Q25 12 16 19L15 22Z"/>
     </defs>
   </svg>
   <main>
@@ -136,6 +140,7 @@
           <div class="plot" role="img"></div>
           <p class="legend"></p>
         </figure>
+        <div id="picture" role="img" hidden></div>
         <p id="count" role="status" hidden></p>
         <div id="windows" class="actions" role="group" aria-label="Which window had a call?" hidden>
           <button id="first" aria-pressed="false">First</button>
@@ -158,11 +163,11 @@
       </div>
     </section>
     <section class="residents" aria-label="Garden residents">
-      <button class="nest left" aria-keyshortcuts="1" disabled>
+      <button class="nest left" data-place="1" aria-keyshortcuts="1" disabled>
         <svg viewBox="0 0 270 170"><use href="#nest"/><use class="hatchling" href="#guide-bird" x="75" y="-35" width="120" height="107"/></svg>
         <span><kbd>1</kbd>Left nest</span>
       </button>
-      <button class="nest right" aria-keyshortcuts="2" disabled>
+      <button class="nest right" data-place="2" aria-keyshortcuts="2" disabled>
         <svg viewBox="0 0 270 170"><use href="#nest"/><use class="hatchling" href="#guide-bird" x="75" y="-35" width="120" height="107"/></svg>
         <span><kbd>2</kbd>Right nest</span>
       </button>
@@ -236,6 +241,54 @@
         <button id="restore">Restore</button>
       </div>
     </section>
+    <section id="board" class="surface" aria-label="Your answer" hidden>
+      <div id="row">
+        <div class="perches" role="group" aria-label="Birds from the left">
+          <button class="perch" data-place="1" aria-keyshortcuts="1" aria-pressed="false">
+            <svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>
+            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use/></svg>
+            <span><kbd>1</kbd> <b></b></span>
+          </button>
+          <button class="perch" data-place="2" aria-keyshortcuts="2" aria-pressed="false">
+            <svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>
+            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use/></svg>
+            <span><kbd>2</kbd> <b></b></span>
+          </button>
+          <button class="perch" data-place="3" aria-keyshortcuts="3" aria-pressed="false">
+            <svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>
+            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use/></svg>
+            <span><kbd>3</kbd> <b></b></span>
+          </button>
+          <button class="perch" data-place="4" aria-keyshortcuts="4" aria-pressed="false">
+            <svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>
+            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use/></svg>
+            <span><kbd>4</kbd> <b></b></span>
+          </button>
+        </div>
+        <p class="ends"><span>Lowest</span><span id="place" role="status"></span><span>Highest</span></p>
+      </div>
+      <div id="moves">
+        <div class="move" role="group" aria-label="First move">
+          <span>First move</span>
+          <button value="1">Up</button>
+          <button value="0">Same</button>
+          <button value="-1">Down</button>
+        </div>
+        <div class="move" role="group" aria-label="Second move">
+          <span>Second move</span>
+          <button value="1">Up</button>
+          <button value="0">Same</button>
+          <button value="-1">Down</button>
+        </div>
+      </div>
+      <div class="tools">
+        <div id="shift" role="group" aria-label="Selected bird">
+          <button id="move-left">Move left</button>
+          <button id="move-right">Move right</button>
+        </div>
+        <button id="confirm" class="leaf">Confirm</button>
+      </div>
+    </section>
     <footer class="surface">
       <span class="pulse"><i></i>Pulse</span>
       <label><input id="vibrate" type="checkbox" role="switch">Count-in vibration</label>
@@ -291,12 +344,15 @@
       <p>Wake the birds, then tap either nest to hear its call. Choose confirms the last nest you heard.</p>
       <p>In a beat activity the sign says Listen, counts 4, 3, 2, 1 and then says Your turn. Tap the stump only then. The numbered boxes follow the steps, and a filled box asks for a tap. After your answer a graph shows each tap as on time, early, late or extra, and each missed step. After a miss, or when your taps were not scored, Try again starts a new attempt at the same example. After any answer Hear it again only plays the comparison, and Try slower starts an attempt at half speed. Footsteps plays the steps alone before another try. Timing checks your setup, so your taps can be scored, or lets you enter a pattern without a beat.</p>
       <p>Find the bird needs 5 right answers in a set of 6 rounds, Keep the beat 3 of 4 and Echo the rhythm 4 of 5. The result says how many are left. Again, Slower, Play with me and Try again are practice and do not count. After two right answers in a row the birds sound closer, and after a miss easier to tell apart.</p>
+      <p>In Higher or lower two birds sing one note each. Tap a nest to hear it again, then press Choose. In Order the notes tap a bird to hear and select it, press Move left or Move right until the row goes from lowest to highest, then Confirm. In Follow the tune pick Up, Same or Down for each of the two moves, then Confirm. After your answer a drawing shows every note at its height with its name. Each game needs 5 right answers in a set of 6 rounds. Again, Slower, Play with me and Easier retry are practice there too, and tapping one bird is free. In the first two games, two right answers in a row lead one step up and a miss leads one step down.</p>
       <p>In the concert, Mute silences one creature. In Mix, pick a creature, try its next pattern for one bar and press Swap to keep it. Solo plays one creature alone. Restore brings back everyone's first pattern.</p>
       <p>Your progress, reviews and mix stay in this browser. Clearing this site's data resets the garden.</p>
       <dl>
         <dt>Tab / Shift+Tab</dt><dd>Move focus</dd>
         <dt>Enter</dt><dd>Activate button</dd>
         <dt>1 / 2</dt><dd>Left / right nest</dd>
+        <dt>1 to 4</dt><dd>Hear and select the bird at that place in Order the notes</dd>
+        <dt>Tab, then Enter</dt><dd>Move left, Move right, Up, Same, Down and Confirm</dd>
         <dt>Space</dt><dd>Tap focused stump</dd>
         <dt>R / S</dt><dd>Again or Hear it again / Slower or Try slower</dd>
         <dt>Esc / M</dt><dd>Pause / mute</dd>

@@ -524,6 +524,103 @@ figcaption:empty { display: none }
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin: 6px 0 0 }
 .legend span { display: flex; align-items: center; gap: 5px }
 .legend .expected { width: 16px; height: 16px; border-radius: 5px }
+#caption strong { padding: 0 .2em; color: white; background: #5021b0; border-radius: .3em; font-weight: inherit }
+/* The answer controls of Order the notes and Follow the tune take the place of the nests. */
+#board {
+  position: absolute;
+  bottom: calc(3% + 74px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: 28px;
+}
+.on-board :is(.woodpecker, .beetle) { display: none }
+.on-board:not(.at-result) .invitation { top: 27% }
+.perches { display: flex; justify-content: center; gap: 10px }
+.perch { position: relative; flex-direction: column; gap: 2px; width: clamp(110px, 12vw, 160px); padding: 8px 4px; background: #f1f5df; border-radius: 20px }
+.perch svg:not(.mark) { height: clamp(48px, 9vh, 100px); max-width: 100% }
+.perch .mark { position: absolute; top: 6px; right: 8px; width: 30px; padding: 3px; background: var(--paper); border-radius: 50% }
+.perch[aria-pressed=true] { box-shadow: inset 0 0 0 4px var(--green) }
+.ends { display: flex; justify-content: space-between; gap: 10px; margin: 8px 4px 0; line-height: 1.2 }
+#place { font-weight: 600 }
+#moves { display: grid; gap: 10px }
+.move { display: grid; grid-template-columns: 6.5em repeat(3, minmax(74px, 110px)); gap: 8px; align-items: center }
+.tools, #shift { display: flex; justify-content: center; gap: 10px }
+.move button, #shift button { padding: 0 14px; background: #e4efd7 }
+.move button[aria-pressed=true] { color: white; background: #315d40 }
+#shift button:is(:disabled, [aria-disabled=true]) { opacity: .5 }
+#confirm:disabled { background: #e5edd8; color: #516652; box-shadow: 0 4px #aec099 }
+
+/* The notes of a pitch game after the answer. */
+#picture { display: flex; justify-content: center; gap: 8px; margin: 10px 0 0 }
+#picture div { flex: 1; min-width: 0; max-width: 250px }
+#picture h3 { margin: 0; font-size: 15px; line-height: 1.2 }
+#picture svg { display: block; width: 100% }
+#picture text { font-size: 12.5px; text-anchor: middle; fill: #173f33 }
+#picture .floor { stroke: #a9bf9b; stroke-width: 2 }
+#picture .stem { stroke: #a9bf9b; stroke-width: 3; stroke-dasharray: 2 4 }
+#picture .line { fill: none; stroke: #18764b; stroke-width: 3; stroke-linejoin: round }
+#picture g :is(rect, circle) { fill: #14663f }
+#picture g text { fill: white; font-size: 12px }
+#picture .chosen rect { stroke: #5021b0; stroke-width: 4; paint-order: stroke }
+#picture .yours { fill: #5021b0; font-weight: 900 }
+.at-result:has(#picture:not([hidden])) .nest { visibility: hidden }
+/* The drawing of a pitch game sits beside the text, as the graph below does. */
+@media (min-width: 791px) {
+  .invitation:has(#picture:not([hidden])) { top: calc(clamp(20px, 3.8vh, 46px) + 70px); transform: translateX(-50%) }
+}
+@media (min-width: 791px), (max-height: 500px) {
+  .bubble:has(#picture:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(280px, 400px);
+    column-gap: 24px;
+    align-content: center;
+  }
+  .bubble:has(#picture:not([hidden])) .actions { grid-column: 1 / -1 }
+  #picture { grid-area: 1 / 2 / span 4; align-self: center }
+}
+@media (max-width: 790px), (max-height: 500px) {
+  .invitation:has(#picture:not([hidden])) #guide { position: absolute; z-index: 1; left: 6px; top: 0; width: 48px; rotate: none }
+  .invitation:has(#picture:not([hidden])) .bubble { max-width: 100%; width: 100% }
+  .invitation:has(#picture:not([hidden])) .bubble::before { display: none }
+}
+@media (max-width: 790px) and (min-height: 501px) {
+  .on-board #caption { font-size: clamp(19px, 5vw, 25px) }
+}
+@media (max-width: 790px) {
+  .bubble:has(#picture:not([hidden])) #verdict { margin-bottom: 16px }
+  .bubble:has(#picture:not([hidden])) { padding-block: 10px 13px }
+  .bubble:has(#picture:not([hidden])) .actions { margin-top: 8px; row-gap: 6px }
+  .bubble:has(#picture:not([hidden])) .actions button { min-height: 45px }
+  .on-board:not(.at-result) .invitation { top: 130px; transform: translateX(-50%) }
+  #board { bottom: 82px; width: calc(100% - 16px); max-width: 480px; padding: 12px 10px; gap: 10px }
+  .perches { gap: 6px }
+  .perch { flex: 1; width: auto; max-width: 110px; font-size: 14px }
+  .perch .mark { top: 3px; right: 3px; width: 26px }
+  .perch kbd { padding: 1px 5px; min-width: 20px }
+  .ends { font-size: 14px }
+  .move { grid-template-columns: 5.5em repeat(3, 1fr); font-size: 15px }
+  .tools, #shift { gap: 8px }
+  .tools button { font-size: 15px; padding: 0 12px }
+}
+@media (max-height: 500px) {
+  .invitation:has(#picture:not([hidden])) { top: 70px; width: 97% }
+  .bubble:has(#picture:not([hidden])) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); padding: 8px 16px }
+  .bubble:has(#picture:not([hidden])) #sign { grid-row: auto; height: 40px; margin-bottom: 5px }
+  .bubble:has(#picture:not([hidden])) :is(#verdict, #caption, #count) { padding-left: 48px }
+  .bubble:has(#picture:not([hidden])) .actions { gap: 6px; margin-top: 6px }
+  .bubble:has(#picture:not([hidden])) .actions button { min-height: 44px }
+  .on-board:not(.at-result) .invitation { top: 70px; transform: translateX(-50%) }
+  .on-board:not(.at-result) #guide { width: 120px }
+  #board { top: 200px; bottom: auto; width: max-content; max-width: 97%; padding: 6px 12px; grid-auto-flow: column; align-items: center; gap: 14px }
+  .perch { width: 92px; flex: none; padding: 2px }
+  .perch svg:not(.mark) { height: 40px }
+  .ends { margin-top: 2px }
+  .tools { flex-direction: column }
+  #picture svg { max-height: 122px }
+}
 /* The bubble with a step row or a graph starts under the header, so it can grow only downwards. */
 @media (min-width: 791px) {
   .invitation:has(:is(#steps, #graph):not([hidden])) { top: calc(clamp(20px, 3.8vh, 46px) + 70px); transform: translateX(-50%) }

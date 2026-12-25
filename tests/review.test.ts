@@ -3,10 +3,11 @@ import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { BirdLesson, type BirdProgress } from '../src/lessons/birds'
-import { freshPattern, patterns, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
+import { freshPattern, patterns, readPitch, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
 import { onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
+import { PitchLesson, solution, type PitchProgress } from '../src/lessons/pitch'
 import { PulseLesson } from '../src/lessons/pulse'
-import { Reviews, type Schedules, type Stage } from '../src/review'
+import { pitchStages, Reviews, type PitchStage, type Schedules, type Stage } from '../src/review'
 import { at, setup } from './lesson'
 
 // A visit reads the saved schedules on a controlled local date.
@@ -529,5 +530,89 @@ describe('rhythm reviews', () => {
     run.play()
     run.state.enter!([true, false, false, true])
     expect(run.recalled.at(-1)).toEqual({ stage: 'Stage 3', success: true })
+  })
+})
+
+describe('reviews of the pitch games', () => {
+  // Opens the review that is due, or a new round, and answers it. Returns the notes that sounded.
+  function visit(garden: ReturnType<typeof calendar>, day: number, stage: PitchStage, how: 'right' | 'wrong' | 'guided' | 'again') {
+    const reviews = garden.visit(day)
+    const review = reviews.due
+    let cues: Cue[] = []
+    let progress: PitchProgress
+    const none = () => {}
+    const lesson = new PitchLesson(stage, {
+      showPair: none, showBoard: none, ask: none, caption: none, verdict: none, picture: none, result: none, slow: false,
+    }, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio), saved => { progress = saved }, {
+      go: none, completed: name => reviews.completed(name), recalled: (name, success) => reviews.recalled(name, success),
+    })
+    const listen = () => cues.flatMap(cue => {
+      cue.draw?.()
+      return typeof cue.sound === 'object' && 'pitch' in cue.sound ? [cue.sound.pitch] : []
+    })
+    if (review) lesson.recall(review)
+    else lesson.stage()
+    const notes = listen()
+    if (how === 'guided') lesson.assist()
+    else {
+      if (how === 'again') lesson.again()
+      const right = solution(stage, readPitch(progress!.used.at(-1)!))
+      lesson.confirm(how === 'wrong' ? right.map(() => 9) : right)
+    }
+    listen()
+    expect(progress!.trials).toHaveLength(review ? 0 : 1)
+    return { review: review && [review.stage, review.day], notes }
+  }
+  const moves = (notes: number[]) => notes.slice(1).map((note, i) => Math.sign(note - notes[i]!))
+  const gap = (notes: number[]) => Math.abs(notes[1]! - notes[0]!)
+  const gaps = (notes: number[]) => [...notes].sort((a, b) => a - b).map((note, i, all) => note - (all[i - 1] ?? note)).slice(1)
+  const rounds: Record<PitchStage, Record<1 | 3 | 7, (notes: number[]) => boolean>> = {
+    'Higher or lower': {
+      1: notes => [7, 12].includes(gap(notes)), 3: notes => [3, 4].includes(gap(notes)), 7: notes => [1, 2].includes(gap(notes)),
+    },
+    'Order the notes': {
+      1: notes => notes.length === 3 && Math.min(...gaps(notes)) >= 4,
+      3: notes => notes.length === 3 && Math.min(...gaps(notes)) <= 3, 7: notes => notes.length === 4,
+    },
+    'Follow the tune': {
+      1: notes => moves(notes).includes(1), 3: notes => moves(notes).includes(0),
+      7: notes => moves(notes)[0]! * moves(notes)[1]! === -1,
+    },
+  }
+
+  it.each(pitchStages)('%s sets its dates after the first round that is not a miss and asks for the right notes', stage => {
+    for (let round = 0; round < 40; round++) {
+      const garden = calendar()
+      visit(garden, 0, stage, 'wrong')
+      expect(garden.saved[stage]).toBeUndefined()
+      // A guided round counts, as in Keep the beat.
+      visit(garden, 0, stage, round % 2 ? 'guided' : 'right')
+      expect(garden.saved[stage]).toMatchObject({ completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'] })
+      for (const day of [1, 3, 7] as const) {
+        const { review, notes } = visit(garden, day, stage, 'right')
+        expect(review).toEqual([stage, day])
+        expect(rounds[stage][day](notes), `${stage} ${day}: ${notes}`).toBe(true)
+      }
+      expect(garden.visit(60).due).toBeUndefined()
+    }
+  })
+
+  it.each(pitchStages)('%s brings a review back the next day after a miss or help', stage => {
+    const garden = calendar()
+    visit(garden, 0, stage, 'right')
+    for (const [day, how] of [[1, 'wrong'], [2, 'guided'], [3, 'again']] as const) {
+      expect(visit(garden, day, stage, how).review).toEqual([stage, 1])
+      expect(garden.visit(day, 22).due).toBeUndefined()
+      expect(garden.saved[stage]!.due).toHaveLength(3)
+    }
+    expect(visit(garden, 4, stage, 'right').review).toEqual([stage, 1])
+    expect(due(garden.visit(5))).toEqual([stage, 3])
+  })
+
+  it('offers only the oldest due review of all levels', () => {
+    const garden = calendar()
+    garden.visit(0).completed('Follow the tune')
+    garden.visit(1).completed('Stage 1')
+    expect(due(garden.visit(9))).toEqual(['Follow the tune', 1])
   })
 })

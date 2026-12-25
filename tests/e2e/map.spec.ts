@@ -22,9 +22,13 @@ const purposes = {
   'Stage 1': ['Find the bird', 'Telling voices apart (timbre)', '0 right in this set, 5 of 6 needed'],
   'Stage 2': ['Keep the beat', 'Keeping a pulse', '0 right in this set, 3 of 4 needed'],
   'Stage 3': ['Echo the rhythm', 'Rhythm and rests', '0 right in this set, 4 of 5 needed'],
+  'Higher or lower': ['Higher or lower', 'Hearing which note is higher', '0 right in this set, 5 of 6 needed'],
+  'Order the notes': ['Order the notes', 'Sorting notes by pitch', '0 right in this set, 5 of 6 needed'],
+  'Follow the tune': ['Follow the tune', 'Hearing a tune rise, fall or stay', '0 right in this set, 5 of 6 needed'],
   'Mix': ['Mix', 'Arranging the parts', 'Free play'],
 } as const
-const levels = ['Find the bird', 'Keep the beat', 'Echo the rhythm']
+const pitchGames = { 'Higher or lower': 'higher', 'Order the notes': 'order', 'Follow the tune': 'tune' } as const
+const levels = ['Find the bird', 'Keep the beat', 'Echo the rhythm', ...Object.keys(pitchGames)]
 
 const today = new Date(2026, 2, 2, 10)
 const dates = (): Schedule => ({ completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'], step: 0, missed: false })
@@ -69,10 +73,10 @@ const until = (page: Page, target: Locator) => expect.poll(async () => {
   return target.isVisible()
 }, { intervals: [10] }).toBe(true)
 
-test('the map lists eight cards with a name, a purpose and progress', async ({ page }) => {
+test('the map lists eleven cards with a name, a purpose and progress', async ({ page }) => {
   await garden(page)
   await page.click('#map-open')
-  await expect(map(page).getByRole('listitem')).toHaveCount(8)
+  await expect(map(page).getByRole('listitem')).toHaveCount(11)
   for (const [id, [name, trains, state]] of Object.entries(purposes)) {
     await expect(card(page, id).getByRole('heading')).toHaveText(name)
     await expect(card(page, id).locator('p')).toHaveText([trains, state])
@@ -106,7 +110,7 @@ test('an opening activity counts as played once it ends with an answer or with t
 test('the Review card shows while a review is due and goes away after one in this visit', async ({ page }) => {
   await garden(page, { birds: trials('bird', [true, true]), reviews: { 'Stage 1': dates(), 'Stage 2': dates() } })
   await page.click('#map-open')
-  await expect(map(page).getByRole('listitem')).toHaveCount(9)
+  await expect(map(page).getByRole('listitem')).toHaveCount(12)
   await expect(card(page, 'Review').locator('p')).toHaveText(['Remembering an earlier level', 'A review is due'])
   await named(page, 'Start Review').click()
   await start(page, 'Review: Find the bird')
@@ -131,14 +135,16 @@ test('the Review card shows while a review is due and goes away after one in thi
 test('every card opens its instruction in silence, and Start begins it', async ({ page }) => {
   await garden(page, { reviews: { 'Stage 1': dates() } })
   const used = async () => {
-    const { birds, pulse, rhythm } = await saved(page)
-    return [birds, pulse, rhythm].map(level => level?.used ?? [])
+    const { birds, pulse, rhythm, higher, order, tune } = await saved(page)
+    return [birds, pulse, rhythm, higher, order, tune].map(level => level?.used ?? [])
   }
   const first = {
     'Meet the birds': 'Listen to our visitor.', 'Walk with the beetle': 'Can you walk with the beetle?',
     'Echo the woodpecker': 'Listen to the woodpecker.', 'Concert': 'Four steps, then everyone plays.',
     'Find the bird': 'First window', 'Keep the beat': 'Can you walk with the beetle?',
-    'Echo the rhythm': 'Listen to the woodpecker.', 'Mix': '', 'Review': 'First window',
+    'Echo the rhythm': 'Listen to the woodpecker.',
+    'Higher or lower': 'The left bird sings, then the right.', 'Order the notes': 'The birds sing from left to right.',
+    'Follow the tune': 'Listen to the tune.', 'Mix': '', 'Review': 'First window',
   }
   for (const [name, text] of Object.entries(first)) {
     const before = await used()
@@ -154,6 +160,7 @@ test('every card opens its instruction in silence, and Start begins it', async (
     }
     await expect(notes.getByText('Your very first rhythm and Two steps at a time are practice too.')).toHaveCount(name === 'Echo the rhythm' ? 1 : 0)
     await expect(notes.getByText('Taps are scored only after Timing is set up.')).toHaveCount(/beat$|rhythm/.test(name) ? 1 : 0)
+    await expect(notes.getByText('The easier retry is practice too.')).toHaveCount(name in pitchGames ? 1 : 0)
     await silent(page)
     expect(await used(), name).toEqual(before)
 
@@ -314,7 +321,7 @@ test('while muted the map opens but starts nothing', async ({ page }) => {
   await expect(page.locator('#map-muted')).toBeVisible()
   await expect(page.locator('#map-muted')).toContainText('Unmute')
   const buttons = await map(page).getByRole('button', { name: /^Start / }).all()
-  expect(buttons).toHaveLength(8)
+  expect(buttons).toHaveLength(11)
   for (const button of buttons) await expect(button).toBeDisabled()
   await silent(page)
   await closeMap(page)
@@ -384,6 +391,27 @@ for (const [name, answers, practice, result, state] of [
     await named(page, 'Start Find the bird').click()
     await start(page, 'Find the bird')
     await expect(caption(page)).toHaveText('Listen through two windows.')
+  })
+}
+
+for (const [name, key] of Object.entries(pitchGames)) {
+  test(`the result and the map show the same count in ${name}`, async ({ page }) => {
+    await garden(page, { [key]: trials(`${key}-flute-60-67-72`, [true, false]) })
+    await visit(page, name)
+    await start(page, name)
+    await run(page, 4000)
+    if (key === 'higher') {
+      await page.keyboard.press('1')
+      await page.click('#choose')
+    } else {
+      if (key === 'tune') for (const move of await page.locator('.move').all()) await move.getByText('Up').click()
+      await page.click('#confirm')
+    }
+    await run(page, 9000)
+    const right = await page.locator('#verdict').textContent() === 'Right' ? 2 : 1
+    await expect(page.locator('#count')).toContainText(`${right} right so far. ${5 - right} more needed, 3 rounds left`)
+    await page.click('#map-open')
+    await expect(progress(page, name)).toContainText(`${right} right in this set, 5 of 6 needed`)
   })
 }
 
@@ -503,7 +531,7 @@ for (const [name, use] of Object.entries({
         await page.touchscreen.tap(x + width / 2, y + height / 2)
       }
       await calibrate(page, finger, 'pointer')
-      for (const name of ['Find the bird', 'Concert', 'Mix', 'Keep the beat']) {
+      for (const name of ['Find the bird', 'Concert', 'Mix', 'Keep the beat', 'Higher or lower', 'Order the notes', 'Follow the tune']) {
         await visit(page, name)
         await start(page, name)
         await run(page, 2400)

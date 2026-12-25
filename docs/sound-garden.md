@@ -38,10 +38,11 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 ## Map, instructions and answers
 
-**Map** is always on screen and lists eight activities with a name, what each trains, its progress and a start button. Nothing is locked.
+**Map** is always on screen and lists eleven activities with a name, what each trains, its progress and a start button. Nothing is locked.
 
 - **Meet the birds**, **Walk with the beetle**, **Echo the woodpecker** and **Concert** are the opening. They show Played or Not played yet. Played means that the activity reached its end with an answer or with Play with me.
 - **Find the bird**, **Keep the beat** and **Echo the rhythm** are stages 1 to 3 below. They show the right answers in the open set and how many the set needs, or Mastered.
+- **Higher or lower**, **Order the notes** and **Follow the tune** are the three games of stage 4. They show the same count.
 - **Mix** is free play.
 - **Review** joins them while a review is due and leaves after one finished review in a visit.
 
@@ -147,15 +148,57 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 ### Stage 4. Pitch and contour
 
-**Mini-game:** Hear three equal-length calls such as C4–G4–E4. Trace their path with two gestures. After listening, name pitch and offer up, down and same for each move.
+Three games train pitch: Higher or lower, Order the notes and Follow the tune. Each has its own count, reviews and card on the map.
 
-**Feedback:** Replay each pair, then draw the heard contour beside the learner's path.
+**Notes:** All rounds use C4, D4, E4, G4, A4 and C5. C4 gives an octave (C4–C5) and more fifths, thirds and neighbours. After an answer C4 is called low C and C5 high C, the others by their letter.
 
-**Easier retry:** Compare just two calls a fifth apart, then add a repeated note.
+**Voices:** A flute, a violin or a trumpet sings all notes of a round, with one length and the same A-weighted level, so a higher note does not sound louder. The maraca has no pitch and never appears. The voice and the starting note both change from round to round, unless no unused round allows it.
 
-**Mastery:** Independently trace both moves correctly in 5 of 6 new triples including repeats and changes of direction across different starting pitches.
+**Before the answer:** No height, order, colour, name, movement or text hints at a pitch, also not in the text for screen readers. The singing bird is not marked.
 
-**Review:** Day 1, hear a rise. Day 3, find a level step. Day 7, trace a new turning phrase.
+**Feedback:** The notes play again. A drawing shows every note at its height with its name beside the player's answer, and one sentence says what was right or wrong.
+
+**Practice:** Again, Slower, Play with me and the easier retry do not count. Tapping one bird to hear it is free.
+
+**New rounds:** A round is new when its mix of voice, notes, order and asked word is new. A used one returns only after all rounds of that game and step. An easier retry also uses up its round. The easiest retries have only a few rounds and may repeat one as practice.
+
+#### Higher or lower
+
+**Mini-game:** Two birds sing one note each, left then right. The question asks which bird sang higher or which sang lower, equally often. Tap a nest and press Choose.
+
+**Steps:** 1. An octave or a fifth apart (12 or 7 semitones). 2. A third apart (3 or 4). 3. Neighbouring notes (1 or 2).
+
+**Easier retry:** The same question with a gap one step wider. At step 1 it is an octave.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, an octave or a fifth. Day 3, a third. Day 7, neighbouring notes.
+
+#### Order the notes
+
+**Mini-game:** The birds sing once from left to right in random order, each on its own note. Each bird carries a leaf, a star, a berry or a shell, given at random. Tap a bird to hear and select it, move it with Move left and Move right, then Confirm the row from lowest to highest.
+
+**Steps:** 1. Three birds, each at least 4 semitones from the next. 2. Three birds on notes next to each other in the list above. 3. Four birds on notes next to each other in that list.
+
+**Easier retry:** After four birds, three birds. After three birds, wider gaps. At step 1, two birds an octave apart.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, step 1. Day 3, step 2. Day 7, step 3.
+
+#### Follow the tune
+
+**Mini-game:** Three notes of equal length play in a row. Pick Up, Same or Down for each of the two moves, then Confirm. Both must be right. There are no steps. Every six new rounds in a row hold at least one repeated note and one change of direction.
+
+**Easier retry:** A new tune where every move that is not Same is at least 5 semitones.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, a tune with a rise. Day 3, a tune with a repeated note. Day 7, a tune that changes direction.
+
+#### Moving between steps
+
+In Higher or lower and Order the notes two counted right answers in a row move up one step. A counted miss moves the next new round down one step. Practice and review rounds move nothing. The result says when the step changes.
 
 ### Stage 5. Named notes on keys and staff
 
@@ -215,6 +258,9 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | --- | --- | --- |
 | Focus and activate a nest, choice, guide or mixer control | Tap its labeled button | Tab or Shift+Tab, then Enter |
 | Audition a choice and confirm | Tap a choice to hear it, then tap Choose | Press a number key to hear the choice at that position. In the opening, 1 plays the left nest and 2 plays the right. Numbers follow screen position after every shuffle so they never reveal the match. Tab to Choose and press Enter to confirm the last choice heard. |
+| Hear and select a bird in Order the notes | Tap the bird | Press 1 to 4 for the bird at that place, from the left. After a move the keys follow the new places. |
+| Move the selected bird | Tap Move left or Move right | Tab to Move left or Move right, then Enter |
+| Follow the tune | Tap Up, Same or Down for each move, then Confirm | Tab to a choice, then Enter |
 | Echo the beat | Touch down on the stump | Space on the focused stump |
 | Play a keyboard note or hold it | Press and release a key | Left or Right to focus, Space to hold and release |
 | Replay or toggle slow playback | Tap Again (Replay in the concert) or Slower | R or S |
@@ -239,7 +285,7 @@ Use visible focus, large separated targets and text alongside icons. Offer capti
 
 ## First release
 
-Ship stages 1–3, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Keep stages 4–8, playable pitched keys, staff notation and phrase assessment for later. The first release needs no account or microphone.
+Ship stages 1–4, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games. Keep only stages 5–8 for later, with playable pitched keys, staff notation and phrase assessment. The first release needs no account or microphone.
 
 ## Six-beginner playtest
 

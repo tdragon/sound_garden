@@ -4,9 +4,10 @@ import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { BirdLesson } from '../src/lessons/birds'
 import { Assessment, cardText, countText } from '../src/lessons/assessment'
+import { PitchLesson, type PitchGarden } from '../src/lessons/pitch'
 import { Mixer } from '../src/mixer'
 import { key, Store } from '../src/progress'
-import { Reviews } from '../src/review'
+import { pitchStages, Reviews } from '../src/review'
 
 function memory() {
   const items = new Map<string, string>()
@@ -146,6 +147,46 @@ describe('a save from before the map', () => {
     store.set('played', ['Concert'])
     expect(store.played('Concert')).toBe(true)
   })
+})
+
+// Written by the version before the pitch games.
+const current = {
+  ...older,
+  rhythm: {
+    used: ['rhythm-1011', 'rhythm-0111'],
+    trials: [
+      { id: 'rhythm-1011', correct: true, guided: false, independent: false },
+      { id: 'rhythm-0111', correct: true, guided: false, independent: true },
+    ],
+    mastered: false,
+  },
+  place: 'Stage 3', played: ['Birds', 'Walk', 'Woodpecker', 'Concert'], vibration: true,
+}
+
+it('loads a save from before the pitch games unchanged and starts the new levels at zero', () => {
+  const storage = memory()
+  storage.items.set(key, JSON.stringify(current))
+  const store = new Store(() => storage)
+  for (const name of ['birds', 'pulse', 'rhythm', 'reviews', 'place', 'mix', 'played', 'vibration'] as const) {
+    expect(store.get(name)).toEqual(current[name])
+  }
+  expect(cardText(new Assessment(6, 5, store.get('birds')).count)).toBe('4 right in this set, 5 of 6 needed')
+  expect(cardText(new Assessment(5, 4, store.get('rhythm')).count)).toBe('1 right in this set, 4 of 5 needed')
+  expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
+  const none = () => {}
+  const garden = { showPair: none, showBoard: none } as unknown as PitchGarden
+  const levels = (['higher', 'order', 'tune'] as const).map((name, i) => {
+    expect(store.get(name)).toBeUndefined()
+    const lesson = new PitchLesson(pitchStages[i]!, garden, none, new Interruption({ pause() {} } as GardenAudio),
+      saved => store.set(name, saved), { go: none, completed: none, recalled: () => false }, store.get(name))
+    expect(cardText(lesson.count)).toBe('0 right in this set, 5 of 6 needed')
+    return { name, lesson }
+  })
+  for (const { lesson } of levels) lesson.stage()
+  // The new levels join the same record under names of their own.
+  const { higher, order, tune, ...rest } = JSON.parse(storage.items.get(key)!)
+  expect(rest).toEqual(current)
+  for (const level of [higher, order, tune]) expect(level).toMatchObject({ trials: [], mastered: false })
 })
 
 it('counts a set the same way for the result and the map', () => {

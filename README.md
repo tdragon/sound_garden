@@ -28,6 +28,9 @@ Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Liste
 | Find the bird | Telling voices apart (timbre) | Right answers in this set, 5 of 6 needed |
 | Keep the beat | Keeping a pulse | Right answers in this set, 3 of 4 needed |
 | Echo the rhythm | Rhythm and rests | Right answers in this set, 4 of 5 needed |
+| Higher or lower | Hearing which note is higher | Right answers in this set, 5 of 6 needed |
+| Order the notes | Sorting notes by pitch | Right answers in this set, 5 of 6 needed |
+| Follow the tune | Hearing a tune rise, fall or stay | Right answers in this set, 5 of 6 needed |
 | Mix | Arranging the parts | Free play |
 
 A **Review** card joins them while a review is due.
@@ -36,15 +39,29 @@ Every activity opens with an instruction: what you will hear, what to do, the co
 
 Listen to the visitor call twice, then the left and right birds reply. When the guide asks which bird sang it back, tap a nest or press 1 or 2 to hear it again. **Choose** confirms the last audition.
 
+In Higher or lower, tap a nest or press 1 or 2, then **Choose**. In Order the notes, tap a bird or press 1 to 4 to hear and select the bird at that place, then use **Move left** and **Move right** and press **Confirm**. In Follow the tune, pick **Up**, **Same** or **Down** for each move, then **Confirm**. Tab and Enter reach all of these buttons, and nothing needs dragging.
+
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the three counted levels (Find the bird, Keep the beat, Echo the rhythm) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
+A result says **Right** or **Not quite** first, then what differed. In the six counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
 Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays and S toggles slower playback. After an answer in a beat activity R is **Hear it again** and S is **Try slower** or **Try at normal speed**. M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
 
 During the four-beat **Play with me** count-in, S toggles half speed without adding a beat. Resuming a walk or an echo, or leaving **Timing** during one, puts focus on the stump, so Space taps right away. Elsewhere, resuming restores focus to the previous control when available.
+
+## Pitch games
+
+After an answer in these games the notes play again, and a drawing shows each note at its height with its name beside your answer. Again, Slower, Play with me and the easier retry are practice. Tapping one bird to hear it is free.
+
+**Higher or lower:** two birds sing one note each. Pick the one that sang higher, or lower when the question says so. Step 1 is an octave or a fifth apart, step 2 a third, and step 3 neighbouring notes. The easier retry asks the same with a wider gap.
+
+**Order the notes:** the birds sing from left to right. Arrange them from lowest to highest. Step 1 is three birds with wide gaps, step 2 three birds on neighbouring notes, and step 3 four birds on neighbouring notes. The easier retry has fewer birds or wider gaps.
+
+**Follow the tune:** three notes play in a row. Say for both moves whether the tune went up, stayed the same or went down. It has no steps. The easier retry has bigger moves.
+
+In the first two games two counted right answers in a row move up one step, and a counted miss moves the next new round one step down.
 
 ## Pulse and rhythm
 
@@ -68,7 +85,7 @@ Taps are scored only after **Timing** is calibrated for the current input and ou
 
 Answers, used examples, level results, the opening activities played, review dates, the latest activity, the mix and the vibration choice are stored in this browser. The garden still opens silently, at 10% volume. After **Listen** it offers a due review, or a button back to the latest activity. A sound that was already playing when you left is replaced and never counts as an answer. Clearing the site's data resets the garden. If the browser blocks storage, progress lasts until the page closes. Play in one tab at a time, because two tabs in the same level overwrite each other's answers.
 
-Each level sets reviews for days 1, 3 and 7 after its first completed lesson. For Find the bird that is the opening bird pair, for Keep the beat and Echo the rhythm the first round in that level that is not a miss. Guided rounds count, and so do rounds without calibrated timing if you tapped. The opening walk and echo set no dates.
+Each level sets reviews for days 1, 3 and 7 after its first completed lesson. For Find the bird that is the opening bird pair, for the other levels the first round in that level that is not a miss. Guided rounds count, and so do rounds without calibrated timing if you tapped. The opening walk and echo set no dates.
 
 A visit offers one round, the oldest one due, and a level never repeats a round on the same day. After it the Review card leaves the map until the next visit. Only the first answer counts. After a miss or **Play with me** the round returns the next day with a new example, and the later ones stay. An answer without calibrated timing finishes the round, because it cannot be judged. Reviews never count toward a level's result.
 
@@ -86,6 +103,8 @@ npm run e2e -- tests/e2e/garden.spec.ts
 npm run e2e -- tests/e2e/map.spec.ts
 npm run e2e -- tests/e2e/birds.spec.ts
 npm run e2e -- tests/e2e/rhythm.spec.ts
+npm test -- tests/pitch.test.ts
+npm run e2e -- tests/e2e/pitch.spec.ts
 npm run e2e -- tests/e2e/try-again.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts

@@ -6,6 +6,7 @@ import { Interruption } from './interruption'
 import { Take, type WalkRecord } from './scoring'
 import { audioTime, captureEnd, type Input } from './timing'
 import { BirdLesson } from './lessons/birds'
+import { PitchLesson } from './lessons/pitch'
 import { PulseLesson } from './lessons/pulse'
 import { RhythmLesson } from './lessons/rhythm'
 import { Concert } from './concert'
@@ -14,7 +15,7 @@ import { mountMap, type Activity, type Opening } from './map'
 import { Mixer, type Conductor, type PartAction } from './mixer'
 import type { Host } from './lessons/taps'
 import { Store, type Saved } from './progress'
-import { Reviews, type Stage } from './review'
+import { Reviews, type PitchStage, type Stage } from './review'
 
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const status = document.querySelector('#timing-status')!
@@ -36,7 +37,7 @@ let returnToLesson = false
 const publish = (name: string) => (detail: object) => {
   document.dispatchEvent(new CustomEvent(name, { detail }))
 }
-function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'mix'>(name: Name) {
+function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'mix'>(name: Name) {
   return (value: NonNullable<Saved[Name]>) => {
     store.set(name, value)
     publish('garden-' + name)(value)
@@ -73,11 +74,20 @@ const host: Host = {
 const birds = new BirdLesson(garden, playBirds, interruption, save('birds'), host, store.get('birds'))
 const pulse = new PulseLesson(garden, host, interruption, save('pulse'), store.get('pulse'))
 const rhythm = new RhythmLesson(garden, host, interruption, save('rhythm'), store.get('rhythm'))
-const stages = { 'Stage 1': birds, 'Stage 2': pulse, 'Stage 3': rhythm }
+const pitch = (stage: PitchStage, name: 'higher' | 'order' | 'tune') =>
+  new PitchLesson(stage, garden, playBirds, interruption, save(name), host, store.get(name))
+const stages = {
+  'Stage 1': birds, 'Stage 2': pulse, 'Stage 3': rhythm,
+  'Higher or lower': pitch('Higher or lower', 'higher'), 'Order the notes': pitch('Order the notes', 'order'),
+  'Follow the tune': pitch('Follow the tune', 'tune'),
+}
 const invitations: Record<Stage, string> = {
   'Stage 1': 'The birds have a new call. Try Review.',
   'Stage 2': 'The beetle has a new walk. Try Review.',
   'Stage 3': 'The woodpecker has a new knock. Try Review.',
+  'Higher or lower': 'Two birds have new notes. Try Review.',
+  'Order the notes': 'A row of birds has new notes. Try Review.',
+  'Follow the tune': 'The birds have a new tune. Try Review.',
 }
 const conductor: Conductor = {
   play(cues) {
@@ -168,6 +178,7 @@ function openMap() {
   map.open({
     Birds: done('Birds'), Walk: done('Walk'), Woodpecker: done('Woodpecker'), Concert: done('Concert'),
     'Stage 1': level('Stage 1'), 'Stage 2': level('Stage 2'), 'Stage 3': level('Stage 3'),
+    'Higher or lower': level('Higher or lower'), 'Order the notes': level('Order the notes'), 'Follow the tune': level('Follow the tune'),
     Mix: 'Free play', ...dueReview() && { Review: 'A review is due' },
   }, garden.muted)
 }
@@ -197,6 +208,12 @@ function go(to: Activity, count = false) {
     case 'Stage 1': lesson = birds; birds.stage(count); break
     case 'Stage 2': lesson = pulse; pulse.stage(); break
     case 'Stage 3': lesson = rhythm; rhythm.stage(count); break
+    case 'Higher or lower':
+    case 'Order the notes':
+    case 'Follow the tune':
+      lesson = stages[to]
+      stages[to].stage(count)
+      break
   }
 }
 
@@ -571,8 +588,16 @@ function handle(action: GardenAction) {
     case 'again': lesson.again(); break
     case 'slow': lesson.again(true); break
     case 'retry': lesson.tryAgain?.(); break
-    case 'audition': birds.audition(action.voice); break
-    case 'choose': birds.choose(action.position, action.window); break
+    case 'audition':
+      if (lesson instanceof PitchLesson) lesson.hear(action.position)
+      else birds.audition(action.voice)
+      break
+    case 'choose':
+      if (!(lesson instanceof PitchLesson)) birds.choose(action.position, action.window)
+      else if (action.position !== undefined) lesson.confirm([action.position])
+      break
+    case 'hear': if (lesson instanceof PitchLesson) lesson.hear(action.bird); break
+    case 'confirm': if (lesson instanceof PitchLesson) lesson.confirm(action.answer); break
   }
   document.dispatchEvent(new CustomEvent('garden-action', { detail: action }))
 }

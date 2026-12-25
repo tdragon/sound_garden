@@ -1,4 +1,6 @@
-export type Stage = 'Stage 1' | 'Stage 2' | 'Stage 3'
+export const pitchStages = ['Higher or lower', 'Order the notes', 'Follow the tune'] as const
+export type PitchStage = typeof pitchStages[number]
+export type Stage = 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage
 export const reviewDays = [1, 3, 7] as const
 export type ReviewDay = typeof reviewDays[number]
 
@@ -35,7 +37,7 @@ export function dateAfter(date: Date, days = 0) {
   return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
 }
 
-const stages = ['Stage 1', 'Stage 2', 'Stage 3'] as const
+const stages: readonly Stage[] = ['Stage 1', 'Stage 2', 'Stage 3', ...pitchStages]
 // The last pulse review walks at two speeds.
 const exercises = (stage: Stage, day: ReviewDay) => stage === 'Stage 2' && day === 7 ? 2 : 1
 

@@ -30,10 +30,43 @@ export class Choices<T> {
   }
 }
 
+// Tell the birds of a row apart. A mark says nothing about a note.
+export const birdMarks = ['Leaf', 'Star', 'Berry', 'Shell'] as const
+export type BirdMark = typeof birdMarks[number]
+
+// Birds in a row, by the order they sang. The selection stays with its bird.
+export class BirdRow {
+  readonly order: number[]
+  private place?: number
+
+  constructor(size: number) {
+    this.order = Array.from({ length: size }, (_, bird) => bird)
+  }
+
+  get selected() { return this.place }
+
+  select(place: number) {
+    this.place = place
+    return this.order[place]!
+  }
+
+  canMove(by: 1 | -1) { return this.place !== undefined && this.order[this.place + by] !== undefined }
+
+  move(by: 1 | -1) {
+    if (this.place === undefined || !this.canMove(by)) return
+    const [bird] = this.order.splice(this.place, 1)
+    this.place += by
+    this.order.splice(this.place, 0, bird!)
+  }
+}
+
+// A number is the place of a bird on the screen, from the left.
 export function shortcut(key: string) {
   switch (key.toLowerCase()) {
-    case '1': return 'left'
-    case '2': return 'right'
+    case '1': return 1
+    case '2': return 2
+    case '3': return 3
+    case '4': return 4
     case 'r': return 'again'
     case 's': return 'slow'
     case 'm': return 'mute'
@@ -68,9 +101,11 @@ export function bindInputs(stump: HTMLButtonElement, tap: (time: number, input: 
     if (event.repeat) return
     if (onStump && !stump.disabled) physicalTap(event, 'keyboard')
     if (id) {
-      const button = document.querySelector<HTMLButtonElement>(`#${id}, .nest.${id}`)
-      if (button && !button.hidden && !button.disabled) {
-        if (id === 'left' || id === 'right') button.focus()
+      const place = typeof id === 'number'
+      const button = [...document.querySelectorAll<HTMLButtonElement>(place ? `[data-place="${id}"]` : '#' + id)]
+        .find(button => !button.closest('[hidden]'))
+      if (button && !button.disabled) {
+        if (place) button.focus()
         button.click()
       }
     }

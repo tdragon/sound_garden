@@ -15,7 +15,7 @@ function sequence(...draws: number[]) {
 const ignoreCaption = () => {}
 const audible = (cues: Cue[]) => cues.filter(cue => cue.sound).map(cue => [cue.at, cue.sound])
 const takeOf = (cue?: Cue) => {
-  if (typeof cue?.sound !== 'object') throw new Error('No pitched call')
+  if (typeof cue?.sound !== 'object' || !('take' in cue.sound)) throw new Error('No pitched call')
   return cue.sound.take
 }
 
