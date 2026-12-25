@@ -494,3 +494,43 @@ for (const [width, height] of [[360, 800], [844, 390], [820, 1180], [1280, 800],
     await page.close()
   })
 }
+
+for (const [width, height] of [[844, 390], [667, 375]] as const) for (const game of ['Major or minor', 'Build the chord'] as const) {
+  test(`the marks and both names of a shared key fit in it after a miss in ${game} at ${width}x${height}`, async ({ browser }) => {
+    for (const id of ['chord-61-65-68', 'chord-68-71-75']) {
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true })
+      await garden(page, touchPlayer, only(game, id, up('chord-60-64-67', 2)))
+      await visit(page, touchPlayer, game)
+      await asked(page)
+      expect(await round(page, game)).toEqual(id.split('-').slice(1).map(Number))
+      // The wrong answer is the chord of the other kind.
+      await answer(page, touchPlayer, game, false)
+      await finished(page)
+      await expect(page.locator('#verdict')).toHaveText('Not quite')
+      const { legend, marked } = await page.evaluate(() => {
+        const box = (node: Element) => {
+          const { left, right, top, bottom } = node.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
+        return {
+          legend: box(document.querySelector('#key-legend')!),
+          marked: [...document.querySelectorAll('#claviature button:has(.marks i)')].map(key => ({
+            name: key.querySelector('b')!.textContent!, key: box(key), text: box(key.querySelector('b')!), marks: [...key.querySelectorAll('.marks i')].map(box),
+          })),
+        }
+      })
+      expect(marked.map(({ name, marks }) => [name.split(' ').length, marks.length]), id).toEqual([[2, 2], [1, 1], [1, 1], [2, 2]])
+      type Box = typeof legend
+      const inside = (a: Box, b: Box) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom
+      const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+      for (const { name, key, text, marks } of marked) {
+        expect(inside(text, key), `${id}: the name ${name} is in its key`).toBe(true)
+        for (const [i, mark] of marks.entries()) {
+          expect(inside(mark, key), `${id}: mark ${i + 1} of ${name} is in its key`).toBe(true)
+          for (const other of [legend, text, ...marks.slice(i + 1)]) expect(apart(mark, other), `${id}: mark ${i + 1} of ${name} stands alone`).toBe(true)
+        }
+      }
+      await page.close()
+    }
+  })
+}

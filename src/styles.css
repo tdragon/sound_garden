@@ -821,6 +821,9 @@ i.yours { background: #b3205f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 5
   #piano:not(:has(.replies > :not([hidden]))) { grid-template-columns: minmax(320px, 480px); justify-content: center }
   .at-result #piano { top: 212px; padding-block: 5px 8px }
   .at-result #claviature { height: 114px }
+  /* The marks for heard and yours stand side by side, so they fit above two names in a short black key. */
+  #claviature .black .marks:has(:nth-child(2)) { gap: 2px }
+  #claviature .black .marks:has(:nth-child(2)) i { width: 12px; height: 12px; font-size: 10px }
   .keyboard { gap: 3px }
   .replies { grid-template-columns: 252px minmax(0, 1fr); gap: 6px 12px; padding: 0 }
   .replies h3 { margin-bottom: 3px }
