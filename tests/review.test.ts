@@ -176,12 +176,12 @@ describe('review examples', () => {
 
 function birds() {
   let cues: Cue[] = []
-  const state = { asking: '', result: { text: '', next: '' }, progress: undefined as BirdProgress | undefined }
+  const state = { asking: '', slow: false, result: { text: '', next: '' }, progress: undefined as BirdProgress | undefined }
   const garden = {
     showPair(_phase: string, _pair: unknown, _text: string, asking = 'nest') { state.asking = asking },
     ask() {}, reveal() {}, caption() {}, verdict() {},
     result(text: string, next: string) { state.result = { text, next } },
-    slow: false,
+    get slow() { return state.slow },
   } as unknown as ReturnType<typeof mountGarden>
   const run = setup()
   const lesson = new BirdLesson(garden, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio),
@@ -250,6 +250,47 @@ describe('bird reviews', () => {
     run.lesson.assist()
     run.play()
     expect(run.recalled).toEqual([{ stage: 'Stage 1', success: false }])
+  })
+
+  // Answers the open day 1 review with the window that held the call.
+  function right(run: ReturnType<typeof birds>) {
+    const [call] = run.play()
+    run.lesson.choose(undefined, call!.at ? 1 : 0)
+  }
+
+  it.each(['Again', 'Slower', 'slow at the start'])('keeps the round open for a right answer after %s', help => {
+    const run = birds()
+    run.state.slow = help === 'slow at the start'
+    run.lesson.recall({ day: 1, step: 0 })
+    if (help !== 'slow at the start') {
+      run.play()
+      run.state.slow = help === 'Slower'
+      run.lesson.again(help === 'Slower')
+    }
+    right(run)
+    run.play()
+    expect(run.recalled).toEqual([{ stage: 'Stage 1', success: false }])
+    expect(run.state.result.next).not.toBe('Easier retry')
+  })
+
+  it('passes after hearing a nest, after a new example and when Again follows the answer', () => {
+    const run = birds()
+    run.lesson.recall({ day: 3, step: 0 })
+    const heard = run.play()
+    run.lesson.audition('whistle')
+    const [target, , left] = heard.map(cue => JSON.stringify(cue.sound))
+    run.lesson.choose(target === left ? 0 : 1)
+    run.lesson.again()
+    run.play()
+    expect(run.recalled).toEqual([{ stage: 'Stage 1', success: true }])
+
+    const interrupted = birds()
+    interrupted.lesson.recall({ day: 1, step: 0 })
+    interrupted.play()
+    interrupted.lesson.again()
+    interrupted.lesson.restart(true)
+    right(interrupted)
+    expect(interrupted.recalled).toEqual([{ stage: 'Stage 1', success: true }])
   })
 })
 
@@ -329,10 +370,77 @@ describe('pulse reviews', () => {
     run.answer()
     expect(run.recalled).toEqual([{ stage: 'Stage 2', success: true }])
   })
+
+  it('keeps the round open after a replayed first walk and starts the second without the mark', () => {
+    const run = walking(0)
+    run.state.more = true
+    run.lesson.recall({ day: 7, step: 0 })
+    run.lesson.again()
+    run.answer()
+    expect(run.state.result).toMatchObject({ text: expect.stringContaining('You walked with the beetle.'), next: 'Next walk' })
+    run.lesson.recall({ day: 7, step: 1 })
+    run.answer()
+    expect(run.recalled.map(answer => answer.success)).toEqual([false, true])
+  })
+
+  it('finishes a replayed walk that cannot be judged', () => {
+    const run = walking()
+    run.lesson.recall({ day: 1, step: 0 })
+    run.lesson.again()
+    run.answer()
+    expect(run.recalled).toEqual([{ stage: 'Stage 2', success: true }])
+  })
 })
 
 describe('rhythm reviews', () => {
   const steps = (id: string) => onsetsOf([...id.slice(7, 11)].map(step => step === '1'))
+
+  // Opens a day 1 review and answers its latest example correctly.
+  function reviewing(slow = false) {
+    const run = setup(0)
+    run.state.slow = slow
+    const lesson = new RhythmLesson(run.garden, run.host, run.interruption, run.save)
+    lesson.recall({ day: 1, step: 0 })
+    const right = (lead = 0) => {
+      const scale = run.state.slow ? 2 : 1
+      run.play(steps(run.state.progress!.used.at(-1)!).map(step => (lead + 6000 + step * 750) * scale))
+      expect(run.state.result.text).toBe('You kept the rhythm and its rests.')
+    }
+    return { ...run, lesson, right }
+  }
+
+  it.each(['Again', 'Slower', 'Slower and back', 'Footsteps', 'slow at the start'])(
+    'keeps the round open for a right answer after %s', help => {
+      const run = reviewing(help === 'slow at the start')
+      if (help === 'Again') run.lesson.again()
+      if (help.startsWith('Slower')) {
+        run.state.slow = true
+        run.lesson.again(true)
+      }
+      if (help === 'Slower and back') {
+        run.state.slow = false
+        run.lesson.again(true)
+      }
+      if (help === 'Footsteps') run.lesson.footsteps()
+      run.right(help === 'Footsteps' ? 6000 : 0)
+      expect(run.recalled).toEqual([{ stage: 'Stage 3', success: false }])
+    })
+
+  it('passes with a new example after an interruption, and Again or Slower after the answer changes nothing', () => {
+    const run = reviewing()
+    run.lesson.again()
+    run.play([], 3000)
+    run.lesson.restart(true)
+    // An interrupted example starts again with a four-step count-in.
+    run.right(3000)
+    expect(run.recalled).toEqual([{ stage: 'Stage 3', success: true }])
+    run.lesson.again()
+    run.play()
+    run.state.slow = true
+    run.lesson.again(true)
+    run.right()
+    expect(run.recalled).toEqual([{ stage: 'Stage 3', success: true }])
+  })
 
   it('echoes the moved rest once at 80 bpm and carries the day 7 bar to 100 bpm without a new model', () => {
     const run = setup(0)

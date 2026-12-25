@@ -57,8 +57,11 @@ export class Assessment {
     this.used.add(id)
   }
 
-  // An example heard in a review is never new to this set.
+  // An example heard in a review or answered without a score is never new to this set.
   use(id: string) { this.used.add(id) }
+
+  // A practice example counts as used only from its answer.
+  practise(id: string) { this.current = { id, independent: false } }
 
   help() {
     if (this.current) this.current.independent = this.independent = false
@@ -68,6 +71,7 @@ export class Assessment {
     if (!this.current) throw new Error('No active trial')
     const { id, independent } = this.current
     this.current = undefined
+    this.used.add(id)
     const trial = { id, correct, guided, independent: independent && !guided }
     this.trials.push(trial)
     this.independent = trial.independent

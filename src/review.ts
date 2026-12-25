@@ -25,6 +25,8 @@ export interface Round {
   exercise: Exercise
   answered: boolean
   more: boolean
+  // Heard again or slowly, so a right answer is no pass.
+  helped: boolean
 }
 
 export function dateAfter(date: Date, days = 0) {

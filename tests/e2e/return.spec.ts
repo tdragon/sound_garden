@@ -34,6 +34,11 @@ async function answer(page: Page, window: 'first' | 'second') {
   await run(page, 6000)
 }
 
+async function clearSiteData(page: Page) {
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'all' })
+}
+
 test('an unfinished set, its answers and the vibration choice return, and a heard item is replaced', async ({ page }) => {
   await first(page)
   await page.getByRole('switch').check()
@@ -188,14 +193,49 @@ test('clearing site data makes the next visit a first visit', async ({ page }) =
   await enter(page, '#onward', 'Find the bird')
   await page.click('#guide')
   await expect(page.getByText("Clearing this site's data resets the garden.")).toBeVisible()
-  const devtools = await page.context().newCDPSession(page)
-  await devtools.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'all' })
+  await clearSiteData(page)
   await back(page, day(5))
   await expect(caption(page)).toHaveText('Comfortable? Try it again or wake the birds.')
   await expect(page.locator('#wake')).toBeVisible()
   await expect(onward(page)).toBeHidden()
   await expect(page.getByRole('switch')).not.toBeChecked()
   expect(await saved(page)).toEqual({})
+})
+
+test('site data cleared in an open garden stays cleared after the next presses', async ({ page }) => {
+  await first(page)
+  await page.getByRole('switch').check()
+  await birds(page)
+  await enter(page, '#onward', 'Find the bird')
+  await answer(page, 'first')
+  expect(Object.keys(await saved(page)).sort()).toEqual(['birds', 'place', 'played', 'reviews', 'vibration'])
+  await clearSiteData(page)
+  await page.click('#next')
+  await answer(page, 'first')
+  await page.getByRole('switch').uncheck()
+  await page.getByRole('switch').check()
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+
+  await back(page, day(5))
+  await expect(page.locator('#wake')).toBeVisible()
+  await expect(review(page)).toBeHidden()
+  await expect(onward(page)).toBeHidden()
+  await expect(page.getByRole('switch')).not.toBeChecked()
+  await birds(page)
+  expect((await saved(page)).reviews!['Stage 1']!.completed).toBe('2026-03-06')
+})
+
+test('a reload during the first Stage 3 round brings the teaching bar back', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.length) localStorage.setItem('sound-garden', JSON.stringify({ place: 'Stage 3' }))
+  })
+  await first(page)
+  await enter(page, '#onward', 'Echo the rhythm')
+  await run(page, 1500)
+  await back(page)
+  await enter(page, '#onward', 'Echo the rhythm')
+  await run(page, 10_000)
+  await expect(caption(page)).toHaveText('That arrangement is a rhythm. The silent step is a rest.')
 })
 
 for (const width of [360, 1280]) {

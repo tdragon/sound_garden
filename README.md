@@ -68,6 +68,8 @@ Each level sets reviews for days 1, 3 and 7 after its first completed lesson. Fo
 
 A visit offers one round, the oldest one due, and a level never repeats a round on the same day. After it the Review card leaves the map until the next visit. Only the first answer counts. After a miss or **Play with me** the round returns the next day with a new example, and the later ones stay. An answer without calibrated timing finishes the round, because it cannot be judged. Reviews never count toward a level's result.
 
+**Again**, **Slower** and **Footsteps** before a review answer also bring the round back the next day, even when the answer is right. If you clear the site's data while the garden is open, it keeps its progress in memory and saves nothing more until you reload the page, which then opens as a first visit.
+
 ## Focused checks
 
 Install Chromium once with `npx playwright install chromium`. Playwright starts its own local server on port 4173 (override with `GARDEN_PORT`). The startup check installs a clean temporary copy and opens it in Chromium.

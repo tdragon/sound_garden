@@ -152,7 +152,8 @@ export async function walkRound(page: Page, player: Player, delay = 0) {
   await play(page, player.tap, bar([0,1,2,3,4,5,6,7], 4 * beat + delay, beat), 12 * beat + 150 + delay)
 }
 
-export const pattern = async (page: Page) => (await saved(page)).rhythm!.used.at(-1)!.split('/')[0]!.slice(7)
+// The teaching bar counts as used only after its answer.
+export const pattern = async (page: Page) => ((await saved(page)).rhythm!.used.at(-1) ?? 'rhythm-1011').split('/')[0]!.slice(7)
 const hitsOf = (bits: string) => [...bits].flatMap((hit, step) => hit === '1' ? [step] : [])
 
 // Echoes the open pattern at 80 and 100 bpm. An extra count-in follows an interruption.

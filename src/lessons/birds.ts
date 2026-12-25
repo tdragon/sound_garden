@@ -137,7 +137,7 @@ export class BirdLesson {
   }
 
   recall(exercise: Exercise, count = false) {
-    this.round = { exercise, answered: false, more: false }
+    this.round = { exercise, answered: false, more: false, helped: this.garden.slow }
     this.start(reviewBird(exercise.day, this.assessment.snapshot().used), count)
   }
 
@@ -146,7 +146,7 @@ export class BirdLesson {
     const { round } = this
     if (!round || round.answered) return
     round.answered = true
-    round.more = this.host.recalled('Stage 1', success)
+    round.more = this.host.recalled('Stage 1', success && !round.helped)
   }
 
   next() {
@@ -187,6 +187,7 @@ export class BirdLesson {
 
   again(preserveCount = false) {
     this.assessment.help()
+    if (this.round) this.round.helped = true
     this.present(false, preserveCount)
   }
 

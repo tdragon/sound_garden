@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sideBySide, type Attempt } from '../src/comparison'
 import { firstPattern, freshPattern, openingPattern, patterns } from '../src/lessons/examples'
+import type { Progress } from '../src/lessons/assessment'
 import { barPasses, barText, onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
 import { scoreTaps } from '../src/scoring'
 import { at, setup } from './lesson'
@@ -12,9 +13,9 @@ function attempt(onsets: number[], taps: number[], beat = 750): Attempt {
   }
 }
 
-function lesson(correction?: number) {
+function lesson(correction?: number, progress?: Progress) {
   const run = setup(correction)
-  return { ...run, rhythm: new RhythmLesson(run.garden, run.host, run.interruption, run.save) }
+  return { ...run, rhythm: new RhythmLesson(run.garden, run.host, run.interruption, run.save, progress) }
 }
 
 const bar = (hits: readonly boolean[], start: number, beat: number) => onsetsOf(hits).map(step => start + step * beat)
@@ -22,12 +23,7 @@ const naming = 'That arrangement is a rhythm. The silent step is a rest.'
 const transfer = 12 * 750 + 4 * 600
 
 // Skip the teaching pattern so every item can be scored.
-function assessed() {
-  const run = lesson()
-  run.rhythm.stage()
-  run.play([], 100)
-  return run
-}
+const assessed = () => lesson(undefined, { used: [firstPattern.id!], trials: [] })
 function current(run: ReturnType<typeof lesson>) {
   return [...run.state.progress!.used.at(-1)!.slice(7, 11)].map(step => step === '1')
 }
@@ -72,6 +68,60 @@ describe('opening echo without taps', () => {
     run.play([6000])
     run.play()
     expect(run.state.result.text).toContain('That gap is a rest.')
+  })
+})
+
+describe('the teaching bar', () => {
+  // Opens Stage 3 from the saved progress, as a reload does, and returns the bar it models.
+  function reloaded(run: ReturnType<typeof lesson>) {
+    const next = lesson(0, JSON.parse(JSON.stringify(run.state.progress)))
+    next.rhythm.stage()
+    return at(next.play([], 3000), 'knock')
+  }
+  const teaching = bar(firstPattern.hits, 0, 750)
+
+  it('comes back after a reload or a master mute before its answer', () => {
+    const run = lesson()
+    run.rhythm.stage()
+    run.play([], 15_000)
+    expect(run.state.progress!.used).toEqual([])
+    expect(reloaded(run)).toEqual(teaching)
+    run.interruption.complete()
+    run.rhythm.stage()
+    expect(at(run.play([], 3000), 'knock')).toEqual(teaching)
+  })
+
+  const taps = [...bar(firstPattern.hits, 6000, 750), ...bar(firstPattern.hits, transfer + 3000, 600)]
+  it.each<[string, number | undefined, (run: ReturnType<typeof lesson>) => void]>([
+    ['passed', 0, run => { run.play(taps) }],
+    ['missed', 0, run => { run.play() }],
+    ['guided', 0, run => {
+      run.rhythm.assist()
+      run.play()
+    }],
+    ['unscored', undefined, run => { run.play(taps) }],
+    ['unscored without taps', undefined, run => { run.play() }],
+    ['untimed', 0, run => {
+      run.rhythm.stepwise()
+      run.play()
+      expect(reloaded(run)).toEqual(teaching)
+      run.state.enter!([true, true, true, true])
+    }],
+  ])('is used once its round is %s', (_, correction, answer) => {
+    const run = lesson()
+    run.state.correction = correction
+    run.rhythm.stage()
+    answer(run)
+    expect(run.state.progress!.used).toEqual([firstPattern.id])
+    expect(reloaded(run)).not.toEqual(teaching)
+    run.rhythm.stage()
+    expect(run.state.progress!.used).toHaveLength(2)
+  })
+
+  it('leaves every other bar used from the start of its round', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    expect(run.state.progress!.used).toHaveLength(2)
   })
 })
 

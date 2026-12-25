@@ -35,6 +35,25 @@ describe('store', () => {
     expect(JSON.parse(storage.items.get(key)!)).toEqual({ pulse: { used: ['walk-72'], trials: [], mastered: false }, vibration: true })
   })
 
+  it.each(['loaded', 'saved'])('writes nothing back after the data it %s is cleared', how => {
+    const storage = memory()
+    if (how === 'loaded') new Store(() => storage).set('vibration', true)
+    const store = new Store(() => storage)
+    if (how === 'saved') store.set('vibration', true)
+    storage.items.clear()
+    store.set('place', 'Mix')
+    store.set('pulse', { used: ['walk-72'], trials: [], mastered: false })
+    expect(storage.items.size).toBe(0)
+    expect([store.get('place'), store.get('vibration')]).toEqual(['Mix', true])
+
+    // The next load is a first visit that saves. The old page still adds nothing.
+    const next = new Store(() => storage)
+    expect(next.get('vibration')).toBeUndefined()
+    next.set('place', 'Walk')
+    store.set('vibration', true)
+    expect(JSON.parse(storage.items.get(key)!)).toEqual({ place: 'Walk' })
+  })
+
   it('keeps progress for the visit when the browser blocks storage', () => {
     const store = new Store(() => { throw new Error('blocked') })
     store.set('place', 'Mix')

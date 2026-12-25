@@ -105,7 +105,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   }
 
   recall(exercise: Exercise, count = false) {
-    this.round = { exercise, answered: false, more: false }
+    this.round = { exercise, answered: false, more: false, helped: this.garden.slow }
     this.start(this.reviewed(exercise), count)
   }
 
@@ -125,7 +125,8 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     if (!this.item.id) return
     if (this.round) this.assessment.use(this.item.id)
     else {
-      this.assessment.begin(this.item.id)
+      if (this.item.practice) this.assessment.practise(this.item.id)
+      else this.assessment.begin(this.item.id)
       if (this.garden.slow || this.item.practice) this.assessment.help()
     }
     this.publish()
@@ -135,6 +136,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected retry(options: { guided?: boolean, footsteps?: boolean } = {}) {
     if (this.outcome) this.begin()
     this.assessment.help()
+    if (this.round) this.round.helped = true
     this.guided = options.guided ?? false
     this.present({ footsteps: options.footsteps })
   }
@@ -209,6 +211,10 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     if (outcome === 'unscored') {
       // Without trusted timing, keep the practice but record neither a pass nor a miss.
       this.savePractice()
+      if (this.item.id) {
+        this.assessment.use(this.item.id)
+        this.publish()
+      }
       if (!this.attempts.some(attempt => attempt.taps.length)) return
     } else if (this.item.id && !round) {
       this.assessment.finish(outcome !== 'missed', this.guided)
@@ -219,7 +225,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
       if (outcome !== 'missed') this.host.completed(this.stageName)
     } else if (!round.answered) {
       round.answered = true
-      round.more = this.host.recalled(this.stageName, outcome === 'passed' || outcome === 'unscored')
+      round.more = this.host.recalled(this.stageName, outcome === 'unscored' || (outcome === 'passed' && !round.helped))
     }
   }
 

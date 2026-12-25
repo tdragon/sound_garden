@@ -23,15 +23,22 @@ export const key = 'sound-garden'
 // Browsers can block storage. The garden then keeps its progress until the page closes.
 export class Store {
   private saved: Saved = {}
+  private stored = false
+  // The lessons hold their own copies, so nothing is saved after a clearing until the next load.
+  private cleared = false
 
   constructor(private storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage) {
     this.read()
   }
 
   private read() {
+    if (this.cleared) return
     try {
       const text = this.storage().getItem(key)
-      if (text) this.saved = JSON.parse(text) as Saved
+      this.cleared = this.stored && text === null
+      if (!text) return
+      this.stored = true
+      this.saved = JSON.parse(text) as Saved
     } catch { /* Keep the progress of this visit. */ }
   }
 
@@ -46,8 +53,10 @@ export class Store {
   set<Name extends keyof Saved>(name: Name, value: Saved[Name]) {
     this.read()
     this.saved[name] = value
+    if (this.cleared) return
     try {
       this.storage().setItem(key, JSON.stringify(this.saved))
+      this.stored = true
     } catch { /* The next change tries again. */ }
   }
 }
