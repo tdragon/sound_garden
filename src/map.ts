@@ -1,5 +1,5 @@
 import type { GardenAction, Place } from './garden'
-import { pitchStages, type Exercise, type Stage } from './review'
+import { keyStages, pitchStages, type Exercise, type Stage } from './review'
 
 export type Activity = Place | 'Birds'
 export type Opening = 'Birds' | 'Walk' | 'Woodpecker' | 'Concert'
@@ -15,7 +15,10 @@ const cards = [
   ['Higher or lower', 'Higher or lower', 'Hearing which note is higher'],
   ['Order the notes', 'Order the notes', 'Sorting notes by pitch'],
   ['Follow the tune', 'Follow the tune', 'Hearing a tune rise, fall or stay'],
+  ['Named notes', 'Named notes', 'Naming notes on keys and staff'],
+  ['Intervals', 'Intervals', 'Hearing the size of a leap'],
   ['Mix', 'Mix', 'Arranging the parts'],
+  ['Play the keys', 'Play the keys', 'Playing any note you like'],
   ['Review', 'Review', 'Remembering an earlier level'],
 ] as const satisfies readonly (readonly [Activity, string, string])[]
 
@@ -31,6 +34,9 @@ type Lines = readonly [string, string, string, string]
 const nest = 'Tap a nest or press 1 / 2, then Choose'
 const stump = 'Click the stump or press Space'
 const row = 'Tap a bird or press 1 to 4, then Move left, Move right and Confirm'
+const piano = 'Tap a key or press A W S E D F T G Y H U J K, from left to right'
+const answers = `${piano}. Tap a name and a place, then Confirm`
+const leap = `${piano}. Tap the name of the leap, then Confirm`
 const moves = 'Up, Same or Down for each move, then Confirm'
 
 const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
@@ -53,8 +59,14 @@ const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
     'You learn to place notes from low to high'],
   'Follow the tune': ['Three notes in a row', 'Say for each of the two moves if the tune went up, stayed or went down', moves,
     'You learn to follow the shape of a tune'],
+  'Named notes': ['Middle C, then two notes from C to G', 'Find the key, the name and the staff place of each note', answers,
+    'You learn what a note is called and where it is written'],
+  Intervals: ['Two notes, the second one higher', 'Find the second key, then choose the name of the leap', leap,
+    'You learn to hear how far apart two notes are'],
   Mix: ['Your garden in a loop', 'Change, mute or solo a creature', 'The buttons beside each creature',
     'You hear how parts fit together'],
+  'Play the keys': ['Only the keys you play', 'Play and hold any keys. Choose the sound and the octave', piano,
+    'You get to know the keys and their sounds'],
 }
 
 const reviews: Record<Stage, Record<Exercise['day'], Lines>> = {
@@ -104,6 +116,21 @@ const reviews: Record<Stage, Record<Exercise['day'], Lines>> = {
     7: ['Three notes of another new tune', 'Say for each of the two moves if the tune went up, stayed or went down', moves,
       'You check that you still follow the shape of a tune'],
   },
+  'Named notes': {
+    1: ['Middle C, then one note', 'Find its key, its name and its staff place', answers, 'You check that you still name a note you hear'],
+    3: ['Middle C, then two notes', 'Find the key, the name and the staff place of each note', answers,
+      'You check that you still name two notes in a row'],
+    7: ['Middle C, then one note', 'Find its key and its staff place. Then find the key of a note on the staff',
+      `${piano}. Tap a place, then Confirm`, 'You check that you go from sound to staff and from staff to keys'],
+  },
+  Intervals: {
+    1: ['Two notes, the second one higher', 'Find the second key, then choose the name of the leap', leap,
+      'You check that you still copy and name a leap'],
+    3: ['Two notes from a new first key', 'Find the second key, then choose the name of the leap', leap,
+      'You check that you still know a leap from any key'],
+    7: ['Two leaps on higher keys, each with its own answer', 'Find the second key of each leap, then choose its name', leap,
+      'You check that a leap keeps its size on other keys'],
+  },
 }
 
 const goals: Partial<Record<Activity, string>> = {
@@ -113,28 +140,39 @@ const goals: Partial<Record<Activity, string>> = {
   'Higher or lower': 'You need 5 right answers in a set of 6 rounds.',
   'Order the notes': 'You need 5 right answers in a set of 6 rounds.',
   'Follow the tune': 'You need 5 right answers in a set of 6 rounds.',
+  'Named notes': 'You need 8 right notes in a set of 10. A round has two notes.',
+  Intervals: 'Part 1 needs 5 right answers in a set of 6 rounds, part 2 needs 7 right answers in a set of 8.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
 const easier = 'The easier retry is practice too.'
 const free = 'Tapping one bird to hear it is free.'
+const trying = 'Trying keys is free. The last key you play is your answer.'
+const lessons = {
+  'Named notes': 'Your very first two rounds are practice too.',
+  Intervals: 'The first three leaps, and the first two of part 2, are practice too.',
+}
 const timing = 'Taps are scored only after Timing is set up.'
 
 const tapped = (to: Activity) => to === 'Stage 2' || to === 'Stage 3'
 const sung = (to: Activity) => pitchStages.some(stage => stage === to)
+const keyed = (to: Activity) => keyStages.find(stage => stage === to)
 
 export function instruction(to: Activity, review?: Exercise & { stage: Stage }) {
   if (to === 'Review' && review) {
     return {
       title: `Review: ${names[review.stage]}`, lines: reviews[review.stage][review.day],
-      notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : []],
+      notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : [],
+        ...keyed(review.stage) ? [trying] : []],
     }
   }
   const goal = goals[to]
+  const keys = keyed(to)
   return {
     title: names[to], lines: lines[to as keyof typeof lines],
     notes: [...goal ? [goal, practice] : [], ...to === 'Stage 3' ? [warmup] : [],
-      ...tapped(to) ? [timing] : [], ...sung(to) ? [easier] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : []],
+      ...tapped(to) ? [timing] : [], ...sung(to) ? [easier] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
+      ...keys ? [lessons[keys], easier, trying] : []],
   }
 }
 

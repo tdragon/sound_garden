@@ -1,6 +1,8 @@
 import type { Pair, Position } from '../controls'
 import type { Exercise, PitchStage, ReviewDay } from '../review'
-import { noteOf, pitches, singers, type Pitch, type Singer, type Voice } from '../sounds'
+import { staffPitches } from '../keyboard'
+import { noteOf, pitches, players, singers, type Pitch, type Player, type Singer, type Voice } from '../sounds'
+import type { Trial } from './assessment'
 
 export interface BirdExample {
   id: string
@@ -263,4 +265,94 @@ export function easierPitch(stage: PitchStage, { id, asked }: PitchExample, used
     tunes.filter(name => readPitch(name).notes.every((note, i, all) => !i || note === all[i - 1] || Math.abs(note - all[i - 1]!) >= 5)) :
     rounds[rounds.findIndex(names => names.includes(nameOf(id))) - 1] ?? octaves[stage]
   return { ...draw(names.filter(name => !asked || name.endsWith(asked)), used, random), easier: true }
+}
+
+export interface KeyExample {
+  // Names everything that makes the round new: game, instrument and notes in order.
+  id: string
+  voice: Player
+  // In Named notes what follows middle C. In Intervals a leap, or two leaps in an easier retry.
+  notes: readonly number[]
+}
+
+export function readKeys(id: string): KeyExample {
+  const [, voice, ...notes] = nameOf(id).split('-')
+  return { id, voice: voice as Player, notes: notes.map(Number) }
+}
+
+const keyRounds = (game: 'notes' | 'leap' | 'leaps', rows: readonly (readonly number[])[]) =>
+  players.flatMap(voice => rows.map(notes => [game, voice, ...notes].join('-')))
+
+// The instrument changes from round to round, and so does the first note, while an unused round
+// allows it. The least used instrument comes first, so none runs out before the others.
+function drawKeys(names: readonly string[], used: readonly string[], random: () => number) {
+  const before = used.length ? readKeys(used.at(-1)!) : undefined
+  const times = new Map<Player, number>(players.map(voice => [voice, 0]))
+  const known = new Set(names)
+  for (const id of used) {
+    const { voice } = readKeys(id)
+    if (known.has(nameOf(id))) times.set(voice, times.get(voice)! + 1)
+  }
+  times.delete(before?.voice as Player)
+  const least = Math.min(...times.values())
+  const varied = (name: string) => times.get(readKeys(name).voice) === least
+  const { name, id } = unheard(names, used, random, name => varied(name) && readKeys(name).notes[0] !== before?.notes[0])
+  return readKeys(varied(name) ? id : unheard(names, used, random, varied).id)
+}
+
+// Every counted round of Named notes: two different notes after middle C.
+export const noteRounds = keyRounds('notes', staffPitches.flatMap(a => staffPitches.filter(b => b !== a).map(b => [a, b])))
+const singles = (...notes: number[]) => keyRounds('notes', notes.map(note => [note]))
+
+export const freshNotes = (used: readonly string[], random = Math.random) => drawKeys(noteRounds, used, random)
+// On the first visit a mystery note, then E.
+export const firstNotes = (step: number, used: readonly string[], random = Math.random) =>
+  drawKeys(step ? singles(64) : singles(62, 65, 67), used, random)
+export const easierNotes = (used: readonly string[], random = Math.random) => drawKeys(singles(60, 62), used, random)
+export const reviewNotes = (day: ReviewDay, used: readonly string[], random = Math.random) =>
+  drawKeys(day === 1 ? singles(62) : day === 3 ? keyRounds('notes', [[65, 67], [67, 65]]) : noteRounds, used, random)
+
+// The size of each leap in semitones.
+export const leaps = { 'major second': 2, 'minor third': 3, 'major third': 4, 'perfect fifth': 7 } as const
+export type Leap = keyof typeof leaps
+export const leapNames = Object.keys(leaps) as Leap[]
+export const leapOf = ([first, second]: readonly number[]) => leapNames.find(name => leaps[name] === second! - first!)!
+// The leaps of parts 1 and 2 and the rounds in a set.
+export const leapParts = [
+  { leaps: ['major second', 'perfect fifth'], size: 6, required: 5 },
+  { leaps: leapNames, size: 8, required: 7 },
+] as const satisfies readonly { leaps: readonly Leap[], size: number, required: number }[]
+
+// Every round of a leap whose two notes lie in the octave from `low`.
+export const leapRounds = (leap: Leap, low: 60 | 72 = 60) =>
+  keyRounds('leap', Array.from({ length: 13 - leaps[leap] }, (_, i) => [low + i, low + i + leaps[leap]]))
+
+const pick = <T>(all: readonly T[], random: () => number) => all[Math.floor(random() * all.length)]!
+
+// `counted` are the counted rounds of the open set. Every full set holds each leap at least twice.
+export function freshLeap(part: 0 | 1, counted: readonly Trial[], used: readonly string[], random = Math.random) {
+  const { leaps, size } = leapParts[part]
+  const heard = counted.map(({ id }) => leapOf(readKeys(id).notes))
+  const missing = (leap: Leap) => Math.max(0, 2 - heard.filter(other => other === leap).length)
+  const short = leaps.filter(missing)
+  const needed = short.reduce((sum, leap) => sum + missing(leap), 0)
+  return drawKeys(leapRounds(pick(needed >= size - counted.length ? short : leaps, random)), used, random)
+}
+
+// Three practice leaps open part 1, two open part 2.
+const firstLeaps = [[[60, 62]], [[60, 67]], [[65, 67], [65, 72]], [[60, 64]], [[60, 63]]]
+export const firstLeap = (step: number, used: readonly string[], random = Math.random) =>
+  drawKeys(keyRounds('leap', firstLeaps[step]!), used, random)
+
+// Day 7 asks for two leaps of different size, one after the other, from the leaps the player has met.
+export function reviewLeap({ day }: Exercise, used: readonly string[], met: readonly Leap[], other?: Leap, random = Math.random) {
+  if (day === 1) return drawKeys(leapRounds('major second'), used, random)
+  if (day === 3) return drawKeys(leapRounds('perfect fifth').filter(name => readKeys(name).notes[0] !== 60), used, random)
+  return drawKeys(leapRounds(pick(met.filter(leap => leap !== other), random), 72), used, random)
+}
+
+// The missed leap and one at least 3 semitones wider or narrower, both from C4, in random order.
+export function easierLeap(leap: Leap, used: readonly string[], random = Math.random) {
+  const [size, other] = [leaps[leap], leap === 'perfect fifth' ? leaps['major second'] : leaps['perfect fifth']]
+  return drawKeys(keyRounds('leaps', [[60, 60 + size, 60, 60 + other], [60, 60 + other, 60, 60 + size]]), used, random)
 }

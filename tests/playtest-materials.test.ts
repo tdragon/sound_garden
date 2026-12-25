@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { freshPattern, patterns } from '../src/lessons/examples'
 import { instruction } from '../src/map'
-import { pitchStages } from '../src/review'
+import { keyStages, pitchStages } from '../src/review'
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const section = (text: string, heading: string) => text.split(`\n${heading}\n`)[1]?.split(/^#{2,3} /m)[0] ?? ''
@@ -34,7 +34,7 @@ const ids = setups.map(([id]) => id)
 
 it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the instruction, the count and the bird steps', path => {
   const text = read(path)
-  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, 'Mix'] as const) {
+  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, 'Mix', 'Play the keys'] as const) {
     expect(text).toContain(instruction(to).title)
   }
   expect(text).toMatch(/what you will hear, what to do, the control and why/i)
@@ -84,15 +84,13 @@ describe('the pitch games in the documents', () => {
     for (const step of steps[stage]) expect(game).toMatch(step)
   })
 
-  it('the design lists eleven activities, the new controls and stage 4 in the release', () => {
+  it('the design lists the games, their controls and stage 4 in the release', () => {
     const map = part(design, '## Map, instructions and answers')
-    expect(map).toContain('lists eleven activities')
     for (const stage of pitchStages) expect(map).toContain(`**${stage}**`)
     const controls = part(design, '## Controls and listening comfort')
     for (const text of ['Press 1 to 4', 'Move left', 'Move right']) expect(controls).toContain(text)
     const release = part(design, '## First release')
     expect(release).toContain('Stage 4 is in the game')
-    expect(release).toContain('Keep only stages 5–8 for later')
   })
 
   it('the README has the cards, steps, controls and checks', () => {
@@ -110,6 +108,60 @@ describe('the pitch games in the documents', () => {
   it('the garden guide covers the three games and their keys', () => {
     const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
     for (const text of [...pitchStages, 'Move left', 'Move right', 'Up, Same or Down', '<dt>1 to 4</dt>']) expect(help).toContain(text)
+  })
+})
+
+describe('the piano in the documents', () => {
+  const design = 'docs/sound-garden.md'
+
+  it('stages 5 and 6 give the practice, goals, easier retries and reviews of the game', () => {
+    const notes = part(design, '### Stage 5. Named notes on keys and staff')
+    for (const text of ['Two practice rounds, once.', '**Easier retry:** Middle C, then one note, C or D.',
+      '**Mastery:** 8 right notes in a set of 10, which is five rounds.',
+      '**Review:** Day 1, middle C, then D, with key, name and place. Day 3, F and G in random order, with all three. Day 7, one note is heard']) {
+      expect(notes).toContain(text)
+    }
+    const leaps = part(design, '### Stage 6. Intervals')
+    for (const text of ['Three practice rounds, once: C4–D4, C4–G4, then one of these two leaps from F4.', 'two practice rounds, C4–E4 and C4–E♭4, once',
+      '**Easier retry:** Two leaps from C4', 'hold each leap of the part at least twice',
+      '**Mastery:** 5 of 6 right in one set of part 1, then 7 of 8 right in one set of part 2 with all four leaps, both thirds included.',
+      '**Review:** Day 1, copy and name a major second. Day 3, a perfect fifth from a first note other than C. Day 7, two leaps of different size between C5 and C6']) {
+      expect(leaps).toContain(text)
+    }
+  })
+
+  it('the design lists fourteen activities, the keys and only stages 7 and 8 for later', () => {
+    const map = part(design, '## Map, instructions and answers')
+    expect(map).toContain('lists fourteen activities')
+    for (const name of [...keyStages, 'Play the keys']) expect(map).toContain(`**${name}**`)
+    const controls = part(design, '## Controls and listening comfort')
+    for (const text of ['A W S E D F T G Y H U J K', 'Space to hold and release', 'Shift+S is Slower']) expect(controls).toContain(text)
+    const release = part(design, '## First release')
+    expect(release).toContain('Ship stages 1–6')
+    expect(release).toContain('Keep only stages 7 and 8 for later')
+    expect(read(design)).not.toMatch(/eleven activities|stages 5–8/)
+  })
+
+  it('the README has the cards, goals, controls and checks', () => {
+    const rows = table(part('README.md', '## Controls'), 'Activity')
+    expect(rows).toHaveLength(15)
+    expect(rows.find(([name]) => name === 'Named notes')![2]).toContain('8 of 10')
+    expect(rows.find(([name]) => name === 'Intervals')![2]).toBe('Part 1: 5 of 6 needed. Part 2: 7 of 8 needed')
+    expect(rows.find(([name]) => name === 'Play the keys')![2]).toBe('Free play')
+    const controls = part('README.md', '## Controls')
+    for (const text of ['A W S E D F T G Y H U J K', 'Slower is Shift+S']) expect(controls).toContain(text)
+    const keys = part('README.md', '## Piano keys')
+    for (const text of ['8 right notes in a set of 10', 'needs 5 of 6', 'needs 7 of 8']) expect(keys).toContain(text)
+    const checks = part('README.md', '## Focused checks')
+    for (const file of ['tests/keys.test.ts', 'tests/notes.test.ts', 'tests/intervals.test.ts', 'tests/e2e/keys.spec.ts']) expect(checks).toContain(file)
+  })
+
+  it('the garden guide covers the three activities, their goals, the reviews and the keys', () => {
+    const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
+    for (const text of ['In Named notes', 'In Intervals', 'In Play the keys', '8 right notes in a set of 10', '5 right answers in a set of 6 rounds. Part 2',
+      '7 of 8', 'after 1, 3 and 7 days', '<dt>A W S E D F T G Y H U J K</dt>', '<dt>← / → on the piano</dt>', '<dt>Space on the piano</dt>', '<dt>Shift+S</dt>']) {
+      expect(help).toContain(text)
+    }
   })
 })
 

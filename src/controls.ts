@@ -1,3 +1,5 @@
+import { letters } from './keyboard'
+
 export type Position = 0 | 1
 export type Pair<T> = readonly [T, T]
 
@@ -74,7 +76,16 @@ export function shortcut(key: string) {
   }
 }
 
-export function bindInputs(stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void) {
+// The letters of the piano play notes by their place while it is on screen, so Slower needs Shift there.
+export function pianoShortcut({ key, code, shiftKey }: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey'>) {
+  const s = key.toLowerCase() === 's'
+  if (shiftKey && (s || code === 'KeyS')) return 'slow'
+  return s || letters.some(letter => letter === code) ? undefined : shortcut(key)
+}
+
+export function bindInputs(
+  stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void, piano: () => boolean,
+) {
   // A physical tap may also send a zero-detail click. Only filter its immediate echo.
   let lastPhysicalTap = -Infinity
   function physicalTap(event: Event, input: 'pointer' | 'keyboard') {
@@ -94,7 +105,7 @@ export function bindInputs(stump: HTMLButtonElement, tap: (time: number, input: 
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
         document.querySelector('dialog[open]')) return
-    const id = shortcut(event.key)
+    const id = piano() ? pianoShortcut(event) : shortcut(event.key)
     const onStump = event.target === stump && (event.key === ' ' || event.key === 'Enter')
     if (!id && !onStump && !(event.repeat && event.key === 'Enter')) return
     event.preventDefault()

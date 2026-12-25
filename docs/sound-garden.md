@@ -38,12 +38,13 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 ## Map, instructions and answers
 
-**Map** is always on screen and lists eleven activities with a name, what each trains, its progress and a start button. Nothing is locked.
+**Map** is always on screen and lists fourteen activities with a name, what each trains, its progress and a start button. Nothing is locked.
 
 - **Meet the birds**, **Walk with the beetle**, **Echo the woodpecker** and **Concert** are the opening. They show Played or Not played yet. Played means that the activity reached its end with an answer or with Play with me.
 - **Find the bird**, **Keep the beat** and **Echo the rhythm** are stages 1 to 3 below. They show the right answers in the open set and how many the set needs, or Mastered.
 - **Higher or lower**, **Order the notes** and **Follow the tune** are the three games of stage 4. They show the same count.
-- **Mix** is free play.
+- **Named notes** and **Intervals** are stages 5 and 6. Named notes counts right notes instead of rounds. Intervals shows its open part and the count of that part.
+- **Mix** and **Play the keys** are free play.
 - **Review** joins them while a review is due and leaves after one finished review in a visit.
 
 **Instruction.** On every entry, four short lines say what you will hear, what to do, the control and why. No sound plays and no example counts as used until Start. A counted level also names its goal and says which help is practice. The instruction does not return between rounds.
@@ -202,27 +203,35 @@ In Higher or lower and Order the notes two counted right answers in a row move u
 
 ### Stage 5. Named notes on keys and staff
 
-**Mini-game:** Hear middle C, then a mystery tone. Explore unmarked white keys C4–G4 by ear. After the first match, reveal letter names and the treble staff. Middle C sits on the short line below it, D just above that line and E on the bottom staff line. Match E4, say or select E and place it.
+**Keys:** Both levels of the piano, stages 5 and 6, and Play the keys share one keyboard of eight white and five black keys, from C to C. Trying keys is free. The last key played is the answer to that step, and Confirm sends it. Before the answer the keys have no letters, and a screen reader hears only places such as “White key 3”. Only the first key of a leap is marked. The heard notes and the keys of a round use one instrument, and the next round uses another: flute, clarinet, violin or trumpet. No round judges timing.
 
-**Feedback:** Sound the chosen key and target, then show how the correct key and staff position share a name.
+**First visit:** Two practice rounds, once. Hear middle C, then a mystery note, and find it among the white keys C4–G4. A miss repeats the note. After the match the letter names and the treble staff appear. Middle C sits on the short line below it, D just below the staff and E on the bottom line. Then hear E4, find its key, choose its name and place it on the staff.
 
-**Easier retry:** Use C and D only with middle C as the audible anchor.
+**Mini-game:** Hear middle C, then two different notes of C, D, E, F and G. For each note find the key, choose the name and choose the staff place. Only these five keys are active. The names and staff places of the answer appear only after both notes are confirmed. A note is right when all three parts are right.
 
-**Mastery:** Given middle C, independently match the key, name and staff position for 8 of 10 tones in new two-note sequences with labels hidden until submission except for the name choices.
+**Feedback:** The heard notes sound again, then the player's keys. Both are marked on the keys and on the staff with different shapes and colours and with their names. One sentence says which part of which note differed.
 
-**Review:** Day 1, find D from C. Day 3, place F and G. Day 7, map a fresh sequence in both directions between keys and staff.
+**Easier retry:** Middle C, then one note, C or D.
+
+**Mastery:** 8 right notes in a set of 10, which is five rounds. The result and the map count notes.
+
+**Review:** Day 1, middle C, then D, with key, name and place. Day 3, F and G in random order, with all three. Day 7, one note is heard and asks for its key and staff place, and another one stands on the staff and asks for its key.
 
 ### Stage 6. Intervals
 
-**Mini-game:** Hear C4–D4 and C4–G4. Copy each leap from a supplied first key before naming the distances a major second and perfect fifth. Find the same size leap from F4.
+**First visit:** Three practice rounds, once: C4–D4, C4–G4, then one of these two leaps from F4. The first key is marked. Copy the second one, and the name major second or perfect fifth appears after the copy. A miss repeats the leap.
 
-**Feedback:** Alternate both leaps from the same starting note and reveal the endpoints after the choice.
+**Mini-game:** Two notes go up, and the first key is marked. Find the second key, then choose the name of the leap. Both must be right. All keys are active, black ones too. Rounds stay between C4 and C5 and start from different notes.
 
-**Easier retry:** Compare two ascending leaps from C with the first note sustained briefly.
+**Parts:** Part 1 has the major second and the perfect fifth. Part 2 opens once the goal of part 1 is reached. It starts with two practice rounds, C4–E4 and C4–E♭4, once, then mixes the major second, minor third, major third and perfect fifth. The counted rounds of every set hold each leap of the part at least twice.
 
-**Mastery:** Independently identify the size and play the endpoint of 5 of 6 unheard ascending pairs from varied roots, including both distances. Supply chromatic keys.
+**Feedback:** The leap sounds again, then the player's. Both are marked on the keys, and both notes get names that fit the leap, so C up to E♭ is a minor third. One sentence says whether the key, the name or both differed.
 
-**Review:** Day 1, copy a small step. Day 3, find a fifth from another root. Day 7, mix both sizes in a new register.
+**Easier retry:** Two leaps from C4, one after the other, with the first note held under the second. One is the missed leap, the other is clearly wider or narrower. The question names the missed leap and asks if it was the first or the second.
+
+**Mastery:** 5 of 6 right in one set of part 1, then 7 of 8 right in one set of part 2 with all four leaps, both thirds included. The level is mastered after part 2.
+
+**Review:** Day 1, copy and name a major second. Day 3, a perfect fifth from a first note other than C. Day 7, two leaps of different size between C5 and C6, from the leaps already met.
 
 ### Stage 7. Major and natural minor scales
 
@@ -262,8 +271,10 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Move the selected bird | Tap Move left or Move right | Tab to Move left or Move right, then Enter |
 | Follow the tune | Tap Up, Same or Down for each move, then Confirm | Tab to a choice, then Enter |
 | Echo the beat | Touch down on the stump | Space on the focused stump |
-| Play a keyboard note or hold it | Press and release a key | Left or Right to focus, Space to hold and release |
-| Replay or toggle slow playback | Tap Again (Replay in the concert) or Slower | R or S |
+| Play a piano key or hold it | Press and release a key. Several fingers hold several keys, and a finger that slides stays on its key | A W S E D F T G Y H U J K by their place on the keyboard, from left to right. Or Left and Right to focus, Space to hold and release |
+| Answer in Named notes and Intervals | Tap a name or a staff place, then Confirm | Tab to a choice, then Enter |
+| Choose the sound, the octave and the note names in Play the keys | Tap the button | Tab to the button, then Enter |
+| Replay or toggle slow playback | Tap Again (Replay in the concert) or Slower | R or S. While the piano is on screen S plays a note and Shift+S is Slower |
 | Hear the comparison after an answer in a beat activity | Tap Hear it again | R |
 | Start another attempt at the other speed after an answer in a beat activity | Tap Try slower or Try at normal speed | S |
 | Try the same example again after a miss or an unscored answer in a beat activity | Tap Try again | Shift+Tab from the stump, then Enter |
@@ -285,7 +296,7 @@ Use visible focus, large separated targets and text alongside icons. Offer capti
 
 ## First release
 
-Ship stages 1–4, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games. Keep only stages 5–8 for later, with playable pitched keys, staff notation and phrase assessment. The first release needs no account or microphone.
+Ship stages 1–6, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys. Keep only stages 7 and 8 for later, with scales and phrase assessment. The first release needs no account or microphone.
 
 ## Six-beginner playtest
 

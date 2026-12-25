@@ -1,8 +1,11 @@
 import type { Cue } from '../src/audio'
 import type { GardenAudio } from '../src/audio'
 import { Interruption } from '../src/interruption'
-import type { Graph, Row } from '../src/garden'
+import type { Graph, KeyAnswer, KeysView, Row } from '../src/garden'
+import type { KeyGarden, KeyHost, KeyLesson, KeyProgress } from '../src/lessons/notes'
 import type { Host, TapGarden, TapProgress } from '../src/lessons/taps'
+import type { Reviews } from '../src/review'
+import type { Note } from '../src/sounds'
 
 // Runs a lesson's cues in time order on a simulated audio clock.
 export function setup(correction = 0) {
@@ -98,3 +101,55 @@ export function setup(correction = 0) {
 
 export const at = (cues: readonly { at: number, sound?: Cue['sound'] }[], sound: Cue['sound']) =>
   cues.filter(cue => cue.sound === sound).map(cue => Math.round(cue.at))
+
+// A random source that repeats from run to run.
+export function seeded(seed = 7) {
+  return () => (seed = seed * 16807 % 2147483647) / 2147483647
+}
+
+// Runs a lesson of the piano without a page.
+export function keysOpen<Saved extends KeyProgress>(
+  make: (garden: KeyGarden, play: (cues: Cue[]) => void, interruption: Interruption, save: (saved: Saved) => void, host: KeyHost) => KeyLesson,
+  reviews?: Pick<Reviews, 'completed' | 'recalled'>,
+) {
+  const state = {
+    cues: [] as Cue[], phase: '', caption: '', view: undefined as KeysView | undefined, verdict: '', slow: false, more: false,
+    result: { text: '', next: '', count: '' }, saved: undefined as Saved | undefined, completed: 0, recalled: [] as boolean[], places: [] as string[],
+  }
+  const garden: KeyGarden = {
+    showKeys(phase, caption, view) {
+      Object.assign(state, { phase, caption, view })
+      if (phase !== 'feedback') state.verdict = ''
+    },
+    caption(text) { state.caption = text },
+    verdict(text) { state.verdict = text },
+    result(text, next, _place, extras) {
+      state.phase = 'confirmed'
+      state.result = { text, next, count: extras?.count ?? '' }
+    },
+    get slow() { return state.slow },
+  }
+  const interruption = new Interruption({ pause() {} } as GardenAudio)
+  const lesson = make(garden, cues => { state.cues = cues }, interruption, saved => { state.saved = structuredClone(saved) }, {
+    go: place => { state.places.push(place) },
+    completed: stage => {
+      state.completed++
+      reviews?.completed(stage)
+    },
+    recalled: (stage, success) => {
+      state.recalled.push(success)
+      return reviews ? reviews.recalled(stage, success) : state.more
+    },
+    prepare() {},
+  })
+  // Plays the open phrase, or only its first cues, and returns the notes it sounds.
+  const listen = (cues = Infinity) => [...state.cues].sort((a, b) => a.at - b.at).slice(0, cues).flatMap(cue => {
+    cue.draw?.()
+    return cue.sound ? [cue.sound as Note] : []
+  })
+  const confirm = (...answers: KeyAnswer[]) => {
+    for (const answer of answers) lesson.confirm(answer)
+    return listen().map(note => note.pitch)
+  }
+  return { lesson, state, interruption, listen, confirm }
+}

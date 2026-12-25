@@ -29,10 +29,10 @@ function brightness(data: Float32Array) {
   return sum / power
 }
 
-it('ships exactly the listed files, under 1 MB, each with source, licence and edits', () => {
+it('ships exactly the listed files, under 1.5 MB, each with source, licence and edits', () => {
   const files = readdirSync(folder).filter(name => name.endsWith('.wav')).sort()
   expect(names.map(name => name + '.wav').sort()).toEqual(files)
-  expect(files.reduce((sum, name) => sum + statSync(new URL(name, folder)).size, 0)).toBeLessThan(1_000_000)
+  expect(files.reduce((sum, name) => sum + statSync(new URL(name, folder)).size, 0)).toBeLessThan(1_500_000)
   const rows = readFileSync(new URL('SOURCES.md', folder), 'utf8').split('\n')
     .filter(line => line.startsWith('| `')).map(line => line.slice(1, -1).split('|').map(cell => cell.trim()))
   expect(rows.map(([name]) => name!.replaceAll('`', '')).sort()).toEqual(files)

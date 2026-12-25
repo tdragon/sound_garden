@@ -1,9 +1,9 @@
 // Each recording by its note, as a MIDI number: C4 is 60. The file name is the voice and the note.
 export const recordings = {
-  flute: { c4: 60, e4: 64, a4: 69, c5: 72 },
-  clarinet: { d4: 62, f4: 65, bb4: 70 },
-  violin: { c4: 60, e4: 64, g4: 67, a4: 69, c5: 72 },
-  trumpet: { c4: 60, eb4: 63, g4: 67, bb4: 70 },
+  flute: { c4: 60, e4: 64, a4: 69, c5: 72, e5: 76, a5: 81, c6: 84 },
+  clarinet: { d4: 62, f4: 65, bb4: 70, d5: 74, f5: 77, bb5: 82 },
+  violin: { c4: 60, e4: 64, g4: 67, a4: 69, c5: 72, e5: 76, g5: 79, a5: 81, c6: 84 },
+  trumpet: { c4: 60, eb4: 63, g4: 67, bb4: 70, d5: 74, f5: 77, a5: 81, c6: 84 },
   cello: { a3: 57 },
 } as const
 export type Instrument = keyof typeof recordings
@@ -36,11 +36,15 @@ export type Pitch = typeof pitches[number]
 export const pitchNames: Record<Pitch, string> = { 60: 'low C', 62: 'D', 64: 'E', 67: 'G', 69: 'A', 72: 'high C' }
 export const singers = ['flute', 'violin', 'trumpet'] as const
 export type Singer = typeof singers[number]
-export interface Note { voice: Singer, pitch: Pitch }
+// The instruments of the piano keys, on every note from C4 to C6.
+export const players = ['flute', 'clarinet', 'violin', 'trumpet'] as const
+export type Player = typeof players[number]
+export interface Note { voice: Player, pitch: number }
 
-// Between two equally near recordings it takes the higher one.
+// Between two equally near recordings it takes the higher one. Notes up to C5 keep to the
+// recordings up to C5, so the new D5 does not take C5 from the Bb4 of the clarinet and trumpet.
 export function nearest(instrument: Instrument, pitch: number) {
-  return files.filter(file => file.instrument === instrument)
+  return files.filter(file => file.instrument === instrument && (pitch > 72 || file.pitch <= 72))
     .reduce((best, file) => Math.abs(file.pitch - pitch) <= Math.abs(best.pitch - pitch) ? file : best)
 }
 

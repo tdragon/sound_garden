@@ -688,3 +688,160 @@ figcaption:empty { display: none }
   .actions button:not(.leaf) { padding: 0 8px }
   #steps { min-width: 0 }
 }
+
+/* The piano of Named notes, Intervals and Play the keys takes the place of the nests and the stump. */
+#piano {
+  position: absolute;
+  bottom: calc(3% + 74px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(252px, 284px);
+  width: max-content;
+  max-width: 97%;
+  gap: 20px;
+  align-items: center;
+  padding: 16px 20px;
+  border-radius: 28px;
+}
+#piano:not(:has(.replies > :not([hidden]))) { grid-template-columns: minmax(0, 480px) }
+.on-keys :is(.woodpecker, .beetle) { display: none }
+.on-keys .invitation { top: calc(clamp(20px, 3.8vh, 46px) + 70px); transform: translateX(-50%) }
+.keyboard { display: grid; gap: 6px }
+#claviature { position: relative; height: clamp(130px, 24vh, 220px); touch-action: none }
+.key {
+  position: absolute;
+  top: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 0 8px;
+  border: 1px solid #7d8a75;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.white { left: calc(var(--left) * 12.5%); width: 12.5%; height: 100%; border-radius: 0 0 9px 9px; background: linear-gradient(#eef0e4, #fffef8 30%) }
+.black { left: calc(var(--left) * 12.5% - 4.2%); width: 8.4%; height: 55%; z-index: 1; border-radius: 0 0 6px 6px; color: white; background: linear-gradient(#1d2824, #3a4943) }
+.key b { font-size: 17px; line-height: 1.1; white-space: pre-line }
+.black b { font-size: 12px; width: min-content }
+.white.off { background: #dfe3d4 }
+.black.off { background: #8b968e }
+.key.given { background: #ffe5b8; box-shadow: inset 0 0 0 4px #c77700 }
+.black.given { background: #8a5200 }
+.key[aria-pressed=true] { background: #e2d8fb; box-shadow: inset 0 0 0 4px #5021b0 }
+.black[aria-pressed=true] { background: #7a55cf }
+.key:not(:disabled, .nest):active { translate: none }
+.key.down { transform: translateY(3px); background: #ffcb44; color: #173f33 }
+.key:focus-visible { outline-width: 3px; outline-offset: -8px }
+.black:focus-visible { outline-color: white }
+.marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px }
+:is(.marks, #key-legend) i {
+  display: grid;
+  place-content: center;
+  width: 17px;
+  height: 17px;
+  color: white;
+  font: 900 12px/1 Nunito, sans-serif;
+}
+i.heard { border-radius: 50%; background: #14663f; box-shadow: 0 0 0 1.5px white }
+i.yours { background: #b3205f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); scale: 1.2 }
+#key-legend { display: flex; justify-content: center; gap: 18px; font-size: 14px }
+#key-legend span { display: flex; align-items: center; gap: 7px }
+#key-legend i { width: 15px; height: 15px }
+.replies { display: grid; gap: 10px }
+.replies h3 { margin: 0 0 5px; font-size: 15px; line-height: 1.1 }
+#names, #voices { display: flex; flex-wrap: wrap; gap: 6px }
+#names button, #voices button, #free .tools button { flex: 1; padding: 0 8px; min-height: 44px; background: #e4efd7; white-space: nowrap }
+#names button { display: block }
+#names:not(:has(:nth-child(5))) button { flex-basis: 45% }
+#names button::first-letter { text-transform: uppercase }
+#named button[aria-pressed=true], #free button[aria-pressed=true] { color: white; background: #315d40 }
+#voices button { flex-basis: 40% }
+#free { display: grid; gap: 14px }
+#spots { position: relative }
+#spots svg, #score svg { display: block; width: 100% }
+#spots button { position: absolute; top: 0; bottom: 0; width: 17.424%; min-width: 0; border-radius: 8px }
+#spots button:nth-of-type(1) { left: 12.88% }
+#spots button:nth-of-type(2) { left: 30.304% }
+#spots button:nth-of-type(3) { left: 47.727% }
+#spots button:nth-of-type(4) { left: 65.151% }
+#spots button:nth-of-type(5) { left: 82.576% }
+#spots button[aria-pressed=true] { background: #5021b01f }
+:is(#spots, #score) .line { stroke: #4c5b52; stroke-width: 1.4 }
+.clef { fill: none; stroke: #173f33; stroke-width: 2.6; stroke-linecap: round }
+.spot ellipse { fill: #fffcef; stroke: #64766a; stroke-width: 1.6; stroke-dasharray: 3 2 }
+.spot.picked ellipse { fill: #5021b0; stroke: #5021b0; stroke-dasharray: none }
+#score ellipse { fill: #173f33 }
+#score .heard ellipse { fill: #14663f }
+#score .yours ellipse { fill: #fffcef; stroke: #b3205f; stroke-width: 3 }
+#score text { font-size: 13px; text-anchor: middle; fill: #14663f }
+#score text.yours { fill: #b3205f }
+#settle:disabled { background: #e5edd8; color: #516652; box-shadow: 0 4px #aec099 }
+@media (max-width: 790px) {
+  .on-keys .invitation { top: 122px }
+  .on-keys #caption { font-size: clamp(17px, 4.8vw, 23px) }
+  .on-keys #guide { position: absolute; z-index: 1; left: 6px; top: 0; width: 48px; rotate: none }
+  .on-keys .bubble { width: 100%; max-width: 100%; padding: 12px 14px 15px }
+  .on-keys .bubble::before { display: none }
+  .on-keys :is(#caption, #verdict) { padding-inline: 44px }
+  .on-keys.at-result #caption { padding-inline: 0; font-size: 16px }
+  .on-keys .actions { margin-top: 9px; gap: 7px }
+  #piano, #piano:not(:has(.replies > :not([hidden]))) { grid-template-columns: 1fr }
+  #piano { bottom: 82px; width: calc(100% - 16px); max-width: 480px; padding: 8px 0 12px; gap: 12px; border-radius: 18px }
+  #claviature { height: 136px }
+  .replies { padding: 0 12px }
+}
+/* On a sideways phone the buttons stand beside the text, and Confirm beside the choices. */
+@media (max-height: 500px) {
+  .on-keys .invitation { top: 68px; width: 97% }
+  .on-keys #guide, .on-keys .bubble::before { display: none }
+  .on-keys .bubble { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-content: center; width: 100%; max-width: 100%; padding: 8px 18px 10px }
+  .on-keys #caption, .on-keys.at-result :is(#caption, #count, #verdict) { width: auto; max-width: none; padding: 0; margin-block: 0; font-size: 18px }
+  .on-keys:not(.at-result) #caption { grid-row: 1 / span 4; align-self: center }
+  .on-keys.at-result #caption { font-size: 16px }
+  .on-keys.at-result #count { font-size: 13px; line-height: 1.15 }
+  .on-keys .actions { grid-area: 1 / 2 / span 4; align-self: center; flex-wrap: nowrap; margin: 0; gap: 7px }
+  .on-keys .actions button { min-height: 44px; padding-inline: 12px; font-size: 15px }
+  .on-keys .bubble:not(:has(.actions button:not([hidden]))) { grid-template-columns: 1fr }
+  #piano { top: 146px; bottom: auto; width: 97%; max-width: 818px; grid-template-columns: minmax(320px, 1fr) 396px; padding: 8px 14px; gap: 14px }
+  #piano:not(:has(.replies > :not([hidden]))) { grid-template-columns: minmax(320px, 480px); justify-content: center }
+  .at-result #piano { top: 212px; padding-block: 5px 8px }
+  .at-result #claviature { height: 114px }
+  .keyboard { gap: 3px }
+  .replies { grid-template-columns: 252px minmax(0, 1fr); gap: 6px 12px; padding: 0 }
+  .replies h3 { margin-bottom: 3px }
+  #placed { grid-row: 2 }
+  #settle { grid-area: 1 / 2 / span 2; align-self: end; padding: 0 }
+  #score, #free { grid-column: 1 / -1 }
+  #score { width: 252px; justify-self: center }
+  #names { gap: 4px }
+  #names button { min-width: 44px; padding: 0 6px }
+  #free { gap: 8px }
+  #free .tools { flex-direction: row }
+}
+@media (max-width: 770px) and (max-height: 500px) {
+  #piano { grid-template-columns: minmax(320px, 1fr) minmax(0, 252px) }
+  .replies { grid-template-columns: 1fr }
+  #settle { grid-area: auto }
+  #score { width: 100% }
+}
+/* At the piano a sideways phone has Timing and Shortcuts in the header row, not below the fold. */
+@media (min-width: 740px) and (max-height: 500px) {
+  .on-keys header { flex-wrap: nowrap; margin-inline: 1% calc(1% + 138px); gap: 8px }
+  .on-keys h1 { font-size: 0 }
+  .on-keys h1 svg { width: 32px }
+  .on-keys #map-open { min-height: 46px; padding: 0 14px }
+  .on-keys .master { gap: 6px }
+  .on-keys .master > * { min-height: 46px }
+  .on-keys .master > button { padding: 0 10px }
+  /* A transform would hold the two buttons inside the footer. */
+  .on-keys footer { left: 0; right: 0; width: fit-content; margin-inline: auto; transform: none }
+  .on-keys :is(#timing, #keys) { position: fixed; top: 8px; min-height: 46px; background: var(--paper); box-shadow: var(--shadow) }
+  .on-keys #timing { right: calc(1% + 52px); width: 78px }
+  .on-keys #keys { right: 1% }
+  .on-keys #keys span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+}

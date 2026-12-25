@@ -31,7 +31,10 @@ Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Liste
 | Higher or lower | Hearing which note is higher | Right answers in this set, 5 of 6 needed |
 | Order the notes | Sorting notes by pitch | Right answers in this set, 5 of 6 needed |
 | Follow the tune | Hearing a tune rise, fall or stay | Right answers in this set, 5 of 6 needed |
+| Named notes | Naming notes on keys and staff | Right notes in this set, 8 of 10 needed |
+| Intervals | Hearing the size of a leap | Part 1: 5 of 6 needed. Part 2: 7 of 8 needed |
 | Mix | Arranging the parts | Free play |
+| Play the keys | Playing any note you like | Free play |
 
 A **Review** card joins them while a review is due.
 
@@ -41,9 +44,11 @@ Listen to the visitor call twice, then the left and right birds reply. When the 
 
 In Higher or lower, tap a nest or press 1 or 2, then **Choose**. In Order the notes, tap a bird or press 1 to 4 to hear and select the bird at that place, then use **Move left** and **Move right** and press **Confirm**. In Follow the tune, pick **Up**, **Same** or **Down** for each move, then **Confirm**. Tab and Enter reach all of these buttons, and nothing needs dragging.
 
+On the piano, touch or click a key, or press A W S E D F T G Y H U J K for the keys from left to right. The letters follow the place on the keyboard, not the language. A key sounds until you let go, and several can sound together. Left and Right move along the keys, and Space holds the one in focus. While the piano is on screen S plays a note, so Slower is Shift+S there.
+
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the six counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
+A result says **Right** or **Not quite** first, then what differed. In the eight counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
@@ -62,6 +67,16 @@ After an answer in these games the notes play again, and a drawing shows each no
 **Follow the tune:** three notes play in a row. Say for both moves whether the tune went up, stayed the same or went down. It has no steps. The easier retry has bigger moves.
 
 In the first two games two counted right answers in a row move up one step, and a counted miss moves the next new round one step down.
+
+## Piano keys
+
+In both levels trying keys is free. The last key you play is your answer, and **Confirm** sends it. Before the answer the keys have no letters. After it the notes you heard play again, then yours, and both are marked with their names. The first rounds of each level, Again, Slower, Play with me and the easier retry are practice.
+
+**Named notes:** hear middle C and two more notes from C to G. Find the key, the name and the staff place of each. A note is right when all three are right. You need 8 right notes in a set of 10, two in each round. The easier retry has one note, C or D.
+
+**Intervals:** two notes go up, and the first key is marked. Find the second key and name the leap. Part 1 has the major second and the perfect fifth and needs 5 of 6. Part 2 opens after that, adds the minor third and the major third and needs 7 of 8. The easier retry plays two leaps from C and asks which one was the leap you missed.
+
+**Play the keys:** play anything you like. Choose flute, clarinet, violin or trumpet, switch between the two octaves from C4 to C6, and turn the note names on or off. Nothing is asked or counted.
 
 ## Pulse and rhythm
 
@@ -105,6 +120,9 @@ npm run e2e -- tests/e2e/birds.spec.ts
 npm run e2e -- tests/e2e/rhythm.spec.ts
 npm test -- tests/pitch.test.ts
 npm run e2e -- tests/e2e/pitch.spec.ts
+npm test -- tests/keys.test.ts tests/sounds.test.ts
+npm test -- tests/notes.test.ts tests/intervals.test.ts
+npm run e2e -- tests/e2e/keys.spec.ts
 npm run e2e -- tests/e2e/try-again.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts

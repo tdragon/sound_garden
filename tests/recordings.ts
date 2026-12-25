@@ -54,11 +54,12 @@ function fundamental(data: Float32Array) {
     for (let i = lag; i < data.length; i++) sum += data[i]! * data[i - lag]!
     return sum / (data.length - lag)
   }
-  const scores = Array.from({ length: 130 }, (_, i) => correlation(30 + i))
+  // 160 to 20 samples are 150 to 1200 Hz.
+  const scores = Array.from({ length: 141 }, (_, i) => correlation(20 + i))
   const best = Math.max(...scores)
   const first = scores.findIndex((score, i) => i > 0 && score > .9 * best && score >= scores[i - 1]! && score >= scores[i + 1]!)
   const [left, top, right] = [scores[first - 1]!, scores[first]!, scores[first + 1]!]
-  return rate / (30 + first + .5 * (right - left) / (2 * top - left - right))
+  return rate / (20 + first + .5 * (right - left) / (2 * top - left - right))
 }
 export const cents = (data: Float32Array, pitch: number) => 1200 * Math.log2(fundamental(data) / hertz(pitch))
 
@@ -82,6 +83,15 @@ export function spectrum(data: Float32Array) {
     }
   }
   return Array.from({ length: size / 2 - 1 }, (_, i) => ({ hz: (i + 1) * rate / size, energy: real[i + 1]! ** 2 + imaginary[i + 1]! ** 2 }))
+}
+
+// The A curve of IEC 61672 on the energy of each frequency, in dB.
+export function level(data: Float32Array) {
+  const weigh = (hz: number) => {
+    const f = hz * hz
+    return 12194 ** 2 * f * f / ((f + 20.6 ** 2) * Math.sqrt((f + 107.7 ** 2) * (f + 737.9 ** 2)) * (f + 12194 ** 2))
+  }
+  return 10 * Math.log10(spectrum(data).reduce((sum, { hz, energy }) => sum + energy * weigh(hz) ** 2, 0))
 }
 
 // Records the buffer sources that GardenAudio starts.

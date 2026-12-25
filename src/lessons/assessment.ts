@@ -20,22 +20,25 @@ export interface Count {
   // Right answers of the set that ended with the latest counted round.
   last?: number
   mastered: boolean
+  // A round of Named notes holds two notes, and each one counts.
+  unit?: 'note'
 }
 
-const rounds = (n: number) => `${n} round${n === 1 ? '' : 's'}`
+const several = (n: number, unit = 'round') => `${n} ${unit}${n === 1 ? '' : 's'}`
+const rightOf = (right: number, unit?: 'note') => unit ? `${right} right ${right === 1 ? unit : unit + 's'}` : `${right} right`
 
-export function countText({ size, required, right, needed, left, last, mastered }: Count) {
-  if (mastered) return `Mastered: at least ${required} of ${size} right in one set.`
-  const before = last === undefined ? '' : `That set ended with ${last} right, ${required} needed. New set: `
-  const so = `${before}${right} right so far. ${needed || 'No'} more needed, ${rounds(left)} left`
+export function countText({ size, required, right, needed, left, last, mastered, unit }: Count) {
+  if (mastered) return `Mastered: at least ${required} of ${size}${unit ? ` ${unit}s` : ''} right in one set.`
+  const before = last === undefined ? '' : `That set ended with ${rightOf(last, unit)}, ${required} needed. New set: `
+  const so = `${before}${rightOf(right, unit)} so far. ${needed || 'No'} more needed, ${several(left, unit)} left`
   return needed <= left ? `${so} in this set.` :
-    `${so}: this set can no longer reach its goal. A new set starts after ${left === 1 ? 'that round' : 'those rounds'}.`
+    `${so}: this set can no longer reach its goal. A new set starts after ${left === 1 ? 'that' : 'those'} ${unit ?? 'round'}${left === 1 ? '' : 's'}.`
 }
 
-export function cardText({ size, required, right, needed, left, mastered }: Count) {
+export function cardText({ size, required, right, needed, left, mastered, unit }: Count) {
   if (mastered) return 'Mastered'
-  return `${right} right in this set, ${required} of ${size} needed` +
-    (needed <= left ? '' : `. Too few rounds left: a new set starts after ${rounds(left)}`)
+  return `${rightOf(right, unit)} in this set, ${required} of ${size} needed` +
+    (needed <= left ? '' : `. Too few ${unit ?? 'round'}s left: a new set starts after ${several(left, unit)}`)
 }
 
 export const reviewNote = "Review: this does not change the level's count."
@@ -46,7 +49,7 @@ export class Assessment {
   private current?: { id: string, independent: boolean }
   private independent = true
 
-  constructor(readonly size: number, readonly required: number, progress?: Progress) {
+  constructor(readonly size: number, readonly required: number, progress?: Progress, private unit?: 'note') {
     this.trials = progress?.trials.map(t => ({ ...t })) ?? []
     this.used = new Set([...progress?.used ?? [], ...this.trials.map(t => t.id)])
   }
@@ -67,21 +70,29 @@ export class Assessment {
     if (this.current) this.current.independent = this.independent = false
   }
 
-  finish(correct: boolean, guided = false) {
+  // A round of Named notes ends with one answer for each of its notes.
+  finish(correct: boolean | readonly boolean[], guided = false) {
     if (!this.current) throw new Error('No active trial')
     const { id, independent } = this.current
     this.current = undefined
     this.used.add(id)
-    const trial = { id, correct, guided, independent: independent && !guided }
-    this.trials.push(trial)
-    this.independent = trial.independent
-    return { ...trial }
+    const answers = typeof correct === 'boolean' ? [correct] : correct
+    const trials = answers.map(correct => ({ id, correct, guided, independent: independent && !guided }))
+    this.trials.push(...trials)
+    this.independent = trials[0]!.independent
+    return { ...trials[0]! }
   }
 
   get remaining() { return this.count.left }
 
+  // The counted answers of the open set.
+  get open() {
+    const scored = this.trials.filter(t => t.independent)
+    return scored.slice(scored.length - scored.length % this.size)
+  }
+
   get count(): Count {
-    const { size, required, mastered } = this
+    const { size, required, mastered, unit } = this
     const scored = this.trials.filter(t => t.independent)
     const done = scored.length % size
     const correct = (from: number) => scored.slice(from).filter(t => t.correct).length
@@ -89,6 +100,7 @@ export class Assessment {
     return {
       size, required, right, mastered, needed: Math.max(0, required - right), left: size - done,
       last: !done && scored.length ? correct(scored.length - size) : undefined,
+      ...unit && { unit },
     }
   }
 

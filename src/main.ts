@@ -3,9 +3,12 @@ import { GardenAudio, type Cue } from './audio'
 import { beat, Calibration, total, warmups } from './calibration'
 import { mountGarden, type GardenAction, type Place } from './garden'
 import { Interruption } from './interruption'
+import { KeyPlay } from './keyboard'
 import { Take, type WalkRecord } from './scoring'
 import { audioTime, captureEnd, type Input } from './timing'
 import { BirdLesson } from './lessons/birds'
+import { IntervalsLesson } from './lessons/intervals'
+import { KeyLesson, NotesLesson, type KeyHost } from './lessons/notes'
 import { PitchLesson } from './lessons/pitch'
 import { PulseLesson } from './lessons/pulse'
 import { RhythmLesson } from './lessons/rhythm'
@@ -37,7 +40,7 @@ let returnToLesson = false
 const publish = (name: string) => (detail: object) => {
   document.dispatchEvent(new CustomEvent(name, { detail }))
 }
-function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'mix'>(name: Name) {
+function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'notes' | 'intervals' | 'mix'>(name: Name) {
   return (value: NonNullable<Saved[Name]>) => {
     store.set(name, value)
     publish('garden-' + name)(value)
@@ -76,10 +79,17 @@ const pulse = new PulseLesson(garden, host, interruption, save('pulse'), store.g
 const rhythm = new RhythmLesson(garden, host, interruption, save('rhythm'), store.get('rhythm'))
 const pitch = (stage: PitchStage, name: 'higher' | 'order' | 'tune') =>
   new PitchLesson(stage, garden, playBirds, interruption, save(name), host, store.get(name))
+const keyHost: KeyHost = {
+  go: host.go, completed: host.completed, recalled: host.recalled,
+  prepare(voice, low) { audio.prepare(Array.from({ length: 13 }, (_, i) => ({ voice, pitch: low + i }))) },
+}
+const notes = new NotesLesson(garden, playBirds, interruption, save('notes'), keyHost, store.get('notes'))
+const intervals = new IntervalsLesson(garden, playBirds, interruption, save('intervals'), keyHost, store.get('intervals'))
+const freeKeys = new KeyPlay(garden, () => audio.cancel(), interruption, keyHost.prepare)
 const stages = {
   'Stage 1': birds, 'Stage 2': pulse, 'Stage 3': rhythm,
   'Higher or lower': pitch('Higher or lower', 'higher'), 'Order the notes': pitch('Order the notes', 'order'),
-  'Follow the tune': pitch('Follow the tune', 'tune'),
+  'Follow the tune': pitch('Follow the tune', 'tune'), 'Named notes': notes, Intervals: intervals,
 }
 const invitations: Record<Stage, string> = {
   'Stage 1': 'The birds have a new call. Try Review.',
@@ -88,6 +98,8 @@ const invitations: Record<Stage, string> = {
   'Higher or lower': 'Two birds have new notes. Try Review.',
   'Order the notes': 'A row of birds has new notes. Try Review.',
   'Follow the tune': 'The birds have a new tune. Try Review.',
+  'Named notes': 'The keys have new notes. Try Review.',
+  Intervals: 'The keys have a new leap. Try Review.',
 }
 const conductor: Conductor = {
   play(cues) {
@@ -179,7 +191,7 @@ function openMap() {
     Birds: done('Birds'), Walk: done('Walk'), Woodpecker: done('Woodpecker'), Concert: done('Concert'),
     'Stage 1': level('Stage 1'), 'Stage 2': level('Stage 2'), 'Stage 3': level('Stage 3'),
     'Higher or lower': level('Higher or lower'), 'Order the notes': level('Order the notes'), 'Follow the tune': level('Follow the tune'),
-    Mix: 'Free play', ...dueReview() && { Review: 'A review is due' },
+    'Named notes': notes.card, Intervals: intervals.card, Mix: 'Free play', 'Play the keys': 'Free play', ...dueReview() && { Review: 'A review is due' },
   }, garden.muted)
 }
 
@@ -197,6 +209,7 @@ function go(to: Activity, count = false) {
     case 'Woodpecker': lesson = rhythm; rhythm.open(count); break
     case 'Concert': lesson = concert; concert.open(); break
     case 'Mix': lesson = mixer; mixer.again(); break
+    case 'Play the keys': lesson = freeKeys; freeKeys.open(); break
     case 'Review': {
       const { due } = reviews
       if (!due) break
@@ -211,6 +224,8 @@ function go(to: Activity, count = false) {
     case 'Higher or lower':
     case 'Order the notes':
     case 'Follow the tune':
+    case 'Named notes':
+    case 'Intervals':
       lesson = stages[to]
       stages[to].stage(count)
       break
@@ -597,6 +612,12 @@ function handle(action: GardenAction) {
       else if (action.position !== undefined) lesson.confirm([action.position])
       break
     case 'hear': if (lesson instanceof PitchLesson) lesson.hear(action.bird); break
+    case 'press':
+      if (lesson instanceof KeyLesson || lesson instanceof KeyPlay) audio.hold({ voice: lesson.voice, pitch: action.pitch })
+      break
+    case 'release': audio.release(action.pitch); break
+    case 'settle': if (lesson instanceof KeyLesson) lesson.confirm(action.answer); break
+    case 'adjust': if (lesson instanceof KeyPlay) lesson.adjust(action.change); break
     case 'confirm': if (lesson instanceof PitchLesson) lesson.confirm(action.answer); break
   }
   document.dispatchEvent(new CustomEvent('garden-action', { detail: action }))

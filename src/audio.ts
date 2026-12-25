@@ -1,4 +1,4 @@
-import { loadSounds, sustainLoop, type Sound } from './sounds'
+import { loadSounds, sustainLoop, type Note, type Sound } from './sounds'
 import { ClockWatch, readClock } from './timing'
 
 export interface Cue {
@@ -51,11 +51,17 @@ export class Schedule {
   }
 }
 
-function fade(param: AudioParam, now: number, value: number) {
+function fade(param: AudioParam, now: number, value: number, seconds = .008) {
   const current = param.value
   param.cancelScheduledValues(now)
-  param.setValueAtTime(current, now).linearRampToValueAtTime(value, now + .008)
+  param.setValueAtTime(current, now).linearRampToValueAtTime(value, now + seconds)
 }
+
+// The level of every note of the piano activities. The four loudest notes of an instrument add up
+// to at most 2.13 before it, so any four keys together stay below the limit of .9.
+export const keyGain = .4
+// How long a released key fades.
+const release = .05
 
 export class GardenAudio {
   private context?: AudioContext
@@ -65,6 +71,9 @@ export class GardenAudio {
   private loops = new WeakMap<AudioBuffer, ReturnType<typeof sustainLoop>>()
   private sources = new Map<AudioBufferSourceNode, GainNode>()
   private parts = new Map<string, { gain: GainNode, open: boolean }>()
+  // The sounding piano keys by pitch.
+  private held = new Map<number, AudioBufferSourceNode>()
+  private preparing?: ReturnType<typeof setTimeout>
   private timer?: number
   private frame?: number
   private schedule?: Schedule
@@ -186,34 +195,71 @@ export class GardenAudio {
     return loop
   }
 
-  sound({ sound, at, gain = 1, sustain, part }: Cue) {
-    if (!sound || !this.active || this.muted) return
+  private source(sound: Sound, output: AudioNode) {
     const ctx = this.context!
     const source = ctx.createBufferSource()
     const envelope = ctx.createGain()
     source.buffer = this.buffers!.get(sound)!
-    const start = at / 1000
-    const end = start + (sustain === undefined ? source.buffer.duration : sustain / 1000)
-    const shortened = sustain !== undefined && sustain < source.buffer.duration * 1000 - 1
-    if (sustain && sustain > source.buffer.duration * 1000) {
-      const loop = this.loop(source.buffer)
-      source.loop = true
-      source.loopStart = loop.start / source.buffer.sampleRate
-      // A hair early: at 44.1 kHz rounding could otherwise play one sample past the end.
-      source.loopEnd = loop.end / source.buffer.sampleRate - 1e-9
-    }
     envelope.gain.value = 0
-    envelope.gain.setValueAtTime(0, start)
-      .linearRampToValueAtTime(gain, start + .001)
-      .setValueAtTime(gain, end - (source.loop || shortened ? .075 : .008))
-      .linearRampToValueAtTime(0, end)
-    source.connect(envelope).connect(part === undefined ? this.mix! : this.part(part).gain)
+    source.connect(envelope).connect(output)
     source.onended = () => {
       this.sources.delete(source)
       source.disconnect()
       envelope.disconnect()
     }
     this.sources.set(source, envelope)
+    return { source, buffer: source.buffer, envelope }
+  }
+
+  private repeat(source: AudioBufferSourceNode, buffer: AudioBuffer) {
+    const loop = this.loop(buffer)
+    source.loop = true
+    source.loopStart = loop.start / buffer.sampleRate
+    // A hair early: at 44.1 kHz rounding could otherwise play one sample past the end.
+    source.loopEnd = loop.end / buffer.sampleRate - 1e-9
+  }
+
+  // Builds these notes one at a time, so the page stays responsive and a key answers at once.
+  prepare([note, ...rest]: readonly Note[]) {
+    clearTimeout(this.preparing)
+    if (!note) return
+    this.preparing = setTimeout(() => {
+      this.loop(this.buffers!.get(note))
+      this.prepare(rest)
+    })
+  }
+
+  // A piano key sounds until it is released or everything is cancelled.
+  hold(note: Note) {
+    if (!this.active || this.muted || this.held.has(note.pitch)) return
+    const { source, buffer, envelope } = this.source(note, this.mix!)
+    this.repeat(source, buffer)
+    const now = this.context!.currentTime
+    envelope.gain.setValueAtTime(0, now).linearRampToValueAtTime(keyGain, now + .001)
+    source.start(now)
+    this.held.set(note.pitch, source)
+  }
+
+  release(pitch: number) {
+    const source = this.held.get(pitch)
+    if (!source) return
+    this.held.delete(pitch)
+    const now = this.context!.currentTime
+    fade(this.sources.get(source)!.gain, now, 0, release)
+    source.stop(now + release)
+  }
+
+  sound({ sound, at, gain = 1, sustain, part }: Cue) {
+    if (!sound || !this.active || this.muted) return
+    const { source, buffer, envelope } = this.source(sound, part === undefined ? this.mix! : this.part(part).gain)
+    const start = at / 1000
+    const end = start + (sustain === undefined ? buffer.duration : sustain / 1000)
+    const shortened = sustain !== undefined && sustain < buffer.duration * 1000 - 1
+    if (sustain && sustain > buffer.duration * 1000) this.repeat(source, buffer)
+    envelope.gain.setValueAtTime(0, start)
+      .linearRampToValueAtTime(gain, start + .001)
+      .setValueAtTime(gain, end - (source.loop || shortened ? .075 : .008))
+      .linearRampToValueAtTime(0, end)
     source.start(start)
     source.stop(end)
   }
@@ -229,6 +275,7 @@ export class GardenAudio {
       source.stop(now + .008)
     }
     this.sources.clear()
+    this.held.clear()
   }
 
   pause() {

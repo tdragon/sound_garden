@@ -3,6 +3,8 @@ import type { Opening } from './map'
 import type { BirdProgress } from './lessons/birds'
 import type { TapProgress } from './lessons/taps'
 import type { PitchProgress } from './lessons/pitch'
+import type { LeapProgress } from './lessons/intervals'
+import type { KeyProgress } from './lessons/notes'
 import type { MixChoices } from './mixer'
 import type { Schedules } from './review'
 
@@ -13,6 +15,8 @@ export interface Saved {
   higher?: PitchProgress
   order?: PitchProgress
   tune?: PitchProgress
+  notes?: KeyProgress
+  intervals?: LeapProgress
   reviews?: Schedules
   mix?: MixChoices
   vibration?: boolean

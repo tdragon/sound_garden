@@ -8,6 +8,9 @@ import { PitchLesson, type PitchGarden } from '../src/lessons/pitch'
 import { Mixer } from '../src/mixer'
 import { key, Store } from '../src/progress'
 import { pitchStages, Reviews } from '../src/review'
+import { IntervalsLesson, type LeapProgress } from '../src/lessons/intervals'
+import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
+import { keysOpen } from './lesson'
 
 function memory() {
   const items = new Map<string, string>()
@@ -187,6 +190,33 @@ it('loads a save from before the pitch games unchanged and starts the new levels
   const { higher, order, tune, ...rest } = JSON.parse(storage.items.get(key)!)
   expect(rest).toEqual(current)
   for (const level of [higher, order, tune]) expect(level).toMatchObject({ trials: [], mastered: false })
+})
+
+// Written by the version before the piano.
+const level = { used: ['higher-flute-60-67'], trials: [{ id: 'higher-flute-60-67', correct: true, guided: false, independent: true }], mastered: false }
+const beforeKeys = {
+  ...current, higher: level, order: { used: [], trials: [], mastered: true }, tune: { used: [], trials: [], mastered: false }, place: 'Follow the tune',
+}
+
+it('loads a save from before the piano unchanged and starts both new levels at zero', () => {
+  const storage = memory()
+  storage.items.set(key, JSON.stringify(beforeKeys))
+  const store = new Store(() => storage)
+  for (const [name, value] of Object.entries(beforeKeys)) expect(store.get(name as 'birds')).toEqual(value)
+  expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
+  expect([store.get('notes'), store.get('intervals')]).toEqual([undefined, undefined])
+  const notes = keysOpen<KeyProgress>((garden, play, interruption, _save, host) =>
+    new NotesLesson(garden, play, interruption, saved => store.set('notes', saved), host, store.get('notes')))
+  const intervals = keysOpen<LeapProgress>((garden, play, interruption, _save, host) =>
+    new IntervalsLesson(garden, play, interruption, saved => store.set('intervals', saved), host, store.get('intervals')))
+  expect(notes.lesson.card).toBe('0 right notes in this set, 8 of 10 needed')
+  expect(intervals.lesson.card).toBe('Part 1: 0 right in this set, 5 of 6 needed')
+  notes.lesson.stage()
+  intervals.lesson.stage()
+  const { notes: one, intervals: two, ...rest } = JSON.parse(storage.items.get(key)!)
+  expect(rest).toEqual(beforeKeys)
+  expect(one).toMatchObject({ trials: [], mastered: false, taught: 0 })
+  expect(two).toMatchObject({ trials: [], second: [], mastered: false, taught: 0 })
 })
 
 it('counts a set the same way for the result and the map', () => {
