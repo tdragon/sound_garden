@@ -342,3 +342,43 @@ dialog button { margin: 24px auto 6px }
   .on-stump .nest { visibility: hidden }
   .on-stump #caption { font-size: clamp(19px, 5vw, 25px); max-width: 100% }
 }
+#mixer {
+  position: absolute;
+  bottom: calc(3% + 74px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.parts { display: flex; gap: clamp(8px, 2vw, 28px) }
+.part {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 10px;
+  width: clamp(104px, 15vw, 190px);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border-radius: 28px;
+}
+.creature { flex-direction: column; gap: 4px; padding: 6px 0; border-radius: 20px }
+.creature svg { height: clamp(48px, 9vh, 110px); max-width: 100%; overflow: visible }
+.creature.silent svg { opacity: .35 }
+[data-part=buzz] svg { filter: hue-rotate(135deg) }
+.creature[aria-pressed=true] { box-shadow: inset 0 0 0 4px var(--green) }
+.part-mute, .part-solo, #mixing button { background: #e4efd7; padding: 0 14px }
+.part-solo[aria-pressed=true] { color: white; background: #315d40 }
+#mixing { display: flex; gap: 10px; padding: 8px 12px }
+.in-concert .woodpecker, .in-concert .beetle { display: none }
+.in-concert .invitation { top: 27% }
+@media (max-width: 790px) {
+  .in-concert .invitation { top: 130px; transform: translateX(-50%) }
+  .in-concert #caption { font-size: clamp(19px, 5vw, 25px) }
+  #mixer { bottom: 82px; gap: 12px }
+  .part { padding: 8px; gap: 8px }
+  .part button { font-size: 15px }
+  .part .creature { font-size: 13px }
+  #mixing { padding: 6px; gap: 8px }
+  #mixing button { font-size: 14px; padding: 0 10px }
+}

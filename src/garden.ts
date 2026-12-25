@@ -1,5 +1,6 @@
 import type { Voice } from './sounds'
 import { bindInputs, Choices, type Pair, type Position } from './controls'
+import { parts, type Mix, type PartAction } from './mixer'
 
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector)
@@ -63,11 +64,12 @@ function paintGarden() {
   })
 }
 
-type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed'
-export type Place = 'Walk' | 'Woodpecker' | 'Stage 1' | 'Stage 2' | 'Stage 3'
+type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed' | 'playing' | 'waiting'
+export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Stage 1' | 'Stage 2' | 'Stage 3'
 export type GardenAction =
   | { type: 'listen' | 'wake' | 'again' | 'assist' | 'next' | 'footsteps' }
   | { type: 'onward', to: Place }
+  | PartAction
   | { type: 'tap', time: number, input: 'pointer' | 'keyboard' }
   | { type: 'timing' | 'help' }
   | { type: 'volume', value: number }
@@ -90,6 +92,18 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   const woodpecker = element('.woodpecker')
   let hasWindows = false
   let onStump = false
+  const mixer = element('#mixer')
+  const cards = parts.map(part => {
+    const card = element(`[data-part=${part}]`)
+    const control = (name: string) => card.querySelector<HTMLButtonElement>('.' + name)!
+    const [select, mute, solo] = [control('creature'), control('part-mute'), control('part-solo')]
+    select.onclick = () => emit({ type: 'part-select', part })
+    mute.onclick = () => emit({ type: 'part-mute', part })
+    solo.onclick = () => emit({ type: 'part-solo', part })
+    return { part, select, mute, solo }
+  })
+  // 'watch' shows the guide's own mutes.
+  let conducting: 'none' | 'watch' | 'mute' | 'mix' | undefined
   let onward: Place | undefined
   let selected: Position | undefined
   let heardNest = false
@@ -121,6 +135,8 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   function render() {
     const question = !activity && !onStump && (phase === 'visitor' || phase === 'question' || phase === 'feedback')
     const echo = !activity && onStump && (phase === 'echo' || phase === 'feedback' || phase === 'confirmed')
+    const concert = !activity && conducting !== undefined
+    const mixing = concert && conducting === 'mix'
     const captions = {
       listening: 'Listen…',
       entry: "Want to hear who's here?",
@@ -130,8 +146,23 @@ export function mountGarden(emit: (action: GardenAction) => void) {
       echo: 'Listen…',
       feedback: 'Listen again.',
       confirmed: 'Ready for another pair?',
+      playing: 'Listen…',
+      waiting: 'Listen…',
     }
     element('main').classList.toggle('on-stump', onStump)
+    element('main').classList.toggle('in-concert', concert)
+    mixer.hidden = !concert || muted
+    for (const nest of nests) nest.hidden = concert
+    stump.hidden = concert
+    for (const { select, mute, solo } of cards) {
+      select.disabled = !mixing || paused
+      mute.hidden = conducting === 'none'
+      mute.disabled = conducting === 'watch' || paused
+      solo.hidden = !mixing
+      solo.disabled = paused
+    }
+    element('#mixing').hidden = !mixing
+    for (const id of ['try', 'swap', 'restore']) button(id).disabled = paused
     element('#caption').textContent = paused ? 'Garden paused' : muted ?
       'Sound is muted. Unmute to listen.' : activity || notice || captions[phase]
     toggleLabel('mute', muted ? 'Unmute' : 'Mute', muted ? 'muted' : 'sound')
@@ -139,11 +170,12 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('listen').hidden = phase !== 'entry' || paused || muted
     button('wake').hidden = phase !== 'preview' || !!activity || paused || muted
     button('again').hidden = phase === 'entry' || phase === 'listening' || !!activity || paused || muted
-    button('slow').hidden = !(question || echo) || paused || muted
-    button('assist').hidden = !(question || echo) || phase === 'feedback' || paused || muted
+    button('again').querySelector('span')!.textContent = concert ? 'Replay' : 'Again'
+    button('slow').hidden = !(question || echo || concert) || paused || muted
+    button('assist').hidden = !(question || echo || (concert && !mixing)) || phase === 'feedback' || paused || muted
     button('footsteps').hidden = !echo || phase === 'feedback' || paused || muted
     button('next').hidden = phase !== 'confirmed' || !!activity || paused || muted
-    button('onward').hidden = button('next').hidden || !onward
+    button('onward').hidden = !onward || !(phase === 'confirmed' || phase === 'preview' || mixing) || !!activity || paused || muted
     button('onward').textContent = onward ?? ''
     choose.hidden = !question || paused || muted
     const ready = phase === 'question' && !activity && !paused && !muted
@@ -158,7 +190,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening'
     button('guide').disabled = paused || phase === 'listening'
     button('keys').disabled = paused || phase === 'listening'
-    button('again').setAttribute('aria-label', question || echo ? 'Again (Replay)' : 'Again')
+    button('again').setAttribute('aria-label', concert ? 'Replay' : question || echo ? 'Again (Replay)' : 'Again')
     if (paused || muted) light.getAnimations().forEach(animation => animation.cancel())
   }
 
@@ -171,10 +203,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
 
   function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, windows = false) {
-    const entering = phase === 'preview' || phase === 'confirmed'
+    const entering = phase === 'preview' || phase === 'confirmed' || !!conducting
     resetChoice()
     voices.setPair(pair)
     onStump = false
+    conducting = undefined
     phase = next
     hasWindows = windows
     notice = message
@@ -185,11 +218,39 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   function showStump(message: string, next: 'echo' | 'feedback' = 'echo') {
     resetChoice()
     onStump = true
+    conducting = undefined
     hasWindows = false
     phase = next
     notice = message
     render()
     stump.focus({ preventScroll: true })
+  }
+
+  function showConcert(message: string, next: 'playing' | 'waiting', controls: NonNullable<typeof conducting>) {
+    resetChoice()
+    onStump = false
+    hasWindows = false
+    conducting = controls
+    phase = next
+    notice = message
+    onward = controls === 'mix' ? 'Stage 1' : undefined
+    render()
+    const focused = document.activeElement
+    if (!focused || focused === document.body || focused.closest('[hidden]') || focused.matches(':disabled')) {
+      button('again').focus({ preventScroll: true })
+    }
+  }
+
+  function showParts({ muted, solo, selected }: Mix) {
+    const mixing = conducting === 'mix'
+    for (const card of cards) {
+      const off = muted.has(card.part)
+      card.mute.textContent = off ? 'Unmute' : 'Mute'
+      card.mute.setAttribute('aria-label', `${off ? 'Unmute' : 'Mute'} ${card.part}`)
+      card.solo.setAttribute('aria-pressed', String(solo === card.part))
+      card.select.setAttribute('aria-pressed', String(mixing && selected === card.part))
+      card.select.classList.toggle('silent', solo ? solo !== card.part : off)
+    }
   }
 
   function caption(message: string) {
@@ -236,6 +297,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   button('listen').onclick = preview
   button('wake').onclick = () => emit({ type: 'wake' })
   button('next').onclick = () => emit({ type: 'next' })
+  for (const type of ['try', 'swap', 'restore'] as const) button(type).onclick = () => emit({ type })
   button('footsteps').onclick = () => emit({ type: 'footsteps' })
   button('onward').onclick = () => {
     if (onward) emit({ type: 'onward', to: onward })
@@ -281,6 +343,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     activity = ''
     notice = ''
     onStump = false
+    conducting = undefined
     if (!muted) {
       firstPreview = true
       phase = 'entry'
@@ -337,11 +400,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
   button('timing').onclick = () => emit({ type: 'timing' })
   help.onclose = () => {
-    if (!paused && !muted && (phase === 'visitor' || phase === 'echo' || phase === 'feedback')) emit({ type: 'again' })
+    if (!paused && !muted && (phase === 'visitor' || phase === 'echo' || phase === 'feedback' || phase === 'playing')) emit({ type: 'again' })
   }
   render()
   return {
-    showPair, showStump, beat, ask, reveal, caption, result,
+    showPair, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result,
     get phase() { return phase },
     get paused() { return paused },
     get muted() { return muted },
@@ -350,8 +413,10 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     pause() {
       if (!paused) button('pause-toggle').click()
     },
-    previewReady() {
+    // After a master mute the learner can return to the place that was open.
+    previewReady(place?: Place) {
       firstPreview = false
+      onward = place
       phase = 'preview'
       render()
       button('again').focus({ preventScroll: true })

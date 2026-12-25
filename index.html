@@ -134,7 +134,7 @@
           <button class="leaf" id="listen"><svg viewBox="0 0 24 24"><use href="#play"/></svg>Listen</button>
           <button id="knock" hidden>Knock</button>
           <button id="rest" hidden>Rest</button>
-          <button id="again" aria-keyshortcuts="R" hidden><svg viewBox="0 0 24 24"><use href="#replay"/></svg>Again</button>
+          <button id="again" aria-keyshortcuts="R" hidden><svg viewBox="0 0 24 24"><use href="#replay"/></svg><span>Again</span></button>
           <button class="leaf" id="wake" hidden>Wake the birds</button>
           <button id="slow" aria-keyshortcuts="S" aria-pressed="false" hidden>Slower</button>
           <button id="assist" hidden>Play with me</button>
@@ -174,6 +174,7 @@
         <span><kbd>Space</kbd>Stump</span>
       </button>
       <svg class="woodpecker" viewBox="0 0 160 194" role="img" aria-label="Woodpecker">
+        <g id="woodpecker">
         <path d="M76 144L55 177H42M92 150L83 179H68" fill="none" stroke="#673a21" stroke-width="7" stroke-linecap="round"/>
         <path fill="#233444" d="M75 135L150 188Q162 185 128 123L105 95Z"/>
         <path fill="#293d4d" d="M37 73Q20 36 62 25Q111 10 110 71Q117 87 130 116Q141 165 82 164Q15 163 37 73"/>
@@ -184,6 +185,7 @@
         <path fill="#ffb034" stroke="#6b3823" stroke-width="3" d="M39 64L3 78L41 81Z"/>
         <path fill="#1c2d3b" d="M81 106Q88 76 115 93Q136 108 144 158Q93 153 81 106"/>
         <path fill="none" stroke="#fff0d9" stroke-width="7" stroke-linecap="round" d="M94 106L103 109M110 119L119 122M104 130L116 135"/>
+        </g>
       </svg>
       <svg class="beetle" viewBox="0 0 180 95" role="img" aria-label="Beetle">
         <path fill="none" stroke="#856631" stroke-width="3" stroke-dasharray="5 9" stroke-linecap="round" d="M4 35Q20 67 46 55T56 34Q33 40 56 67T115 67"/>
@@ -196,6 +198,30 @@
         <circle cx="111" cy="41" r="6" fill="#282637"/><circle cx="130" cy="53" r="5" fill="#282637"/>
         <circle cx="157" cy="46" r="4" fill="white"/>
       </svg>
+    </section>
+    <section id="mixer" aria-label="Concert" hidden>
+      <div class="parts">
+        <div class="part" data-part="whistle" role="group" aria-label="Whistle">
+          <button class="creature" aria-pressed="false"><svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>Whistle</button>
+          <button class="part-mute" aria-label="Mute whistle">Mute</button>
+          <button class="part-solo" aria-label="Solo whistle" aria-pressed="false">Solo</button>
+        </div>
+        <div class="part" data-part="buzz" role="group" aria-label="Buzz">
+          <button class="creature" aria-pressed="false"><svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>Buzz</button>
+          <button class="part-mute" aria-label="Mute buzz">Mute</button>
+          <button class="part-solo" aria-label="Solo buzz" aria-pressed="false">Solo</button>
+        </div>
+        <div class="part" data-part="woodpecker" role="group" aria-label="Woodpecker">
+          <button class="creature" aria-pressed="false"><svg viewBox="0 0 160 194" aria-hidden="true"><use href="#woodpecker"/></svg>Woodpecker</button>
+          <button class="part-mute" aria-label="Mute woodpecker">Mute</button>
+          <button class="part-solo" aria-label="Solo woodpecker" aria-pressed="false">Solo</button>
+        </div>
+      </div>
+      <div id="mixing" class="surface" role="group" aria-label="Selected creature" hidden>
+        <button id="try">Try next pattern</button>
+        <button id="swap">Swap</button>
+        <button id="restore">Restore</button>
+      </div>
     </section>
     <footer class="surface">
       <span class="pulse"><i></i>Pulse</span>
@@ -231,6 +257,7 @@
       <p>Press Listen to hear a quiet chirp. No microphone or sign-in needed. Adjust the volume and press Again to try it once more.</p>
       <p>Wake the birds, then tap either nest to hear its call. Choose confirms the last nest you heard.</p>
       <p>Tap the stump with the beetle and echo the woodpecker. Footsteps plays the steps alone before another try. Timing lets you check your setup or enter a pattern without a beat.</p>
+      <p>In the concert, Mute silences one creature. In Mix, pick a creature, try its next pattern for one bar and press Swap to keep it. Solo plays one creature alone. Restore brings back everyone's first pattern.</p>
       <dl>
         <dt>Tab / Shift+Tab</dt><dd>Move focus</dd>
         <dt>Enter</dt><dd>Activate button</dd>

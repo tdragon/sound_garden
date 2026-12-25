@@ -29,14 +29,23 @@ After the birds, walk with the beetle and echo the woodpecker on the stump. **Fo
 
 Taps are scored only after **Timing** is calibrated for the current input and output. Without it you still hear both versions, and nothing counts as a pass or a miss. During a woodpecker lesson, **Timing > Untimed pattern** lets you enter one knock or rest per step at any pace. Stage 3 has eight unfamiliar bars. Once all eight are used, older ones return as new items.
 
+## Concert and mix
+
+After the echo, **Start** counts in the whistle, buzz and woodpecker for one bar. Mute the woodpecker, hear the birds alone, unmute it and press **Replay**. The garden waits at every step, and a wrong mute plays so you can hear it and undo it. **Play with me** performs whatever is left and marks the finish as guided.
+
+**Mix** loops all three. Pick a creature, then **Try next pattern** plays its other pattern for one bar and **Swap** keeps it. Both start on the next bar, and so does **Restore**, which clears Solo, part mutes and swaps but keeps your volume. A press in the last 100 ms of a bar waits for the bar after it. The mix survives Pause, Timing and master mute. After unmuting, **Listen** offers a button back to where you were.
+
 ## Focused checks
 
 Install Chromium once with `npx playwright install chromium`. Playwright starts its own local server on port 4173 (override with `GARDEN_PORT`). The startup check installs a clean temporary copy and opens it in Chromium.
 
 ```sh
 npm test -- tests/controls.test.ts
+npm test -- tests/mixer.test.ts
 npm run e2e -- tests/e2e/garden.spec.ts
 npm run e2e -- tests/e2e/rhythm.spec.ts
+npm run e2e -- tests/e2e/opening.spec.ts
+npm run e2e -- tests/e2e/concert.spec.ts
 npm run test:count-in
 node --test tests/startup.test.mjs
 ```

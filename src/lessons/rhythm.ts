@@ -47,9 +47,9 @@ export class RhythmLesson extends TapLesson<Pattern> {
 
   protected passes(attempts: Attempt[]) { return attempts.every(barPasses) }
 
-  override open(start?: number) {
+  override open(start?: number, count = false) {
     this.untimed = false
-    super.open(start)
+    super.open(start, count)
   }
 
   override stage(count = false) {
@@ -163,25 +163,25 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const text = outcome === 'unscored' || outcome === 'missed' ? barText(this.compared) : undefined
     if (item === this.opening) {
       const passed = outcome === 'passed' || outcome === 'guided'
-      const message = outcome === 'passed' ? "You left a space on step three. That's a rest. Can you still hear it?" :
+      const message = outcome === 'passed' ? "You left a space on step three. That's a rest. Can you still hear the space?" :
         outcome === 'guided' ? "There is a space on step three. That's a rest." :
         text ? text + ' That gap is a rest.' :
         this.untimed ? 'Your knocks and rests match. That gap is a rest.' :
         'Did we both leave step three empty? That gap is a rest. Check Timing for closer feedback.'
-      return passed ? garden.result(message, 'Stage 1', undefined, outcome === 'passed') :
-        garden.result(message, 'Try again', 'Stage 1')
+      return passed ? garden.result(message, 'Concert', undefined, outcome === 'passed') :
+        garden.result(message, 'Try again', 'Concert')
     }
     const message = text ?? (outcome === 'passed' ? item.halves ? 'You joined both halves.' :
       'You kept the rhythm and its rests at both speeds.' :
       outcome === 'guided' ? 'We kept the same rhythm and rests.' :
       this.untimed ? 'Your knocks and rests match.' : 'Did we leave the same steps empty? Check Timing to score a rhythm.')
     garden.result(message, outcome === 'missed' ? 'Two steps at a time' :
-      this.assessment.mastered ? 'Mastered · Play again' : 'Next rhythm', undefined, outcome === 'passed')
+      this.assessment.mastered ? 'Mastered · Play again' : 'Next rhythm', 'Mix', outcome === 'passed')
   }
 
   next() {
     if (this.item === this.opening) {
-      if (this.outcome === 'passed' || this.outcome === 'guided') this.host.go('Stage 1')
+      if (this.outcome === 'passed' || this.outcome === 'guided') this.host.go('Concert')
       else this.retry()
     } else if (this.outcome === 'missed') this.start(halves(this.item))
     else this.stage()

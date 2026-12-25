@@ -67,7 +67,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     return softSteps(4, interval, at, () => this.garden.beat(true))
   }
 
-  open(start?: number) { this.start(this.opening, false, start) }
+  open(start?: number, count = false) { this.start(this.opening, count, start) }
 
   stage(count = false) { this.start(this.fresh(), count) }
 

@@ -54,7 +54,7 @@ describe('rest examples', () => {
     expect(steps.map(cue => cue.at)).toEqual(Array.from({ length: 12 }, (_, i) => i * 750))
     expect(steps.every(cue => cue.gain! < .5)).toBe(true)
     expect(run.captions.join()).not.toMatch(/rest/)
-    expect(run.state.result).toMatchObject({ text: expect.stringContaining("step three. That's a rest."), hop: true, next: 'Stage 1' })
+    expect(run.state.result).toMatchObject({ text: expect.stringContaining("step three. That's a rest."), hop: true, next: 'Concert' })
     expect(run.state.progress).toBeUndefined()
   })
 })

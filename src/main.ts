@@ -8,6 +8,8 @@ import { audioTime, captureEnd, type Input } from './timing'
 import { BirdLesson } from './lessons/birds'
 import { PulseLesson } from './lessons/pulse'
 import { RhythmLesson } from './lessons/rhythm'
+import { Concert } from './concert'
+import { Mixer, type Conductor, type PartAction } from './mixer'
 import type { Host } from './lessons/taps'
 
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
@@ -47,7 +49,27 @@ const host: Host = {
 }
 const pulse = new PulseLesson(garden, host, interruption, save('garden-pulse'))
 const rhythm = new RhythmLesson(garden, host, interruption, save('garden-rhythm'))
-let lesson: BirdLesson | PulseLesson | RhythmLesson = birds
+const conductor: Conductor = {
+  play(cues) {
+    stopPulse()
+    counting = undefined
+    capture = undefined
+    audio.play(cues, garden.slow)
+  },
+  open(parts, at) { audio.open(parts, at) },
+}
+const concert = new Concert(garden, conductor, interruption, save('garden-concert'), go)
+const mixer = new Mixer(garden, conductor, interruption)
+
+interface Lesson {
+  again(changedSpeed?: boolean): void
+  next?(): void
+  assist?(): void
+  footsteps?(): void
+  conduct?(action: PartAction): void
+}
+let lesson: Lesson = birds
+let place: Place | undefined
 let pulseFrame: number | undefined
 let pulseStart = 0
 let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' | 'lesson' } | undefined
@@ -60,13 +82,16 @@ function steps(count: number, countingIn = false, interval = beat): Cue[] {
   }))
 }
 
-function go(place: Place, start?: number) {
-  switch (place) {
+function go(to: Place, start?: number, count = false) {
+  place = to
+  switch (to) {
     case 'Walk': lesson = pulse; pulse.open(); break
-    case 'Woodpecker': lesson = rhythm; rhythm.open(start); break
-    case 'Stage 1': lesson = birds; birds.stage(); break
+    case 'Woodpecker': lesson = rhythm; rhythm.open(start, count); break
+    case 'Concert': lesson = concert; concert.open(); break
+    case 'Mix': lesson = mixer; mixer.again(); break
+    case 'Stage 1': lesson = birds; birds.stage(count); break
     case 'Stage 2': lesson = pulse; pulse.stage(); break
-    case 'Stage 3': lesson = rhythm; rhythm.stage(); break
+    case 'Stage 3': lesson = rhythm; rhythm.stage(count); break
   }
 }
 
@@ -111,7 +136,7 @@ function openSetup() {
 }
 
 function leaveSetup() {
-  if (returnToLesson || garden.phase === 'echo') {
+  if (returnToLesson || garden.phase === 'echo' || garden.phase === 'playing') {
     returnToLesson = false
     interruption.resume()
   } else if (garden.phase === 'visitor' || garden.phase === 'feedback') {
@@ -335,7 +360,7 @@ function activate(preview: boolean) {
       audio.play([{ at: 0, sound: 'preview' }, {
         at: audio.duration('preview') + 2000,
         draw() {
-          garden.previewReady()
+          garden.previewReady(place)
           if (routeChanged) openSetup()
         },
       }])
@@ -385,14 +410,24 @@ function handle(action: GardenAction) {
       tap(action.time, action.input)
       break
     case 'wake':
+      place = undefined
       birds.wake(needsCount)
       needsCount = false
       break
-    case 'next': lesson.next(); break
-    case 'onward': go(action.to); break
-    case 'assist': lesson.assist(); break
-    case 'footsteps':
-      if (!(lesson instanceof BirdLesson)) lesson.footsteps()
+    case 'next': lesson.next?.(); break
+    case 'onward':
+      go(action.to, undefined, needsCount)
+      needsCount = false
+      break
+    case 'assist': lesson.assist?.(); break
+    case 'footsteps': lesson.footsteps?.(); break
+    case 'part-mute':
+    case 'part-solo':
+    case 'part-select':
+    case 'try':
+    case 'swap':
+    case 'restore':
+      lesson.conduct?.(action)
       break
     case 'again': lesson.again(); break
     case 'slow': lesson.again(true); break

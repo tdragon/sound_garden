@@ -1,15 +1,23 @@
 export const names = ['preview', 'whistle', 'buzz', 'rattle', 'flute', 'step', 'knock', 'click'] as const
 export type Voice = 'whistle' | 'buzz' | 'rattle' | 'flute'
 type Sample = typeof names[number]
-export type Sound = Sample | { voice: Voice, take: number }
+export type Sound = Sample | 'low buzz' | { voice: Voice, take: number }
 
 export function callLength(take = 0) { return 600 - 25 * (take % 5) }
 
 // Edit the same way on both sides of a comparison. The take changes the
 // recording's pitch and length, never the playback rate of the audio clock.
 export function birdSamples(source: Float32Array, rate: number, take: number) {
-  const ratio = .7 + .3 * ((take * .618034) % 1)
-  const length = Math.round(rate * callLength(take) / 1000)
+  return retuned(source, rate, .7 + .3 * ((take * .618034) % 1), callLength(take))
+}
+
+// The concert buzz sits a fourth below the whistle.
+export function lowBuzz(source: Float32Array, rate: number) {
+  return retuned(source, rate, 2 ** (-5 / 12), callLength())
+}
+
+function retuned(source: Float32Array, rate: number, ratio: number, ms: number) {
+  const length = Math.round(rate * ms / 1000)
   const data = new Float32Array(length)
   const read = (index: number) => {
     const low = Math.floor(index)
@@ -28,12 +36,19 @@ export function birdSamples(source: Float32Array, rate: number, take: number) {
 }
 
 export async function loadSounds(context: AudioContext) {
-  const buffers = new Map<Sample, AudioBuffer>()
+  const buffers = new Map<Sample | 'low buzz', AudioBuffer>()
   await Promise.all(names.map(async name => {
     const response = await fetch(`${import.meta.env.BASE_URL}audio/${name}.wav`)
     if (!response.ok) throw new Error(`Missing sound: ${name}`)
     buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()))
   }))
+  function build(data: Float32Array<ArrayBuffer>, rate: number) {
+    const buffer = context.createBuffer(1, data.length, rate)
+    buffer.copyToChannel(data, 0)
+    return buffer
+  }
+  const buzz = buffers.get('buzz')!
+  buffers.set('low buzz', build(lowBuzz(buzz.getChannelData(0), buzz.sampleRate), buzz.sampleRate))
   const edited = new Map<Voice, AudioBuffer>()
   let current: number | undefined
   return {
@@ -47,9 +62,7 @@ export async function loadSounds(context: AudioContext) {
       const cached = edited.get(voice)
       if (cached) return cached
       const source = buffers.get(voice)!
-      const data = birdSamples(source.getChannelData(0), source.sampleRate, take)
-      const buffer = context.createBuffer(1, data.length, source.sampleRate)
-      buffer.copyToChannel(data, 0)
+      const buffer = build(birdSamples(source.getChannelData(0), source.sampleRate, take), source.sampleRate)
       edited.set(voice, buffer)
       return buffer
     },

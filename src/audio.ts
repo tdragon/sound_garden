@@ -7,14 +7,21 @@ export interface Cue {
   gain?: number
   sustain?: number
   draw?: () => void
+  part?: string
+  // Called with its audio time as this cue enters the 100 ms lookahead. Returns cues relative to it.
+  plan?: (at: number) => Cue[]
 }
 
-export function timeline(cues: readonly Cue[], start: number, slow: boolean) {
+export function timeline(cues: readonly Cue[], start: number, slow: boolean): Cue[] {
   const scale = slow ? 2 : 1
-  return cues.map(cue => ({
-    ...cue, at: start + cue.at * scale,
-    sustain: cue.sustain === undefined ? undefined : cue.sustain * scale,
-  })).sort((a, b) => a.at - b.at)
+  return cues.map(cue => {
+    const { plan } = cue
+    return {
+      ...cue, at: start + cue.at * scale,
+      sustain: cue.sustain === undefined ? undefined : cue.sustain * scale,
+      plan: plan && ((at: number) => timeline(plan(at), at, slow)),
+    }
+  }).sort((a, b) => a.at - b.at)
 }
 
 export class Schedule {
@@ -26,17 +33,22 @@ export class Schedule {
     while (this.next < this.events.length && this.events[this.next]!.at <= now + 100) {
       const cue = this.events[this.next++]!
       if (cue.sound) play(cue)
+      if (cue.plan) this.events.splice(this.next, 0, ...cue.plan(cue.at))
     }
   }
 
   draw(now: number) {
-    while (this.visual < this.events.length && this.events[this.visual]!.at <= now) {
+    // A late scheduler may still add the next bar.
+    while (this.visual < this.next && this.events[this.visual]!.at <= now) {
       this.events[this.visual++]!.draw?.()
     }
     return this.visual === this.events.length
   }
 
-  cancel() { this.events = [] }
+  cancel() {
+    this.events = []
+    this.next = this.visual = 0
+  }
 }
 
 function fade(param: AudioParam, now: number, value: number) {
@@ -51,6 +63,7 @@ export class GardenAudio {
   private master?: GainNode
   private buffers?: Awaited<ReturnType<typeof loadSounds>>
   private sources = new Map<AudioBufferSourceNode, GainNode>()
+  private parts = new Map<string, { gain: GainNode, open: boolean }>()
   private timer?: number
   private frame?: number
   private schedule?: Schedule
@@ -104,6 +117,30 @@ export class GardenAudio {
     if (this.master) fade(this.master.gain, this.master.context.currentTime, muted || !this.active ? 0 : volume)
   }
 
+  private part(name: string) {
+    let part = this.parts.get(name)
+    if (!part) {
+      part = { gain: this.context!.createGain(), open: true }
+      part.gain.connect(this.mix!)
+      this.parts.set(name, part)
+    }
+    return part
+  }
+
+  // Closed parts keep playing in silence, so they never lose their place.
+  // A time in ms opens or closes them on that downbeat, otherwise at once.
+  open(parts: Readonly<Record<string, boolean>>, at?: number) {
+    for (const [name, open] of Object.entries(parts)) {
+      const part = this.part(name)
+      const { gain } = part.gain
+      if (at === undefined) fade(gain, this.context!.currentTime, Number(open))
+      else if (open !== part.open) {
+        gain.setValueAtTime(Number(part.open), at / 1000 - .008).linearRampToValueAtTime(Number(open), at / 1000)
+      }
+      part.open = open
+    }
+  }
+
   duration(sound: Sound) { return this.buffers!.get(sound)!.duration * 1000 }
 
   reading() { return readClock(this.context!) }
@@ -142,7 +179,7 @@ export class GardenAudio {
     return start
   }
 
-  sound({ sound, at, gain = 1, sustain }: Cue) {
+  sound({ sound, at, gain = 1, sustain, part }: Cue) {
     if (!sound || !this.active || this.muted) return
     const ctx = this.context!
     const source = ctx.createBufferSource()
@@ -160,7 +197,7 @@ export class GardenAudio {
       .linearRampToValueAtTime(gain, start + .001)
       .setValueAtTime(gain, end - (source.loop ? .075 : .008))
       .linearRampToValueAtTime(0, end)
-    source.connect(envelope).connect(this.mix!)
+    source.connect(envelope).connect(part === undefined ? this.mix! : this.part(part).gain)
     source.onended = () => {
       this.sources.delete(source)
       source.disconnect()
