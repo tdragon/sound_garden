@@ -56,8 +56,16 @@ npm run e2e -- tests/e2e/rhythm.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts
 npm run e2e -- tests/e2e/return.spec.ts
+npm run e2e -- tests/e2e/full-journey.spec.ts
+npm run e2e -- tests/e2e/recovery.spec.ts
+npm run e2e -- tests/e2e/review-journey.spec.ts
+npm test -- tests/playtest-materials.test.ts
 npm run test:count-in
 node --test tests/startup.test.mjs
 ```
+
+## Playtest
+
+[The playtest guide](docs/playtest-guide.md) covers setup, prompts and the interruption and variable-delay rounds for six beginners. Write in [the observation sheet](docs/playtest-observations.md) and [the results template](docs/playtest-results.md). Both are blank, because no playtest has been run. The delay simulation is a console script in the guide, not a control in the game.
 
 See [the game design](docs/sound-garden.md) for the release plan.

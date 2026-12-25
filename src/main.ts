@@ -214,6 +214,7 @@ function startCalibration() {
     at: captureEnd((total - 1) * beat, beat, beat / 2),
     draw() {
       const result = calibration.finish(start, taps)
+      publish('garden-calibration')({ input: calibration.input, output: calibration.output, ...result })
       status.textContent = result.correction !== undefined ? 'Timing ready for this setup.' :
         result.valid ? 'One more consistent check on this setup will confirm the timing.' :
         varied + ' Repeat two consistent checks or play untimed.'

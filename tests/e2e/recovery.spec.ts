@@ -1,0 +1,236 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import type { Saved } from '../../src/progress'
+import {
+  calibrate, count, echoRound, enter, guideScript, hide, keyboardPlayer, leaveTiming, named, pattern, players, resume, saved,
+  touchPlayer, walkRound, type Player,
+} from './fixtures'
+import { bar, caption, clear, play, run, starts } from './visit'
+
+test.describe.configure({ mode: 'parallel' })
+
+// A returning learner who already met the first pattern and walk.
+async function returning(page: Page, player: Player, place: 'Stage 2' | 'Stage 3' | 'Mix') {
+  const progress: Saved = {
+    pulse: { used: ['walk-84'], trials: [], mastered: false },
+    rhythm: { used: ['rhythm-1011'], trials: [], mastered: false },
+    place,
+  }
+  await page.addInitScript(value => {
+    if (!localStorage.length) localStorage.setItem('sound-garden', value)
+  }, JSON.stringify(progress))
+  await enter(page, player)
+}
+
+// Resume starts with four even steps, and the model only sounds after them.
+async function expectCountIn(page: Page) {
+  await run(page, 3100)
+  const steps = await starts(page, 'step')
+  expect(steps.slice(0, 5).map(at => at - steps[0]!)).toEqual([0, 750, 1500, 2250, 3000])
+  for (const knock of await starts(page, 'knock')) expect(knock - steps[0]!).toBeGreaterThanOrEqual(3000)
+}
+
+const freeze = (page: Page, frozen: boolean) => page.evaluate(stop => {
+  const at = performance.now() / 1000
+  Object.defineProperty(window.contexts[0]!, 'currentTime', { configurable: true, get: () => stop ? at : performance.now() / 1000 })
+}, frozen)
+
+for (const player of players) {
+  test.describe(player.name, () => {
+    test.use(player.use)
+
+    for (const cause of ['tab', 'audio'] as const) {
+      test(`a take cut off by the ${cause} is discarded and restarts fresh only after Resume`, async ({ page }) => {
+        await returning(page, player, 'Stage 3')
+        await calibrate(page, player)
+        await leaveTiming(page, player)
+        await player.press(named(page, 'Stage 3'))
+        const cut = await pattern(page)
+        await play(page, player.tap, bar([0], 6000, 750), 6900)
+        const before = await saved(page)
+        if (cause === 'tab') await hide(page, true)
+        else await page.evaluate(() => window.contexts[0]!.suspend())
+        await expect(caption(page)).toHaveText('Garden paused')
+        await clear(page)
+        await run(page, 20_000)
+        if (cause === 'tab') await hide(page, false)
+        await run(page, 5000)
+        await expect(caption(page)).toHaveText('Garden paused')
+        expect(await page.evaluate(() => window.sounds)).toEqual([])
+        expect(await saved(page)).toEqual(before)
+
+        await resume(page, player)
+        await expectCountIn(page)
+        expect(await pattern(page)).not.toBe(cut)
+        await expect(page.locator('#stump')).toBeFocused()
+        await echoRound(page, player, { lead: -100 })
+        await expect(caption(page)).toContainText('at both speeds')
+        const { rhythm } = await saved(page)
+        expect(rhythm!.trials).toMatchObject([{ correct: true, independent: true }])
+      })
+    }
+
+    test('a walk with a varying delay gets no verdict until two steady checks agree', async ({ page }) => {
+      await returning(page, player, 'Stage 2')
+      await calibrate(page, player, { output: 'bluetooth', delay: 140 })
+      await leaveTiming(page, player)
+      await page.evaluate(guideScript('Variable delay'))
+      await player.press(named(page, 'Stage 2'))
+      await run(page, 2100)
+      await expect(caption(page)).toHaveText('Garden paused')
+      await resume(page, player)
+      await expect(page.locator('#timing-status')).toHaveText(/The timing varied|Check timing again/)
+      await clear(page)
+      await leaveTiming(page, player)
+      // The four lead-in steps of a walk are its count-in.
+      await walkRound(page, player, 140)
+      const steps = await starts(page, 'step')
+      const spacing = steps.slice(1, 5).map((at, i) => at - steps[i]!)
+      expect(Math.max(...spacing) - Math.min(...spacing)).toBeLessThanOrEqual(1)
+      await run(page, 9000)
+      await expect(caption(page)).toContainText('Did your taps stay with the steps?')
+      await expect(page.locator('#next')).toHaveText('Next walk')
+      expect((await saved(page)).pulse!.trials).toEqual([])
+
+      // The delay settles during a replay. One check is not enough after a varying one.
+      await page.evaluate(() => Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get: () => .03 }))
+      await player.press(page.locator('#again'))
+      await run(page, 1000)
+      await calibrate(page, player, { output: 'bluetooth', delay: 140, status: 'One more consistent check' })
+      await calibrate(page, player, { output: 'bluetooth', delay: 150 })
+      await leaveTiming(page, player)
+      await run(page, 9000)
+      await player.press(named(page, 'Next walk'))
+      await walkRound(page, player, 150)
+      await expect(caption(page)).toContainText('You walked with the beetle.')
+      expect((await saved(page)).pulse!.trials).toMatchObject([{ correct: true, independent: true }])
+    })
+
+    test('the separate practice round of the playtest guide resumes with a count-in and gives no verdict', async ({ page }) => {
+      await returning(page, player, 'Stage 3')
+      await calibrate(page, player)
+      await leaveTiming(page, player)
+      await player.press(named(page, 'Stage 3'))
+      await play(page, player.tap, bar([0], 6000, 750), 6100)
+      await expect(caption(page)).toHaveText('Your turn.')
+      await hide(page, true)
+      await run(page, 5000)
+      await hide(page, false)
+      await clear(page)
+      await resume(page, player)
+      await expectCountIn(page)
+      await echoRound(page, player, { lead: -100 })
+      const { rhythm } = await saved(page)
+      expect(rhythm!.trials).toHaveLength(1)
+
+      await page.evaluate(guideScript('Variable delay'))
+      await player.press(named(page, 'Next rhythm'))
+      await run(page, 2100)
+      await expect(caption(page)).toHaveText('Garden paused')
+      await resume(page, player)
+      await expect(page.locator('#setup')).toBeVisible()
+      await clear(page)
+      await leaveTiming(page, player)
+      await expectCountIn(page)
+      await echoRound(page, player, { lead: -100 })
+      await run(page, 9000)
+      await expect(caption(page)).toHaveText('Did we leave the same steps empty? Check Timing to score a rhythm.')
+      expect((await saved(page)).rhythm!.trials).toEqual(rhythm!.trials)
+    })
+
+    test('an unstable clock stops scoring and leaves untimed entry without a verdict', async ({ page }) => {
+      await returning(page, player, 'Stage 3')
+      await calibrate(page, player)
+      await leaveTiming(page, player)
+      await player.press(named(page, 'Stage 3'))
+      await run(page, 4000)
+      await freeze(page, true)
+      await run(page, 200)
+      await expect(caption(page)).toHaveText('Garden paused')
+      await freeze(page, false)
+      await resume(page, player)
+      await expect(page.locator('#timing-status')).toContainText('The timing varied')
+      await player.press(named(page, 'Untimed pattern'))
+      await run(page, 3200)
+      const bits = await pattern(page)
+      for (const [i, bit] of [...bits].entries()) {
+        await expect(caption(page)).toHaveText(`Step ${i + 1} of 4`)
+        await run(page, 7000)
+        // A wrong last step is compared by ear and saved as practice.
+        await player.press(named(page, (bit === '1') !== (i === 3) ? 'Knock' : 'Rest'))
+      }
+      await run(page, 9000)
+      await expect(page.locator('#next')).toHaveText('Next rhythm')
+      expect((await saved(page)).rhythm!.trials).toEqual([])
+    })
+  })
+}
+
+test.describe('switching setup', () => {
+  test.use(touchPlayer.use)
+
+  test('another input or output ends the scored take and needs its own check', async ({ page }) => {
+    await returning(page, touchPlayer, 'Stage 3')
+    await calibrate(page, touchPlayer)
+    await leaveTiming(page, touchPlayer)
+    await touchPlayer.press(named(page, 'Stage 3'))
+    await play(page, touchPlayer.tap, bar([0], 6000, 750), 6500)
+    await keyboardPlayer.tap(page)
+    await expect(page.locator('#input-route')).toHaveValue('keyboard')
+    await expect(page.locator('#timing-status')).toContainText('Check timing for this setup.')
+    expect((await saved(page)).rhythm!.trials).toEqual([])
+
+    await calibrate(page, keyboardPlayer, { output: 'bluetooth', delay: 180 })
+    await clear(page)
+    await leaveTiming(page, keyboardPlayer)
+    await expectCountIn(page)
+    await echoRound(page, keyboardPlayer, { lead: -100, delay: 180 })
+    await expect(caption(page)).toContainText('at both speeds')
+
+    // The headphones disconnect during the next round.
+    await keyboardPlayer.press(named(page, 'Next rhythm'))
+    await run(page, 5000)
+    await page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')))
+    await expect(caption(page)).toHaveText('Garden paused')
+    await resume(page, keyboardPlayer)
+    await expect(page.locator('#timing-status')).toHaveText('Check timing again for this setup.')
+    await leaveTiming(page, keyboardPlayer)
+    await echoRound(page, keyboardPlayer, { lead: 3000 })
+    await run(page, 9000)
+    await expect(caption(page)).toContainText('Check Timing to score a rhythm.')
+    expect((await saved(page)).rhythm!.trials).toHaveLength(1)
+  })
+})
+
+test('the mix returns whole after an interruption', async ({ page }) => {
+  await returning(page, keyboardPlayer, 'Mix')
+  await keyboardPlayer.press(named(page, 'Mix'))
+  await run(page, 3500)
+  await keyboardPlayer.press(named(page, 'Mute buzz'))
+  const { mix } = await saved(page)
+  await hide(page, true)
+  await hide(page, false)
+  await clear(page)
+  await run(page, 5000)
+  expect(await count(page, 'step')).toBe(0)
+  await resume(page, keyboardPlayer)
+  await run(page, 6000)
+  expect(await count(page, 'step')).toBe(4)
+  await expect(named(page, 'Unmute buzz')).toBeVisible()
+  expect((await saved(page)).mix).toEqual(mix)
+})
+
+test('normal play offers no simulation control', async ({ page }) => {
+  await page.goto('/')
+  const native = await page.evaluate(() =>
+    Object.getOwnPropertyDescriptor(AudioContext.prototype, 'outputLatency')!.get!.toString())
+  expect(native).toContain('[native code]')
+  expect(await page.locator('body').innerHTML()).not.toMatch(/simulat|playtest/i)
+  const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name))
+  const sources = loaded.filter(url => new URL(url).pathname.startsWith('/src/'))
+  expect(sources.length).toBeGreaterThan(10)
+  for (const url of sources) {
+    const text = readFileSync(new URL('../..' + new URL(url).pathname, import.meta.url), 'utf8')
+    expect(text, url).not.toMatch(/simulat|playtest/i)
+  }
+})
