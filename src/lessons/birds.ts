@@ -23,16 +23,28 @@ export function call(example: BirdExample, voice: Voice, at = 0): Cue {
   return { at, sound, sustain }
 }
 
-export function listen(example: BirdExample, caption: (text: string) => void): Cue[] {
+// Who sounds: a nest by its place, or the visitor. Nobody clears the mark.
+type Sing = (who?: Position | 'visitor') => void
+
+export function listen(example: BirdExample, caption: (text: string) => void, sing?: Sing): Cue[] {
   const { target, nests, window, easier } = example
   const interval = beat * (easier ? 3 : 2)
   if (window === undefined) {
-    return [
+    const cues: Cue[] = [
       call(example, target), call(example, target, interval),
       { at: interval + beat, draw: () => caption('Now listen to the left bird, then the right.') },
       call(example, nests[0], interval * 2), call(example, nests[1], interval * 3),
       { at: interval * 3 + beat },
     ]
+    if (!sing) return cues
+    // Every mark lasts as long as the take, also for the maraca, so its length gives no hint.
+    const length = callLength(example.take)
+    const marked = (from: number, to: number, who: Position | 'visitor'): Cue[] =>
+      [{ at: from, draw: () => sing(who) }, { at: to + length, draw: () => sing() }]
+    return [
+      ...cues, ...marked(0, interval, 'visitor'),
+      ...marked(interval * 2, interval * 2, 0), ...marked(interval * 3, interval * 3, 1),
+    ].sort((a, b) => a.at - b.at)
   }
   return [0, 1].flatMap(index => {
     const at = index * interval
@@ -255,7 +267,8 @@ export class BirdLesson {
     } else {
       garden.showPair('visitor', example.nests, stage ? 'Listen through two windows.' : 'Listen to our visitor.',
         example.windowOnly ? 'window' : stage ? 'both' : 'nest')
-      cues = listen(example, garden.caption)
+      // Only Meet the birds marks who sounds. Its day 3 review also has no window.
+      cues = listen(example, garden.caption, round ? undefined : garden.sing)
       cues.at(-1)!.draw = garden.ask
     }
     const mark = (cue: Cue, heard: () => void) => {

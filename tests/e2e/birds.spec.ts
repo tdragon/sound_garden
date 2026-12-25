@@ -306,3 +306,121 @@ test('birds keep the same pulse for either window and stop it after a demonstrat
     await reset()
   }
 })
+
+const lit = (page: Page) => page.locator('.nest').evaluateAll(nodes => nodes.flatMap(node =>
+  getComputedStyle(node.querySelector('.hatchling')!).display === 'none' ? [] : [node.getAttribute('data-place')]))
+const badge = (page: Page) => page.locator('#visitor-mark')
+
+// Steps through one opening phrase from its first call. `beat` is one call time.
+async function follows(page: Page, beat = 1500) {
+  const pass = async (ms: number) => page.clock.runFor(ms)
+  const slow = beat / 1500
+  await pass(200)
+  await expect(badge(page)).toBeVisible()
+  expect(await lit(page)).toEqual([])
+  await pass(beat)
+  await expect(badge(page)).toBeVisible()
+  expect(await lit(page)).toEqual([])
+  await pass(beat * .6)
+  await expect(badge(page)).toBeHidden()
+  expect(await lit(page)).toEqual([])
+  await pass(beat * .4)
+  expect(await lit(page)).toEqual(['1'])
+  await pass(700 * slow)
+  expect(await lit(page)).toEqual([])
+  await pass(beat - 700 * slow)
+  expect(await lit(page)).toEqual(['2'])
+  await expect(badge(page)).toBeHidden()
+  await pass(700 * slow)
+  expect(await lit(page)).toEqual([])
+}
+
+test('Meet the birds lights the replying nest, also after Again, Slower and a pause', async ({ page }) => {
+  await wake(page)
+  await follows(page)
+  await advance(page, 3000)
+  await page.click('#again')
+  await follows(page)
+  await advance(page, 3000)
+  await page.click('#slow')
+  await follows(page, 3000)
+  await advance(page, 6000)
+  await page.click('#slow')
+  await advance(page, 6000)
+  await page.click('#again')
+  await page.clock.runFor(3200)
+  expect(await lit(page)).toEqual(['1'])
+  await page.click('#pause-toggle')
+  expect(await lit(page)).toEqual([])
+  await page.click('#pause-toggle')
+  // A phrase after a pause starts with four lead-in beats.
+  await page.clock.runFor(3000)
+  await follows(page)
+})
+
+for (const button of ['#pause-toggle', '#mute', '#guide']) {
+  test(`${button} clears both marks at once`, async ({ page }) => {
+    await wake(page)
+    await page.clock.runFor(200)
+    await expect(badge(page)).toBeVisible()
+    await page.click(button)
+    await expect(badge(page)).toBeHidden()
+    if (button === '#guide') await page.keyboard.press('Escape')
+    else await page.click(button)
+    if (button === '#mute') return expect(await lit(page)).toEqual([])
+    // A phrase after a pause starts with four lead-in beats. The guide replays at once.
+    await page.clock.runFor(button === '#guide' ? 3200 : 6200)
+    expect(await lit(page)).toEqual(['1'])
+    await page.click(button)
+    expect(await lit(page)).toEqual([])
+  })
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`both marked nests look the same and stay still, motion ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await wake(page)
+    const look = (side: string) => page.locator(side).evaluate(nest => ({
+      voice: nest.getAttribute('data-voice'), animations: nest.getAnimations({ subtree: true }).length,
+      styles: [nest, ...nest.querySelectorAll('svg, .hatchling, span')].map(part => {
+        const style = getComputedStyle(part)
+        return [style.display, style.filter, style.color, style.backgroundColor, style.opacity, style.transitionDuration]
+      }),
+    }))
+    await page.clock.runFor(3200)
+    const left = await look('.left')
+    await page.clock.runFor(1500)
+    const right = await look('.right')
+    expect(left).toEqual(right)
+    expect(left).toMatchObject({ voice: null, animations: 0 })
+    expect(left.styles[2]![1]).toBe('grayscale(1)')
+  })
+}
+
+for (const [width, height] of [[360, 800], [844, 390], [1280, 800]] as const) {
+  test(`the question mark is clear of everything and moves nothing at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await wake(page)
+    await page.clock.runFor(200)
+    await expect(badge(page)).toHaveAttribute('aria-hidden', 'true')
+    const boxes = () => page.locator('header, header *, #caption, button:visible, .bubble').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()))
+    const mark = (await badge(page).boundingBox())!
+    expect(mark.x).toBeGreaterThanOrEqual(0)
+    expect(mark.y).toBeGreaterThanOrEqual(0)
+    expect(mark.x + mark.width).toBeLessThanOrEqual(width)
+    const covered = await page.locator('header, header button, header h1, #caption, button:visible').evaluateAll((nodes, m) =>
+      nodes.filter(node => {
+        const r = node.getBoundingClientRect()
+        return r.left < m.x + m.width && r.right > m.x && r.top < m.y + m.height && r.bottom > m.y
+      }).map(node => node.id || node.tagName), mark)
+    expect(covered).toEqual([])
+    const before = await boxes()
+    await badge(page).evaluate(node => { (node as HTMLElement).hidden = true })
+    expect(await boxes()).toEqual(before)
+    await badge(page).evaluate(node => { (node as HTMLElement).hidden = false })
+    await page.screenshot({ path: `test-results/marks-${width}-visitor.png` })
+    await page.clock.runFor(3000)
+    await page.screenshot({ path: `test-results/marks-${width}-nest.png` })
+  })
+}

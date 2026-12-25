@@ -334,6 +334,19 @@ dialog button { margin: 24px auto 6px }
 [data-voice=clarinet] .hatchling { filter: hue-rotate(75deg) }
 [data-voice=violin] .hatchling { filter: hue-rotate(300deg) }
 [data-voice=trumpet] .hatchling { filter: hue-rotate(170deg) }
+/* The bird of a replying nest has no colour, so it names no instrument. */
+.singing .hatchling { display: block; filter: grayscale(1) }
+.singing svg { filter: drop-shadow(0 0 7px white) drop-shadow(0 0 18px white) }
+#visitor-mark {
+  position: absolute;
+  top: -22px;
+  right: -4px;
+  width: 34px;
+  border-radius: 50%;
+  color: white;
+  background: #5021b0;
+  font: 900 23px/34px Nunito, sans-serif;
+}
 #windows { margin-top: 10px }
 @media (max-width: 790px) {
   .bubble:has(#windows:not([hidden])) { padding-block: 9px 13px }

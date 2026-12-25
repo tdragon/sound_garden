@@ -674,6 +674,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   }
 
   function resetChoice() {
+    sing()
     voices.clear()
     heardNest = false
     selected = undefined
@@ -832,6 +833,12 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     phase = 'question'
     asked = word
     caption(question ?? { nest: 'Which bird sang it back?', window: 'Which window had the call?', both: 'Pick a window and a nest.' }[asking])
+  }
+
+  // Marks the nest that replies or the visitor who calls, or nobody.
+  function sing(who?: Position | 'visitor') {
+    nests.forEach((nest, position) => nest.classList.toggle('singing', position === who))
+    element('#visitor-mark').hidden = who !== 'visitor'
   }
 
   function reveal(position: Position, voice: Voice) {
@@ -1104,7 +1111,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   render()
   return {
     wave: experiments.wave,
-    showPair, showBoard, showKeys, mark, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned, step, taps,
+    showPair, showBoard, showKeys, mark, showStump, showConcert, parts: showParts, beat, ask, sing, reveal, caption, result, returned, step, taps,
     sign(next: Sign) {
       sign = next
       render()

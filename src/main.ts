@@ -347,6 +347,7 @@ function openSetup() {
   if (routeChanged) returnToLesson = true
   routeChanged = false
   audio.cancel()
+  garden.sing()
   clearTake()
   setup.showModal()
 }
@@ -677,6 +678,7 @@ function handle(action: GardenAction) {
     case 'help':
     case 'map':
       audio.cancel()
+      garden.sing()
       interruption.endActivity()
       clearTake()
       if (action.type === 'map') openMap()

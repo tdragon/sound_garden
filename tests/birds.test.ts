@@ -4,7 +4,8 @@ import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { Assessment } from '../src/lessons/assessment'
 import { BirdLesson, comparison, listen, matches, stepOf, type BirdProgress } from '../src/lessons/birds'
-import { easierBird, freshBird, visitor } from '../src/lessons/examples'
+import { easierBird, freshBird, visitor, type BirdExample } from '../src/lessons/examples'
+import type { Exercise } from '../src/review'
 import { noteOf, type Voice } from '../src/sounds'
 import { taken } from './recordings'
 
@@ -73,10 +74,40 @@ describe('bird calls', () => {
   })
 })
 
+describe('who sounds in Meet the birds', () => {
+  // The mark that shows from each cue time on, once every cue of that time has drawn.
+  function marks(example: BirdExample) {
+    let shown: number | 'visitor' | undefined
+    const at = new Map<number, number | 'visitor' | undefined>()
+    for (const cue of listen(example, ignoreCaption, who => { shown = who })) {
+      cue.draw?.()
+      at.set(cue.at, shown)
+    }
+    return [...at]
+  }
+
+  it.each(['flute', 'trumpet'] as const)('marks the visitor and then each replying nest for the %s pair', target => {
+    for (const draw of [0, .8]) {
+      const example = visitor(target, () => draw)
+      const retry = easierBird(example, () => draw)
+      for (const [round, interval] of [[example, 1500], [retry, 2250]] as const) {
+        // The length of the take, also while the maraca replies.
+        const length = 600
+        expect(marks(round).filter(([, who], i, all) => who !== all[i - 1]?.[1])).toEqual([
+          [0, 'visitor'], [interval + length, undefined],
+          [interval * 2, 0], [interval * 2 + length, undefined],
+          [interval * 3, 1], [interval * 3 + length, undefined],
+        ])
+      }
+    }
+  })
+})
+
 describe('bird results', () => {
   function stage(progress?: BirdProgress, open = (lesson: BirdLesson) => lesson.stage()) {
     let cues: Cue[] = []
     const captions: string[] = []
+    const marked: (number | 'visitor')[] = []
     const state = { nests: [] as Voice[], result: '', next: '', count: '', verdict: '', progress }
     const garden = {
       showPair(phase: string, nests: Voice[]) {
@@ -84,6 +115,7 @@ describe('bird results', () => {
         if (phase === 'visitor') state.verdict = ''
       },
       ask() {}, reveal() {}, caption(text: string) { captions.push(text) },
+      sing(who?: number | 'visitor') { if (who !== undefined) marked.push(who) },
       verdict(text: string) { state.verdict = text },
       result(text: string, next: string, _onward?: string, extras: { count?: string } = {}) {
         Object.assign(state, { result: text, next, count: extras.count ?? '' })
@@ -111,7 +143,7 @@ describe('bird results', () => {
       expect(state.verdict).toBe(verdict)
       return verdict
     }
-    return { lesson, state, captions, play, answer }
+    return { lesson, state, captions, marked, play, answer }
   }
 
   it('says Right or Not quite at once and names the wrong part and both voices', () => {
@@ -126,6 +158,20 @@ describe('bird results', () => {
       expect(run.answer(voice, window)).toBe(verdict)
       expect(run.state.result).toMatch(part)
       expect(run.state.result).toMatch(voices)
+    }
+  })
+
+  it('marks nobody in Find the bird and its reviews', () => {
+    const meet = stage(undefined, lesson => lesson.wake(false))
+    meet.play()
+    expect(meet.marked).toEqual(['visitor', 0, 1])
+    for (const open of [(lesson: BirdLesson) => lesson.stage(),
+      ...([1, 3, 7] as const).map(day => (lesson: BirdLesson) => lesson.recall({ stage: 'Stage 1', day } as unknown as Exercise))]) {
+      const run = stage(undefined, open)
+      run.answer(false)
+      run.lesson.next()
+      run.play()
+      expect(run.marked).toEqual([])
     }
   })
 
