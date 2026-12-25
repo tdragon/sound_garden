@@ -941,4 +941,123 @@ describe('reviews of Tune by ear', () => {
     expect(visit(garden, 1, 'right', null).state.recalled).toEqual([true])
     expect(due(garden.visit(3))).toEqual(['Tune by ear', 3])
   })
+
+  describe.each([[1, 3], [3, 7]] as const)('an interrupted review of day %i', (day, following) => {
+    // A garden where this review is due, and one lesson that stays open.
+    function open() {
+      const garden = calendar()
+      visit(garden, 0, 'right')
+      if (day === 3) visit(garden, 1, 'right')
+      let reviews = garden.visit(day)
+      let today = new Date(2026, 2, 1 + day, 9)
+      const opened = tunesOpen<EarProgress, EarLesson>((view, host, interruption, save) =>
+        new EarLesson(view, host, interruption, save, { used: ['known-60', 'known-60/2'], trials: [], mastered: false, taught: 2 }, () => today),
+      0, { completed: stage => reviews.completed(stage), recalled: (stage, success) => reviews.recalled(stage, success) })
+      const { lesson, state, play, perform, interruption } = opened
+      return {
+        ...opened, garden,
+        recall() { lesson.recall(reviews.due!, true) },
+        later(on: number) {
+          reviews = garden.visit(on)
+          today = new Date(2026, 2, 1 + on, 9)
+        },
+        // The second note is on beat 2, after a count-in of four beats at most.
+        pause() {
+          play([], (state.slow ? 1500 : 750) * 5.5)
+          interruption.pause()
+          interruption.resume()
+        },
+        answer() {
+          play()
+          perform(readPhrase(state.saved!.used.at(-1)!, 'flute').notes)
+          play()
+        },
+      }
+    }
+    type Opened = ReturnType<typeof open>
+    const helps: [string, (opened: Opened) => void][] = [
+      ['Again', ({ lesson }) => lesson.again()],
+      ['Play with me', ({ lesson }) => lesson.assist()],
+      ['Slower', ({ lesson, state }) => {
+        state.slow = true
+        lesson.again()
+      }],
+      ['a slow take', ({ lesson, state, play }) => {
+        state.slow = true
+        play()
+        lesson.take()
+        state.slow = false
+      }],
+    ]
+    const comesBack = ({ garden, state }: Opened) => {
+      expect(state.recalled).toEqual([false])
+      expect(due(garden.visit(day + 1))).toEqual(['Tune by ear', day])
+    }
+    const isDone = ({ garden, state }: Opened) => {
+      expect(state.recalled).toEqual([true])
+      expect(due(garden.visit(following))).toEqual(['Tune by ear', following])
+    }
+
+    it('keeps the help after a pause', () => {
+      const opened = open()
+      opened.recall()
+      opened.lesson.again()
+      const heard = opened.state.saved!.used.length
+      opened.pause()
+      // The pause opened a new round.
+      expect(opened.state.saved!.used).toHaveLength(heard + 1)
+      opened.pause()
+      opened.answer()
+      comesBack(opened)
+    })
+
+    it.each(helps)('keeps %s when the review opens again on the same day', (_, help) => {
+      const opened = open()
+      opened.recall()
+      help(opened)
+      opened.state.slow = false
+      // Another activity in between changes nothing.
+      opened.lesson.stage()
+      opened.recall()
+      opened.answer()
+      comesBack(opened)
+    })
+
+    it('is done by a right take after interruptions without help', () => {
+      const opened = open()
+      opened.recall()
+      opened.pause()
+      opened.recall()
+      opened.answer()
+      isDone(opened)
+    })
+
+    it('starts without the help of a normal round', () => {
+      const opened = open()
+      opened.lesson.stage()
+      opened.lesson.assist()
+      opened.recall()
+      opened.answer()
+      isDone(opened)
+    })
+
+    it('starts without the help of an earlier day', () => {
+      const opened = open()
+      opened.recall()
+      opened.lesson.assist()
+      opened.later(day + 1)
+      opened.recall()
+      opened.answer()
+      expect(opened.state.recalled).toEqual([true])
+    })
+
+    it('starts without the help of another review', () => {
+      const opened = open()
+      opened.lesson.recall({ day: day === 1 ? 3 : 1, step: 0 })
+      opened.lesson.assist()
+      opened.recall()
+      opened.answer()
+      isDone(opened)
+    })
+  })
 })

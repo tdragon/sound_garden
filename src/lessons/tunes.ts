@@ -4,12 +4,12 @@ import { softSteps } from '../comparison'
 import type { KeysView, mountGarden, Place, TuneGraph } from '../garden'
 import type { Interruption } from '../interruption'
 import { label } from '../map'
-import type { Exercise, Round } from '../review'
+import { dateAfter, type Exercise, type Round } from '../review'
 import { matchNotes, placeNotes, releaseOf, type NoteMark, type Pressed, type TuneNote } from '../scoring'
 import { players, type Note, type Player } from '../sounds'
 import { tolerance } from '../timing'
 import { Assessment, cardText, reviewNote, type Progress } from './assessment'
-import { firstPhrase, freshPhrase, reviewPhrase, type PhraseExample } from './examples'
+import { firstPhrase, freshPhrase, nameOf, reviewPhrase, type PhraseExample } from './examples'
 import { nameIn } from './intervals'
 import type { Host } from './taps'
 
@@ -166,7 +166,7 @@ export abstract class TakeLesson {
     this.outcome = undefined
     const pressed: Pressed[] = this.pressed = []
     this.timing = host.correction
-    if (garden.slow) this.helped = true
+    if (garden.slow) this.help()
     this.interruption.phrase(() => this.begin())
     garden.score()
     garden.light()
@@ -355,9 +355,12 @@ export class EarLesson extends TakeLesson {
   // The part of an easier retry.
   private part = 0
   private round?: Round
+  // The phrase of the latest review with help, and the day of that help.
+  private aided?: { phrase: string, on: string }
   protected override readonly strict = true
 
-  constructor(garden: TuneGarden, host: TuneHost, interruption: Interruption, private save: (progress: EarProgress) => void, progress?: EarProgress) {
+  constructor(garden: TuneGarden, host: TuneHost, interruption: Interruption, private save: (progress: EarProgress) => void, progress?: EarProgress,
+    private now = () => new Date()) {
     super(garden, host, interruption)
     this.assessment = new Assessment(3, 2, progress)
     this.taught = progress?.taught ?? 0
@@ -386,6 +389,14 @@ export class EarLesson extends TakeLesson {
   recall(exercise: Exercise, count = false) {
     this.round = { exercise, answered: false, more: false, helped: false }
     this.start(reviewPhrase(exercise.day, this.used), 'round', count)
+    // The same phrase again on the same day is still the review that had help.
+    const { aided } = this
+    if (aided?.on === dateAfter(this.now()) && aided.phrase === nameOf(this.example.id)) this.help()
+  }
+
+  protected override help() {
+    super.help()
+    if (this.round) this.aided = { phrase: nameOf(this.example.id), on: dateAfter(this.now()) }
   }
 
   private start(example: PhraseExample, kind: 'first' | 'round', count: boolean) {

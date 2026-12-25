@@ -103,7 +103,7 @@ export interface Pattern {
   single?: boolean
 }
 
-const nameOf = (id: string) => id.split('/')[0]!
+export const nameOf = (id: string) => id.split('/')[0]!
 
 // The least heard name comes next, never one from the last half of the list.
 // A repeated name gets a new id: 'walk-72', then 'walk-72/2'.
