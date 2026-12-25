@@ -66,6 +66,11 @@ export class Concert {
     return muted.size === 1 && muted.has('woodpecker')
   }
 
+  private get heard() {
+    return !this.mix.muted.size ? 'Everyone plays together.' :
+      this.birdsAlone ? 'Listen to the birds alone.' : 'Listen. What changed?'
+  }
+
   private play(count = true) {
     const { garden, conductor, guided, mix, step } = this
     this.playing = true
@@ -73,23 +78,23 @@ export class Concert {
     const lead = step === 'full' ? guided ? "I'll bring everyone in." : 'Four steps, then everyone plays.' :
       step === 'finale' ? guided ? 'I bring it back and press Replay.' : 'Four steps, then all three.' :
       guided && step === 'mute' ? 'I mute the woodpecker.' : 'Listen again.'
-    const heard = !mix.muted.size ? 'Everyone plays together.' :
-      this.birdsAlone ? 'Listen to the birds alone.' : 'Listen. What changed?'
     // The guide leaves two quiet beats to read what it does.
     const at = count ? bar : guided ? 2 * beat : 0
-    garden.showConcert(at ? lead : heard, 'playing',
+    garden.showConcert(at ? lead : this.heard, 'playing',
       step === 'done' ? 'none' : guided ? 'watch' : step === 'mute' || step === 'unmute' ? 'mute' : 'none')
     garden.parts(mix)
     conductor.open(mix.open)
     const cues: Cue[] = [{ at: 0, draw: () => {
       this.changed = false
-      garden.caption(heard)
+      garden.caption(this.heard)
     } }, ...mix.cues(), ...lights(garden), { at: bar, draw: () => this.settle() }]
     conductor.play([...count ? countIn(garden) : [], ...cues.map(cue => ({ ...cue, at: cue.at + at }))])
   }
 
   // Every bar ends here. Without a guide the garden then waits in silence.
   private settle() {
+    // An unmute during the count-in still gives the whole last bar.
+    if (this.step === 'unmute' && !this.changed && !this.mix.muted.size) this.step = 'finale'
     const { step } = this
     this.playing = false
     if (step === 'finale' || step === 'done') return this.finish()

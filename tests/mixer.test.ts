@@ -353,6 +353,81 @@ describe('opening concert', () => {
     expect(run.bar(15_000)).toEqual({ ...everyone, woodpecker: [] })
     expect(run.state.caption).toContain('Bring it back.')
   })
+
+  describe.each(['Replay', 'Slower', 'Pause and Resume'])('a mute changed during the count-in after %s', how => {
+    const beat = how === 'Slower' ? 1500 : 750
+    // Stops in the count-in, where the learner can still change the mutes.
+    function counting(step: 'mute' | 'unmute') {
+      const run = opening()
+      run.concert.next()
+      run.run(6000)
+      if (step === 'unmute') {
+        run.mute('woodpecker')
+        run.run(3000)
+      }
+      if (how === 'Pause and Resume') {
+        run.interruption.pause()
+        run.interruption.resume()
+      } else {
+        run.slow = how === 'Slower'
+        run.concert.again(how === 'Slower')
+      }
+      const start = run.now + 4 * beat
+      run.run(2 * beat)
+      expect(run.state).toMatchObject({ caption: 'Listen again.', controls: 'mute' })
+      return Object.assign(run, { start })
+    }
+
+    it('finishes once after the full bar when the woodpecker comes back', () => {
+      const run = counting('unmute')
+      run.mute('woodpecker')
+      run.run(3 * beat)
+      expect(run.state).toMatchObject({ caption: 'Everyone plays together.', phase: 'playing' })
+      run.run(3 * beat)
+      expect(run.bar(run.start, beat)).toEqual(everyone)
+      expect(run.state).toMatchObject({ caption: "That's your garden!", next: 'Mix' })
+      expect(run.finishes).toEqual([{ guided: false }])
+    })
+
+    it('moves on after the birds alone when the woodpecker is muted', () => {
+      const run = counting('mute')
+      run.mute('woodpecker')
+      run.run(3 * beat)
+      expect(run.state).toMatchObject({ caption: 'Listen to the birds alone.', phase: 'playing' })
+      run.run(3 * beat)
+      expect(run.bar(run.start, beat)).toEqual({ ...everyone, woodpecker: [] })
+      expect(run.state).toMatchObject({ caption: 'Bring it back. Now press Replay to hear all three.', phase: 'waiting' })
+    })
+
+    it.each([
+      ['mute', 'Everyone plays together.', 'Mute the woodpecker. What changes?'],
+      ['unmute', 'Listen to the birds alone.', 'Bring it back. Now press Replay to hear all three.'],
+    ] as const)('ignores a change that is taken back at the %s step', (step, heard, after) => {
+      const run = counting(step)
+      run.mute('woodpecker')
+      run.mute('woodpecker')
+      run.run(3 * beat)
+      expect(run.state.caption).toBe(heard)
+      run.run(3 * beat)
+      expect(run.state).toMatchObject({ caption: after, phase: 'waiting' })
+      expect(run.finishes).toEqual([])
+    })
+  })
+
+  it('still asks for Replay when the woodpecker comes back after the first beat', () => {
+    const run = opening()
+    run.concert.next()
+    run.run(6000)
+    run.mute('woodpecker')
+    run.run(3000)
+    run.concert.again()
+    run.run(4000)
+    run.mute('woodpecker')
+    expect(run.state.caption).toBe('Listen to the birds alone.')
+    run.run(2000)
+    expect(run.state).toMatchObject({ caption: 'Now press Replay to hear all three.', phase: 'waiting' })
+    expect(run.finishes).toEqual([])
+  })
 })
 
 describe('saved mix', () => {

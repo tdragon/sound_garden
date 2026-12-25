@@ -429,6 +429,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     },
     reset(message: string) {
       phase = 'entry'
+      conducting = undefined
       notice = message
       activity = ''
       render()

@@ -5,7 +5,7 @@ import {
   calibrate, count, echoRound, enter, guideScript, hide, keyboardPlayer, leaveTiming, named, pattern, players, resume, saved,
   touchPlayer, walkRound, type Player,
 } from './fixtures'
-import { bar, birds, caption, clear, listen, open, opening, play, run, space, starts } from './visit'
+import { bar, birds, caption, clear, listen, open, opening, play, run, space, starts, toConcert } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -305,6 +305,43 @@ test('Wake the birds takes over the buttons after sound fails to restart in an e
   await expect(caption(page)).toContainText('timbre')
   await expect(page.locator('#next')).toHaveText('Walk with the beetle')
 })
+
+for (const place of ['Concert', 'Mix'] as const) {
+  test(`only Listen stays after sound fails to restart in the ${place.toLowerCase()}`, async ({ page }) => {
+    if (place === 'Concert') {
+      await open(page)
+      await toConcert(page)
+      await page.click('#next')
+    } else {
+      await returning(page, touchPlayer, 'Mix')
+      await page.click('#onward')
+    }
+    await run(page, 3500)
+    await expect(page.locator('#mixer')).toBeVisible()
+    await page.click('#pause-toggle')
+    await page.evaluate(() => {
+      const resume = AudioContext.prototype.resume
+      AudioContext.prototype.resume = () => {
+        AudioContext.prototype.resume = resume
+        return Promise.reject(new Error('Audio device lost'))
+      }
+    })
+    await page.click('#pause-toggle')
+    await expect(caption(page)).toHaveText('Sound unavailable. Try Listen again.')
+    await expect(page.locator('#listen')).toBeVisible()
+    for (const id of ['mixer', 'slow', 'assist', 'onward']) await expect(page.locator('#' + id)).toBeHidden()
+    await listen(page)
+    await page.click('#wake')
+    for (const id of ['again', 'slow', 'slow']) {
+      await page.click('#' + id)
+      await expect(caption(page)).toHaveText('Listen to our visitor.')
+      await expect(page.locator('#mixer')).toBeHidden()
+    }
+    await page.click('#assist')
+    await run(page, 5400)
+    await expect(page.locator('#next')).toHaveText('Next pair')
+  })
+}
 
 test('the mix returns whole after an interruption', async ({ page }) => {
   await returning(page, keyboardPlayer, 'Mix')
