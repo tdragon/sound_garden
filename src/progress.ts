@@ -1,4 +1,5 @@
 import type { Place } from './garden'
+import type { Opening } from './map'
 import type { BirdProgress } from './lessons/birds'
 import type { TapProgress } from './lessons/taps'
 import type { MixChoices } from './mixer'
@@ -13,6 +14,8 @@ export interface Saved {
   vibration?: boolean
   // The latest activity, offered again on the next visit.
   place?: Place
+  // The opening activities that reached their end.
+  played?: Opening[]
 }
 
 export const key = 'sound-garden'
@@ -33,6 +36,11 @@ export class Store {
   }
 
   get<Name extends keyof Saved>(name: Name) { return this.saved[name] }
+
+  // Older saves have no record. There, the review dates that the opening bird pair starts stand for it.
+  played(activity: Opening) {
+    return !!this.saved.played?.includes(activity) || activity === 'Birds' && !!this.saved.reviews?.['Stage 1']
+  }
 
   // Another tab may have saved a different part since.
   set<Name extends keyof Saved>(name: Name, value: Saved[Name]) {

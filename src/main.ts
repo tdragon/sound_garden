@@ -9,6 +9,8 @@ import { BirdLesson } from './lessons/birds'
 import { PulseLesson } from './lessons/pulse'
 import { RhythmLesson } from './lessons/rhythm'
 import { Concert } from './concert'
+import { cardText } from './lessons/assessment'
+import { mountMap, type Activity, type Opening } from './map'
 import { Mixer, type Conductor, type PartAction } from './mixer'
 import type { Host } from './lessons/taps'
 import { Store, type Saved } from './progress'
@@ -22,6 +24,7 @@ const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + i
 const calibration = new Calibration('pointer', 'speakers')
 const store = new Store()
 const garden = mountGarden(handle, store.get('vibration'))
+const map = mountMap(handle, closeMap)
 const audio = new GardenAudio(interrupt)
 const interruption = new Interruption(audio)
 const varied = "The timing varied. Let's listen together. Try a practice walk, then compare speakers and Bluetooth with the same input. Tapping or playback can vary."
@@ -41,12 +44,11 @@ function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'mix'>(name: Name) {
 }
 const reviews = new Reviews(schedules => store.set('reviews', schedules), store.get('reviews'))
 const host: Host = {
-  play(cues, record, start) {
+  play(cues, record) {
     stopPulse()
     counting = undefined
     capture = record && { record, kind: 'lesson' }
-    const soon = audio.reading().audio + 50
-    return audio.play(cues, false, Math.max(start ?? soon, soon))
+    return audio.play(cues)
   },
   stop() {
     capture = undefined
@@ -54,12 +56,17 @@ const host: Host = {
   },
   get now() { return audio.reading().audio },
   get correction() { return calibration.correction },
-  enterSteps, practice: savePractice, go,
+  enterSteps, practice: savePractice, played,
+  // The second exercise of a review is another round of the same activity.
+  go(to) { to === 'Review' && place === 'Review' ? begin(to) : introduce(to) },
   completed(stage) { reviews.completed(stage) },
   recalled(stage, success) {
     const more = reviews.recalled(stage, success)
     // One round a visit. From here a master mute returns to the stage itself.
-    if (!more) place = stage
+    if (!more) {
+      place = stage
+      reviewed = true
+    }
     return more
   },
 }
@@ -81,7 +88,10 @@ const conductor: Conductor = {
   },
   open(parts, at) { audio.open(parts, at) },
 }
-const concert = new Concert(garden, conductor, interruption, publish('garden-concert'), go)
+const concert = new Concert(garden, conductor, interruption, detail => {
+  played('Concert')
+  publish('garden-concert')(detail)
+}, introduce)
 const mixer = new Mixer(garden, conductor, interruption, save('mix'), store.get('mix'))
 
 interface Lesson {
@@ -93,6 +103,10 @@ interface Lesson {
 }
 let lesson: Lesson = birds
 let place: Place | undefined
+// The activity whose instruction is open or waits for sound. After Start it begins without one.
+let heading: { to: Activity, start: boolean } | undefined
+// A visit offers one review.
+let reviewed = false
 let pulseFrame: number | undefined
 let pulseStart = 0
 let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' | 'lesson' } | undefined
@@ -105,12 +119,70 @@ function steps(count: number, countingIn = false, interval = beat): Cue[] {
   }))
 }
 
-function go(to: Place, start?: number, count = false) {
-  place = to
-  if (to !== 'Review') store.set('place', to)
+function played(activity: Opening) {
+  const before = store.get('played') ?? []
+  if (!before.includes(activity)) store.set('played', [...before, activity])
+}
+
+const dueReview = () => reviewed ? undefined : reviews.due
+
+// Every way into an activity shows its instruction first, in silence.
+function introduce(to: Activity) {
+  stopPulse()
+  audio.cancel()
+  interruption.complete()
+  returnToLesson = false
+  garden.instruct()
+  clearTake()
+  heading = { to, start: false }
+  map.instruct(to, to === 'Review' ? dueReview() : undefined)
+}
+
+function begin(to: Activity) {
+  heading = undefined
+  go(to, needsCount)
+  needsCount = false
+  if (routeChanged) openSetup()
+}
+
+// The map can be opened before the first chirp and while the garden is paused.
+function visit(to: Activity) {
+  heading = { to, start: false }
+  if (garden.phase === 'entry') return garden.listen()
+  if (!garden.paused) return introduce(to)
+  interruption.complete()
+  garden.instruct()
+  garden.resume()
+}
+
+// Sound is ready again after a choice on the map or a late Start.
+function arrive({ to, start }: NonNullable<typeof heading>) {
+  if (start) begin(to)
+  else introduce(to)
+}
+
+function openMap() {
+  const done = (activity: Opening) => store.played(activity) ? 'Played' : 'Not played yet'
+  const level = (stage: Stage) => cardText(stages[stage].count)
+  map.open({
+    Birds: done('Birds'), Walk: done('Walk'), Woodpecker: done('Woodpecker'), Concert: done('Concert'),
+    'Stage 1': level('Stage 1'), 'Stage 2': level('Stage 2'), 'Stage 3': level('Stage 3'),
+    Mix: 'Free play', ...dueReview() && { Review: 'A review is due' },
+  }, garden.muted)
+}
+
+function closeMap() {
+  if (garden.phase === 'instruction' && heading) map.instruct(heading.to, heading.to === 'Review' ? dueReview() : undefined)
+  else garden.returned()
+}
+
+function go(to: Activity, count = false) {
+  place = to === 'Birds' ? undefined : to
+  if (place && place !== 'Review') store.set('place', place)
   switch (to) {
+    case 'Birds': lesson = birds; birds.wake(count); break
     case 'Walk': lesson = pulse; pulse.open(); break
-    case 'Woodpecker': lesson = rhythm; rhythm.open(start, count); break
+    case 'Woodpecker': lesson = rhythm; rhythm.open(count); break
     case 'Concert': lesson = concert; concert.open(); break
     case 'Mix': lesson = mixer; mixer.again(); break
     case 'Review': {
@@ -129,7 +201,7 @@ function go(to: Place, start?: number, count = false) {
 
 // Entry offers one due review, then the latest activity. A master mute returns to the open one.
 function welcome() {
-  const { due } = reviews
+  const due = dueReview()
   if (due && (!place || place === 'Review')) garden.previewReady('Review', invitations[due.stage])
   else garden.previewReady(place ?? store.get('place'))
 }
@@ -404,10 +476,13 @@ function activate(preview: boolean) {
       audio.play([{ at: 0, sound: 'preview' }, {
         at: audio.duration('preview') + 2000,
         draw() {
+          if (heading) return arrive(heading)
           welcome()
           if (routeChanged) openSetup()
         },
       }])
+    } else if (heading) {
+      arrive(heading)
     } else if (routeChanged) {
       openSetup()
     } else {
@@ -416,7 +491,11 @@ function activate(preview: boolean) {
       interruption.resume()
       if (!capture) garden.restoreFocus()
     }
-  }, () => garden.reset('Sound unavailable. Try Listen again.'))
+  }, () => {
+    // After the chirp a chosen activity shows its instruction again.
+    if (heading) heading.start = false
+    garden.reset('Sound unavailable. Try Listen again.')
+  })
 }
 
 function handle(action: GardenAction) {
@@ -437,6 +516,7 @@ function handle(action: GardenAction) {
           returnToLesson = false
           lesson = birds
           needsCount = true
+          heading = undefined
           interruption.complete()
         }
       } else if (action.type === 'mute') audio.level(volume, false)
@@ -449,25 +529,30 @@ function handle(action: GardenAction) {
       openSetup()
       break
     case 'help':
+    case 'map':
       audio.cancel()
       interruption.endActivity()
       clearTake()
-      if (!garden.muted && garden.phase === 'question' && pulseFrame === undefined) startPulse()
+      if (action.type === 'map') openMap()
+      if (!garden.muted && !garden.paused && garden.phase === 'question' && pulseFrame === undefined) startPulse()
       break
     case 'tap':
       if (garden.muted || garden.paused) return
       tap(action.time, action.input)
       break
     case 'wake':
-      place = undefined
-      lesson = birds
-      birds.wake(needsCount)
-      needsCount = false
+      introduce('Birds')
+      break
+    case 'visit': visit(action.to); break
+    case 'begin':
+      if (!heading) break
+      heading.start = true
+      if (garden.paused) garden.resume()
+      else begin(heading.to)
       break
     case 'next': lesson.next?.(); break
     case 'onward':
-      go(action.to, undefined, needsCount)
-      needsCount = false
+      introduce(action.to)
       break
     case 'assist': lesson.assist?.(); break
     case 'footsteps': lesson.footsteps?.(); break

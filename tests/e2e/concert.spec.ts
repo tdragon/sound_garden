@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { caption, captionIsClear, clear, open, run, starts, targetsAreClear, toConcert } from './visit'
+import { caption, captionIsClear, clear, enter, open, run, starts, targetsAreClear, toConcert } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -11,7 +11,7 @@ async function toMix(page: Page) {
   await page.click('#assist')
   await run(page, 16_700)
   await clear(page)
-  await page.click('#next')
+  await enter(page, '#next', 'Mix')
 }
 
 // Knock steps of the bars that start after the count-in.
@@ -96,10 +96,10 @@ test('Solo gives back earlier mutes, and pause, Timing and master mute keep the 
   }, { intervals: [10] }).toBe(true)
   await named(page, 'Increase volume').click()
   await clear(page)
-  await named(page, 'Mix').click()
+  await enter(page, '#onward', 'Mix')
   await returned()
 
-  await named(page, 'Stage 1').click()
+  await enter(page, '#onward', 'Find the bird')
   await expect(page.locator('#mixer')).toBeHidden()
   await expect(page.locator('.left')).toBeVisible()
   await expect(page.locator('#again')).toBeFocused()

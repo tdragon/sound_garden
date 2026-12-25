@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Saved } from '../../src/progress'
 import {
-  bar, birds, calibrate, caption, captionIsClear, clear, listen, open, play, run, space, starts, targetsAreClear, toConcert,
+  bar, birds, calibrate, caption, captionIsClear, clear, enter, listen, open, play, run, space, starts, targetsAreClear, toConcert,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -38,7 +38,7 @@ test('an unfinished set, its answers and the vibration choice return, and a hear
   await first(page)
   await page.getByRole('switch').check()
   await birds(page)
-  await page.click('#onward')
+  await enter(page, '#onward', 'Find the bird')
   await answer(page, 'first')
   await page.click('#next')
   await run(page, 2400)
@@ -50,8 +50,8 @@ test('an unfinished set, its answers and the vibration choice return, and a hear
   await expect(page.getByRole('switch')).toBeChecked()
   expect((await saved(page)).birds).toEqual(before)
   await expect(review(page)).toBeHidden()
-  await expect(onward(page)).toHaveText('Stage 1')
-  await onward(page).click()
+  await expect(onward(page)).toHaveText('Find the bird')
+  await enter(page, '#onward', 'Find the bird')
   const after = (await saved(page)).birds!
   expect(after.trials).toEqual(before.trials)
   expect(after.used.slice(0, 2)).toEqual(before.used)
@@ -63,7 +63,7 @@ test('an unfinished set, its answers and the vibration choice return, and a hear
 test('a finished stage stays finished after a reload', async ({ page }) => {
   await first(page)
   await birds(page)
-  await page.click('#onward')
+  await enter(page, '#onward', 'Find the bird')
   for (let i = 0; i < 6; i++) {
     if (i) await page.click('#next')
     await answer(page, 'first')
@@ -71,7 +71,7 @@ test('a finished stage stays finished after a reload', async ({ page }) => {
   await expect(page.locator('#next')).toHaveText('Mastered · Play again')
   await back(page)
   expect((await saved(page)).birds!.mastered).toBe(true)
-  await onward(page).click()
+  await enter(page, '#onward', 'Find the bird')
   await answer(page, 'first')
   await expect(page.locator('#next')).toHaveText('Mastered · Play again')
 })
@@ -81,7 +81,7 @@ test('the mix returns with its mute, solo and swap', async ({ page }) => {
   await toConcert(page)
   await page.click('#assist')
   await run(page, 17_000)
-  await page.click('#next')
+  await enter(page, '#next', 'Mix')
   await run(page, 3500)
   await page.getByRole('button', { name: 'Mute buzz' }).click()
   await page.getByRole('button', { name: 'Solo woodpecker' }).click()
@@ -92,7 +92,7 @@ test('the mix returns with its mute, solo and swap', async ({ page }) => {
   await back(page)
   await expect(onward(page)).toHaveText('Mix')
   await clear(page)
-  await onward(page).click()
+  await enter(page, '#onward', 'Mix')
   await expect(page.getByRole('button', { name: 'Unmute buzz' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Solo woodpecker' })).toHaveAttribute('aria-pressed', 'true')
   await run(page, 5900)
@@ -109,7 +109,7 @@ test('entry offers one bird review a day, a miss leads to an easier retry and a 
 
   await back(page, day(1, 0))
   await expect(caption(page)).toHaveText('The birds have a new call. Try Review.')
-  await review(page).click()
+  await enter(page, '#onward', 'Review: Find the bird')
   await run(page, 2400)
   await expect(caption(page)).toHaveText('Which window had the call?')
   await expect(page.locator('.left')).toBeDisabled()
@@ -122,7 +122,7 @@ test('entry offers one bird review a day, a miss leads to an easier retry and a 
   await page.click('#first')
   await page.click('#choose')
   await run(page, 3200)
-  await expect(page.locator('#next')).toHaveText('Stage 1')
+  await expect(page.locator('#next')).toHaveText('Find the bird')
   const missed = await saved(page)
   expect(missed.birds!.trials).toEqual([])
   expect(missed.reviews!['Stage 1']!.due).toEqual(['2026-03-02', '2026-03-04', '2026-03-08'])
@@ -132,7 +132,7 @@ test('entry offers one bird review a day, a miss leads to an easier retry and a 
 
   // Overdue: one round, with a new example, and none of the others on the same day.
   await back(page, day(12))
-  await review(page).click()
+  await enter(page, '#onward', 'Review: Find the bird')
   const used = (await saved(page)).birds!.used
   expect(new Set(used).size).toBe(2)
   await answer(page, 'first')
@@ -141,14 +141,14 @@ test('entry offers one bird review a day, a miss leads to an easier retry and a 
   await expect(review(page)).toBeHidden()
 
   await back(page, day(13))
-  await review(page).click()
+  await enter(page, '#onward', 'Review: Find the bird')
   await run(page, 5400)
   await expect(caption(page)).toHaveText('Which bird sang it back?')
   await expect(page.locator('#windows')).toBeHidden()
   await page.keyboard.press('1')
   await page.click('#choose')
   await run(page, 900)
-  await expect(page.locator('#next')).toHaveText('Stage 1')
+  await expect(page.locator('#next')).toHaveText('Find the bird')
   expect((await saved(page)).reviews!['Stage 1']!.due).toEqual(['2026-03-08'])
 })
 
@@ -164,7 +164,7 @@ test('a due pulse review walks at two speeds, and a reload between them keeps th
   await open(page)
   async function walk() {
     await calibrate(page, space, 'keyboard')
-    await review(page).click()
+    await enter(page, '#onward', 'Review: Keep the beat')
     const beat = 60000 / Number((await saved(page)).pulse!.used.at(-1)!.slice(5))
     await play(page, space, bar([0,1,2,3,4,5,6,7], 4 * beat, beat), 12 * beat + 150)
     await expect(caption(page)).toContainText('You walked with the beetle.')
@@ -175,7 +175,7 @@ test('a due pulse review walks at two speeds, and a reload between them keeps th
   await back(page)
   const quick = await walk()
   expect(quick - slow).toBeGreaterThanOrEqual(12)
-  await expect(page.locator('#next')).toHaveText('Stage 2')
+  await expect(page.locator('#next')).toHaveText('Keep the beat')
   const { reviews, pulse } = await saved(page)
   expect(reviews!['Stage 2']!.due).toEqual([])
   expect(pulse!.trials).toEqual([])
@@ -185,7 +185,7 @@ test('clearing site data makes the next visit a first visit', async ({ page }) =
   await first(page)
   await page.getByRole('switch').check()
   await birds(page)
-  await page.click('#onward')
+  await enter(page, '#onward', 'Find the bird')
   await page.click('#guide')
   await expect(page.getByText("Clearing this site's data resets the garden.")).toBeVisible()
   const devtools = await page.context().newCDPSession(page)
@@ -207,7 +207,7 @@ for (const width of [360, 1280]) {
     await captionIsClear(page)
     await targetsAreClear(page)
     await page.screenshot({ path: test.info().outputPath('offer.png') })
-    await review(page).click()
+    await enter(page, '#onward', 'Review: Find the bird')
     await run(page, 2400)
     await page.click('#first')
     await captionIsClear(page)

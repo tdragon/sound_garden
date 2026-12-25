@@ -39,6 +39,7 @@ export function barText(attempt: Attempt) {
 
 export class RhythmLesson extends TapLesson<Pattern> {
   protected readonly stageName = 'Stage 3'
+  protected readonly openingName = 'Woodpecker'
   private untimed = false
 
   constructor(garden: TapGarden, host: Host, interruption: Interruption,
@@ -52,15 +53,15 @@ export class RhythmLesson extends TapLesson<Pattern> {
 
   protected passes(attempts: Attempt[]) { return attempts.every(barPasses) }
 
-  override open(start?: number, count = false) {
+  override open(count = false) {
     this.untimed = false
-    super.open(start, count)
+    super.open(count)
   }
 
-  protected override start(item: Pattern, count = false, at?: number) {
+  protected override start(item: Pattern, count = false) {
     // Keep stepwise entry only while timing is unavailable.
     if (!count) this.untimed &&= this.host.correction === undefined
-    super.start(item, count, at)
+    super.start(item, count)
   }
 
   override footsteps() {
@@ -79,6 +80,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const interval = beat * this.scale
     const quick = faster * this.scale
     const caption = (at: number, text: string): Cue => ({ at, draw: () => garden.caption(text) })
+    const listen = (at: number): Cue => ({ at, draw: () => garden.sign('listen') })
     const all = onsetsOf(item.hits)
     const knocks = (onsets: number[], at: number, spacing: number) =>
       onsets.map((step): Cue => ({ at: at + step * spacing, sound: 'knock' }))
@@ -86,13 +88,13 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const bars: Bar[] = []
     const model = (at: number, first = 0, count = 4) => {
       const onsets = all.filter(step => step >= first && step < first + count).map(step => step - first)
-      cues.push(...softSteps(count, interval, at, this.light), ...knocks(onsets, at, interval))
+      cues.push(listen(Math.max(0, at - interval / 2)), ...softSteps(count, interval, at, this.light), ...knocks(onsets, at, interval))
       return onsets
     }
     const respond = (at: number, spacing: number, onsets = all, first = 0, count = 4) => {
       cues.push(...softSteps(count, spacing, at, this.light))
       if (guided) cues.push(...knocks(onsets, at, spacing))
-      cues.push(caption(at - spacing / 2, guided ? 'Echo with me.' : 'Your turn.'))
+      cues.push(this.turn(at, spacing), caption(at - spacing / 2, guided ? 'Echo with me.' : 'Your turn.'))
       bars.push({ start: at, beat: spacing, beats: count, first, onsets })
     }
 
@@ -118,7 +120,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     // A delayed device still delivers the last echo tap before the faster count-in.
     end += Math.max(0, this.host.correction ?? 0)
     if (item === firstPattern) {
-      cues.push(caption(end, naming))
+      cues.push(listen(end), caption(end, naming))
       end += 4 * interval
     }
     cues.push(...this.countIn(quick, end), caption(end, item === firstPattern ?
@@ -151,11 +153,13 @@ export class RhythmLesson extends TapLesson<Pattern> {
     return this.attempts.find(attempt => attempt.score && !barPasses(attempt)) ?? this.attempts.at(-1)!
   }
 
+  private get quick() { return [faster, 2 * faster].includes(this.compared.beat) }
+
   protected review() {
     const { compared, garden } = this
     const opening = this.item === this.opening
     // The opening always compares at half speed with an empty bar between.
-    const normal = compared.beat < beat || compared.beat === 2 * faster ? faster : beat
+    const normal = this.quick ? faster : beat
     const interval = opening ? 2 * beat : normal * this.scale
     const { cues, second, end } = sideBySide(compared, interval, opening ? 4 : 0, this.light)
     cues.push({ at: 0, draw: () => garden.caption("Let's hear mine, then yours.") },
@@ -172,18 +176,21 @@ export class RhythmLesson extends TapLesson<Pattern> {
         outcome === 'guided' ? "There is a space on step three. That's a rest." :
         text ? text + (this.compared.taps.length ? ' That gap is a rest.' : '') :
         this.untimed ? 'Your knocks and rests match. That gap is a rest.' :
-        'Did we both leave step three empty? That gap is a rest. Check Timing for closer feedback.'
-      return passed ? garden.result(message, 'Concert', undefined, outcome === 'passed') :
-        garden.result(message, 'Try again', 'Concert')
+        'Did we both leave step three empty? That gap is a rest.'
+      const extras = { ...this.extras, hop: outcome === 'passed' }
+      return passed ? garden.result(message, 'Concert', undefined, extras) :
+        garden.result(message, 'Try again', 'Concert', extras)
     }
     const message = text ?? (outcome === 'passed' ? item.halves ? 'You joined both halves.' :
       item.single ? 'You kept the rhythm and its rests.' :
       'You kept the rhythm and its rests at both speeds.' :
       outcome === 'guided' ? 'We kept the same rhythm and rests.' :
-      this.untimed ? 'Your knocks and rests match.' : 'Did we leave the same steps empty? Check Timing to score a rhythm.')
+      this.untimed ? 'Your knocks and rests match.' : 'Did we leave the same steps empty?')
     // Untimed entry skips the phrase that names them between the takes.
     const name = this.untimed && item === firstPattern ? ' ' + naming : ''
-    garden.result(message + name, this.following('Two steps at a time', 'Next rhythm', 'Play again'), 'Mix', outcome === 'passed')
+    const take = outcome === 'missed' ? this.quick ? 'Faster take: ' : 'Normal take: ' : ''
+    garden.result(take + message + name, this.following('Two steps at a time', 'Next rhythm', 'Play again'), 'Mix',
+      { ...this.extras, hop: outcome === 'passed' })
   }
 
   next() {

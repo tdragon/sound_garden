@@ -250,18 +250,16 @@ describe('opening concert', () => {
 
   it('waits at each boundary, plays five bars and finishes', () => {
     const run = opening()
-    run.run(60_000)
-    expect(run.steps).toEqual([])
-    expect(run.state).toMatchObject({ caption: 'Bring everyone in!', next: 'Start' })
-    run.concert.next()
+    // Start on the instruction leads straight into the count-in.
+    expect(run.state).toMatchObject({ caption: 'Four steps, then everyone plays.', phase: 'playing', next: '' })
     run.run(6000)
-    expect(run.bar(63_000)).toEqual(everyone)
+    expect(run.bar(3000)).toEqual(everyone)
     expect(run.state).toMatchObject({ caption: 'Mute the woodpecker. What changes?', phase: 'waiting', controls: 'mute' })
     run.run(60_000)
     expect(run.heard).toHaveLength(7)
     run.mute('woodpecker')
     run.run(3000)
-    expect(run.bar(126_000)).toEqual({ ...everyone, woodpecker: [] })
+    expect(run.bar(66_000)).toEqual({ ...everyone, woodpecker: [] })
     expect(run.state.caption).toBe('Bring it back. Now press Replay to hear all three.')
     run.run(60_000)
     run.mute('woodpecker')
@@ -285,7 +283,6 @@ describe('opening concert', () => {
 
   it('lets a wrong mute be heard, restored and tried again', () => {
     const run = opening()
-    run.concert.next()
     run.run(6000)
     run.mute('whistle')
     run.run(3000)
@@ -302,7 +299,6 @@ describe('opening concert', () => {
 
   it('plays a full bar of a choice that changed halfway through', () => {
     const run = opening()
-    run.concert.next()
     run.run(6000)
     run.mute('buzz')
     run.run(1000)
@@ -318,7 +314,6 @@ describe('opening concert', () => {
   it.each([0, 1, 2])('guides the rest after %i independent actions without independent credit', done => {
     const run = opening()
     if (done > 0) {
-      run.concert.next()
       run.run(6000)
     }
     if (done > 1) {
@@ -341,7 +336,6 @@ describe('opening concert', () => {
 
   it('repeats the interrupted bar after a count-in and keeps the mute', () => {
     const run = opening()
-    run.concert.next()
     run.run(6000)
     run.mute('woodpecker')
     run.run(1000)
@@ -359,7 +353,6 @@ describe('opening concert', () => {
     // Stops in the count-in, where the learner can still change the mutes.
     function counting(step: 'mute' | 'unmute') {
       const run = opening()
-      run.concert.next()
       run.run(6000)
       if (step === 'unmute') {
         run.mute('woodpecker')
@@ -370,7 +363,7 @@ describe('opening concert', () => {
         run.interruption.resume()
       } else {
         run.slow = how === 'Slower'
-        run.concert.again(how === 'Slower')
+        run.concert.again()
       }
       const start = run.now + 4 * beat
       run.run(2 * beat)
@@ -416,7 +409,6 @@ describe('opening concert', () => {
 
   it('still asks for Replay when the woodpecker comes back after the first beat', () => {
     const run = opening()
-    run.concert.next()
     run.run(6000)
     run.mute('woodpecker')
     run.run(3000)

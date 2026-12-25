@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
-  bar, calibrate, caption, captionIsClear, clear, open, opening, play, progress, run, space, starts, targetsAreClear, toConcert,
+  bar, birds, calibrate, caption, captionIsClear, clear, enter, open, opening, play, progress, run, space, start, starts, targetsAreClear,
+  toConcert,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -19,7 +20,7 @@ test('a learner plays the whole opening, with one wrong mute, and every choice w
   await clear(page)
   await run(page, 120_000)
   await expect(caption(page)).toHaveText('Comfortable? Try it again or wake the birds.')
-  await page.click('#wake')
+  await enter(page, '#wake', 'Meet the birds')
   // Math.random is 0, so the match is always in the left nest.
   for (const round of [1, 2]) {
     await run(page, 5400)
@@ -33,15 +34,14 @@ test('a learner plays the whole opening, with one wrong mute, and every choice w
   await expect(caption(page)).toContainText('timbre')
   await calibrate(page, space, 'keyboard')
   await opening(page, space)
-  await play(page, space, bar([0,1,3], 5950, 750), 9200)
+  await play(page, space, bar([0,1,3], 6000, 750), 9200)
   await expect(caption(page)).toHaveText("You left a space on step three. That's a rest. Can you still hear the space?")
   await page.click('#next')
-
-  await expect(page.locator('#mixer .part-mute:visible')).toHaveCount(0)
   await clear(page)
   await run(page, 60_000)
   expect(await starts(page, 'step')).toEqual([])
-  await page.click('#next')
+  await start(page, 'Concert')
+  await expect(page.locator('#mixer .part-mute:visible')).toHaveCount(0)
   await expect(page.locator('#again')).toBeFocused()
   await run(page, 6100)
   expect(await starts(page, 'step')).toHaveLength(4)
@@ -67,6 +67,29 @@ test('a learner plays the whole opening, with one wrong mute, and every choice w
   expect(finishes).toEqual([false])
 })
 
+test('the opening walk ends in silence with its own result, and the woodpecker waits for Start', async ({ page }) => {
+  await open(page)
+  await birds(page)
+  await calibrate(page, space, 'keyboard')
+  await clear(page)
+  await enter(page, '#next', 'Walk with the beetle')
+  await play(page, space, bar([4,5,6,7], 0, 750), 6200)
+  await expect(page.locator('#verdict')).toHaveText('Right')
+  await expect(caption(page)).toHaveText('You walked with the beetle. That steady step is the pulse.')
+  await expect(page.locator('#count')).toBeHidden()
+  expect(await starts(page, 'step')).toHaveLength(8)
+  await run(page, 20_000)
+  expect(await starts(page, 'step')).toHaveLength(8)
+  await page.click('#next')
+  await expect(page.locator('#instruction')).toContainText('Wait for the count, then tap the same pattern.')
+  await run(page, 20_000)
+  expect(await starts(page, 'step')).toHaveLength(8)
+  expect(await starts(page, 'knock')).toEqual([])
+  await start(page, 'Echo the woodpecker')
+  await run(page, 1000)
+  expect(await starts(page, 'knock')).toHaveLength(2)
+})
+
 test('the guide finishes every part of the opening without scoring it', async ({ page }) => {
   await open(page)
   await toConcert(page)
@@ -84,7 +107,6 @@ test('the guide finishes every part of the opening without scoring it', async ({
 test('Help, Pause and Slower hold the concert and start its bar again', async ({ page }) => {
   await open(page)
   await toConcert(page)
-  await page.click('#next')
   await run(page, 4000)
   await page.click('#keys')
   await clear(page)
@@ -123,7 +145,6 @@ test.describe('touch', () => {
   test('the concert keeps large separate targets on a narrow screen', async ({ page }) => {
     await open(page)
     await toConcert(page)
-    await page.tap('#next')
     await run(page, 6100)
     await captionIsClear(page)
     await targetsAreClear(page)

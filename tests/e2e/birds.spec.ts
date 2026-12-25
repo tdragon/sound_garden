@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { BirdProgress } from '../../src/lessons/birds'
+import { enter } from './visit'
 
 declare global {
   interface Window {
@@ -54,7 +55,7 @@ async function wake(page: Page, draws = [0,.9]) {
       return animate(...args)
     }
   }, draws)
-  await page.click('#wake')
+  await enter(page, '#wake', 'Meet the birds')
 }
 
 async function stage(page: Page) {
@@ -62,7 +63,8 @@ async function stage(page: Page) {
   for (let i = 0; i < 2; i++) {
     await page.click('#assist')
     await advance(page, 5400)
-    await page.click(i ? '#onward' : '#next')
+    if (i) await enter(page, '#onward', 'Find the bird')
+    else await page.click('#next')
   }
   await advance(page, 2400)
 }
@@ -123,8 +125,13 @@ test('birds compare a miss in order, keep nests closed through retries and demon
     const heard = await calls(page)
     expect(heard.at(-2)?.buffer).toBe(target!.buffer)
     expect(heard.at(-1)?.buffer).toBe(heard.at(-3)?.buffer)
+    await expect(page.locator('#verdict')).toHaveText('Not quite')
     await expect(page.locator('.revealed')).toHaveCount(0)
-    await advance(page, 2200)
+    // The miss stays on screen until the learner asks for the easier pair.
+    await advance(page, 120000)
+    await expect(page.locator('#caption')).toContainText("The bird's voice was wrong.")
+    expect(await calls(page)).toHaveLength(heard.length)
+    await page.click('#next')
     await advance(page, 7700)
     await expect(page.locator('.revealed')).toHaveCount(0)
     const retry = (await calls(page)).slice(-4)
@@ -140,7 +147,7 @@ test('birds compare a miss in order, keep nests closed through retries and demon
   expect((await calls(page)).slice(-2).map(c => c.buffer)).toEqual([target!.buffer,target!.buffer])
 })
 
-test.describe('Stage 1 touch', () => {
+test.describe('Find the bird, touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
 
   test('birds require two answers, replay the windows, compare voices and offer an easier practice retry', async ({ page }) => {
@@ -165,7 +172,7 @@ test.describe('Stage 1 touch', () => {
     await expect(page.locator('.revealed')).toHaveCount(0)
     await advance(page, 4000)
     expect((await calls(page)).slice(-3).map(c => c.buffer)).toEqual([reference,chosen,reference])
-    await expect(page.locator('#caption')).toContainText(/silence.*timbre/)
+    await expect(page.locator('#caption')).toContainText(/The window was right, the bird's voice was wrong\..*timbre/)
     await expect(page.locator('#next')).toHaveText('Easier retry')
     await page.tap('#next')
     await advance(page, 3200)

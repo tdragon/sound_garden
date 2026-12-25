@@ -5,14 +5,14 @@ import type { Interruption } from './interruption'
 import { bar, countIn, lights, Mix, type ConcertGarden, type Conductor, type PartAction } from './mixer'
 
 // The step names the bar being played, or the action the garden waits for after it.
-type Step = 'invite' | 'full' | 'mute' | 'unmute' | 'finale' | 'done'
+type Step = 'full' | 'mute' | 'unmute' | 'finale' | 'done'
 
 export interface ConcertFinish {
   guided: boolean
 }
 
 export class Concert {
-  private step: Step = 'invite'
+  private step: Step = 'full'
   private mix = new Mix()
   private guided = false
   private playing = false
@@ -24,32 +24,25 @@ export class Concert {
   ) {}
 
   open() {
-    this.step = 'invite'
+    this.step = 'full'
     this.mix = new Mix()
     this.guided = false
-    this.playing = false
-    this.interruption.complete()
-    this.garden.showConcert('Bring everyone in!', 'waiting', 'none')
-    this.garden.result('Bring everyone in!', 'Start')
+    this.play()
   }
 
   next() {
     if (this.step === 'done') this.go('Mix')
-    else this.again()
   }
 
-  again(changedSpeed = false) {
-    if (this.step === 'invite') {
-      if (changedSpeed) return
-      this.step = 'full'
-    } else if (this.step === 'unmute' && !this.mix.muted.size) this.step = 'finale'
+  again() {
+    if (this.step === 'unmute' && !this.mix.muted.size) this.step = 'finale'
     this.play()
   }
 
   // The guide performs whatever is left, or the whole concert once it is over.
   assist() {
     this.guided = true
-    if (this.step === 'invite' || this.step === 'done') this.step = 'full'
+    if (this.step === 'done') this.step = 'full'
     this.perform()
   }
 

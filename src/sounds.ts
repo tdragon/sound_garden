@@ -1,5 +1,5 @@
 export const names = ['preview', 'whistle', 'buzz', 'rattle', 'flute', 'step', 'knock', 'click'] as const
-export type Voice = 'whistle' | 'buzz' | 'rattle' | 'flute' | 'husky'
+export type Voice = 'whistle' | 'buzz' | 'rattle' | 'flute' | 'husky' | 'faint husky'
 type Sample = typeof names[number]
 export type Sound = Sample | Voice | 'low buzz' | { voice: Voice, take: number }
 
@@ -17,9 +17,10 @@ export function lowBuzz(source: Float32Array, rate: number) {
 }
 
 // A whistle with a little of the buzz's overtones, for telling two similar voices apart.
-export function husky(whistle: Float32Array, buzz: Float32Array) {
-  return Float32Array.from(whistle, (sample, i) => .6 * sample + .4 * buzz[i]!)
+export function husky(whistle: Float32Array, buzz: Float32Array, share = .4) {
+  return Float32Array.from(whistle, (sample, i) => (1 - share) * sample + share * buzz[i]!)
 }
+export const faintShare = .2
 
 function retuned(source: Float32Array, rate: number, ratio: number, ms: number) {
   const length = Math.round(rate * ms / 1000)
@@ -78,7 +79,9 @@ export async function loadSounds(context: AudioContext) {
   }
   const buzz = buffers.get('buzz')!
   buffers.set('low buzz', build(lowBuzz(buzz.getChannelData(0), buzz.sampleRate), buzz.sampleRate))
-  buffers.set('husky', build(husky(buffers.get('whistle')!.getChannelData(0), buzz.getChannelData(0)), buzz.sampleRate))
+  const whistle = buffers.get('whistle')!.getChannelData(0)
+  buffers.set('husky', build(husky(whistle, buzz.getChannelData(0)), buzz.sampleRate))
+  buffers.set('faint husky', build(husky(whistle, buzz.getChannelData(0), faintShare), buzz.sampleRate))
   const edited = new Map<Voice, AudioBuffer>()
   let current: number | undefined
   return {

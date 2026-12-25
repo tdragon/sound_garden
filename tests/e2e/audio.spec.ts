@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { WalkRecord } from '../../src/scoring'
+import { enter } from './visit'
 
 declare global {
   interface Window {
@@ -130,7 +131,7 @@ test('activation, volume and mute keep a single real audio clock within the prev
   await expect(page.locator('[type=range]')).toHaveValue('5')
   await page.click('#again')
   await expect.poll(level).toBeCloseTo(.05)
-  await page.click('#wake')
+  await enter(page, '#wake')
   const history = await plays(page)
   expect(history[1]!.at - history[0]!.at).toBeGreaterThanOrEqual(2 + history[0]!.duration)
   expect(await page.evaluate(() => Math.max(...window.ceiling.curve!))).toBeCloseTo(.9)
@@ -145,7 +146,7 @@ test('activation, volume and mute keep a single real audio clock within the prev
   await expect(page.locator('#listen')).toBeVisible()
   expect(await plays(page)).toEqual(before)
   await page.click('#listen')
-  await page.click('#wake')
+  await enter(page, '#wake')
   await expect.poll(level).toBeCloseTo(.05)
   expect((await plays(page)).at(-1)!.duration).toBeCloseTo(.193, 2)
   expect(await page.evaluate(() => window.contexts.length)).toBe(1)
@@ -155,7 +156,7 @@ test('activation, volume and mute keep a single real audio clock within the prev
 
 test('half speed preserves sample pitch, pause cancels and hidden tabs require explicit recovery', async ({ page }) => {
   await ready(page)
-  await page.click('#wake')
+  await enter(page, '#wake')
   await page.click('#slow')
   await advance(page, 3150)
   const [a,b] = (await plays(page)).slice(-2)
@@ -239,7 +240,7 @@ test('stalled clock and suspended audio discard incomplete calibration without a
 
 test('count-in keeps its beat on speed changes, then Space resumes on a fresh item', async ({ page }) => {
   await ready(page)
-  await page.click('#wake')
+  await enter(page, '#wake')
   const original = (await plays(page)).at(-1)!
   await page.check('#vibrate')
   await page.evaluate(() => {
@@ -311,7 +312,7 @@ test('device changes while paused recheck the route and keep the last completed 
   await page.click('#walk')
   await advance(page, 6200)
   await page.getByText('Back to garden').click()
-  await page.click('#wake')
+  await enter(page, '#wake')
   await advance(page, 200)
   const visitor = (await plays(page)).at(-1)!
   await page.click('#pause-toggle')
@@ -334,7 +335,7 @@ test('returning to normal speed after the faster deadline finishes the current c
       value: (ms: number) => { window.vibrations.push(ms); return true },
     })
   })
-  await page.click('#wake')
+  await enter(page, '#wake')
   await page.check('#vibrate')
   const before = (await plays(page)).length
   await page.click('#assist')
@@ -363,7 +364,7 @@ async function waitingQuestion(page: Page) {
     }
   })
   const flashes = () => page.evaluate(() => window.pulseTimes.map(t => t - window.pulseTimes[0]!))
-  await page.click('#wake')
+  await enter(page, '#wake')
   await advance(page, 5400)
   await expect(page.locator('.left')).toBeEnabled()
   return flashes
@@ -422,7 +423,7 @@ test('pausing a practice walk keeps the waiting question locked until practice e
 
 test('closing Timing during the replies restarts the calls before allowing auditions', async ({ page }) => {
   await ready(page)
-  await page.click('#wake')
+  await enter(page, '#wake')
   await advance(page, 3300)
   await expect(page.locator('#caption')).toContainText('left bird')
   await page.click('#timing')
@@ -437,7 +438,7 @@ test('closing Timing during the replies restarts the calls before allowing audit
 for (const activity of ['Assist', 'Timing', 'Help', 'Practice walk']) {
   test(`unanswered bird survives ${activity} and resumes with a count-in and fresh target`, async ({ page }) => {
     await ready(page)
-    await page.click('#wake')
+    await enter(page, '#wake')
     const original = (await plays(page)).at(-1)!
     await advance(page, 5400)
     await expect(page.locator('.left')).toBeEnabled()
@@ -480,7 +481,7 @@ async function tapNow(page: Page) {
 
 async function calibratedWalk(page: Page, slow: boolean) {
   await ready(page)
-  await page.click('#wake')
+  await enter(page, '#wake')
   if (slow) await page.click('#slow')
   await page.click('#timing')
   await page.evaluate(() => { window.tapDelay = 140 })

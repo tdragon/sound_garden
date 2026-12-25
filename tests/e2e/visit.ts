@@ -78,8 +78,27 @@ export async function listen(page: Page) {
   }, { intervals: [10] }).toBe(true)
 }
 
+// Every activity waits behind its instruction until Start.
+export async function start(page: Page, title?: string) {
+  const instruction = page.locator('#instruction')
+  await expect(instruction).toBeVisible()
+  if (title) await expect(instruction.getByRole('heading')).toHaveText(title)
+  await instruction.getByRole('button', { name: 'Start' }).click()
+  await expect(instruction).toBeHidden()
+}
+
+export async function enter(page: Page, button: string, title?: string) {
+  await page.click(button)
+  await start(page, title)
+}
+
+export async function visit(page: Page, name: string) {
+  await page.click('#map-open')
+  await page.getByRole('button', { name: `Start ${name}`, exact: true }).click()
+}
+
 export async function birds(page: Page) {
-  await page.click('#wake')
+  await enter(page, '#wake', 'Meet the birds')
   await page.click('#assist')
   await run(page, 5400)
   await page.click('#next')
@@ -118,11 +137,11 @@ export async function calibrate(page: Page, tap: Tap, method: 'pointer' | 'keybo
 }
 
 export async function opening(page: Page, tap: Tap) {
-  await page.click('#next')
+  await enter(page, '#next', 'Walk with the beetle')
   await expect(page.locator('#stump')).toBeFocused()
-  await play(page, tap, bar([4,5,6,7], 0, 750), 6100)
-  await expect(caption(page)).toHaveText('That steady step is the pulse.')
-  await run(page, 2950)
+  await play(page, tap, bar([4,5,6,7], 0, 750), 6200)
+  await expect(caption(page)).toContainText('That steady step is the pulse.')
+  await enter(page, '#next', 'Echo the woodpecker')
 }
 
 // The woodpecker echo without scored timing ends in a comparison that leads on to the concert.
@@ -132,8 +151,8 @@ export async function toConcert(page: Page) {
   await page.click('#assist')
   await run(page, 9200)
   await expect(page.locator('#next')).toHaveText('Concert')
-  await page.click('#next')
-  await expect(caption(page)).toHaveText('Bring everyone in!')
+  await enter(page, '#next', 'Concert')
+  await expect(caption(page)).toHaveText('Four steps, then everyone plays.')
 }
 
 // Buttons keep a 44 px target and never overlap.

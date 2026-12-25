@@ -4,23 +4,23 @@ A beginner brings a garden to life by copying its residents, then conducts a lit
 
 ## The first two minutes
 
-These are active seconds for one possible visit at 80 beats per minute (one beat every 750 ms). Wait for the learner at every choice. Pause the script for help, replay or retries and resume at the next cue. There is no countdown. From the first challenge, offer “Again”, “Slower” and “Play with me”. The last option lets the guide demonstrate and supply any missing parts all the way through the concert. Mark those trials guided and leave independent practice available.
+These are active seconds for one possible visit at 80 beats per minute (one beat every 750 ms). Wait for the learner at every choice. Pause the script for help, replay or retries and resume at the next cue. There is no time limit. Each activity waits behind its instruction until Start, and that wait is not active time. From the first challenge, offer “Again”, “Slower” and “Play with me”. The last option lets the guide demonstrate and supply any missing parts all the way through the concert. Mark those trials guided and leave independent practice available.
 
 ### 0-15 seconds
 
 The garden opens silent. The guide says in a caption, “Want to hear who's here?” Show volume, mute and a large Listen leaf. On activation, play one quiet, rounded chirp and let it decay into two seconds of silence. “Comfortable? Try it again or wake the birds.” Let the player adjust the level and repeat before continuing. Nothing gets louder automatically.
 
-When the learner taps Wake the birds, the guide says, “Listen to our visitor.” Behind the hedge, a bird whistles twice, one beat per call with a beat of quiet between calls.
+When the learner taps Wake the birds and then Start on the instruction, the guide says, “Listen to our visitor.” Behind the hedge, a bird whistles twice, one beat per call with a beat of quiet between calls.
 
 ### 15-45 seconds
 
 “Now listen to the left bird, then the right.” The two birds take turns replying automatically, one call each with a beat between them. One copies the whistle exactly and the other gives a breathy buzz at the same pitch, length and loudness. Randomize which goes first. Keep both nests still. After both replies ask “Which bird sang it back?” Tap a nest to hear it again and press Choose to commit. On a match, the bird emerges and echoes the call. Shuffle the nests. This time the visitor buzzes twice in the same rhythm. Let both birds reply in turn, then ask the same question.
 
-On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. “Let's try two voices that sound farther apart.” Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, “Same high sound, different voices. That difference is called timbre.”
+On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. Say what was wrong and wait. “Easier retry” brings two voices that sound farther apart. Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, “Same high sound, different voices. That difference is called timbre.”
 
 ### 45-75 seconds
 
-“Can you walk with the beetle?” Play eight even footfalls and invite taps on the stump over the last four. “That steady step is the pulse. Now listen to the woodpecker.” Keep the soft footsteps going. Above them play **knock, knock, silence, knock** across four beats. After a four-step count-in, record the learner's four-beat echo. A tap sounds a dry click. On success the woodpecker hops onto the stump. “You left a space on step three. That's a rest.”
+“Can you walk with the beetle?” Play eight even footfalls and invite taps on the stump over the last four. “That steady step is the pulse.” The walk ends there and the footsteps stop. The next button opens the woodpecker's instruction. After Start, soft footsteps begin again. Above them play **knock, knock, silence, knock** across four beats. After a four-step count-in, record the learner's four-beat echo. A tap sounds a dry click. On success the woodpecker hops onto the stump. “You left a space on step three. That's a rest.”
 
 ### 75-105 seconds
 
@@ -28,7 +28,7 @@ On a miss, keep both nests closed. “Hear them side by side.” Play the target
 
 ### 105-120 seconds
 
-“Bring everyone in!” A tap starts a four-step count-in, then the whistle, buzz and woodpecker play their regular loops together for one bar. “Mute the woodpecker. What changes?” Invite the learner to tap its Mute button and hear the birds alone for a bar. “Bring it back. Now press Replay to hear all three.” Have them tap the same button to unmute, then Replay for a count-in and one full bar together. At 80 bpm these five bars take 15 seconds. Wait silently at each boundary for input. If the wrong part drops out, let them hear it, restore it and try again. With Play with me, the guide performs and narrates each action. “That's your garden!” Leave Replay and Mix available.
+Start on the concert's instruction begins a four-step count-in, then the whistle, buzz and woodpecker play their regular loops together for one bar. “Mute the woodpecker. What changes?” Invite the learner to tap its Mute button and hear the birds alone for a bar. “Bring it back. Now press Replay to hear all three.” Have them tap the same button to unmute, then Replay for a count-in and one full bar together. At 80 bpm these five bars take 15 seconds. Wait silently at each boundary for input. If the wrong part drops out, let them hear it, restore it and try again. With Play with me, the guide performs and narrates each action. “That's your garden!” Leave Replay and Mix available.
 
 ## Conducting the garden
 
@@ -36,25 +36,50 @@ Each creature owns a four-beat loop on the same clock. The whistle plays C5 on b
 
 Select a creature and audition its next pattern for one bar. Swap commits it at the next bar boundary without restarting the others. Mute silences just that part while its clock continues. Solo isolates one part, including a muted one, and leaving Solo returns to the saved mute choices. Restore clears Solo and part mutes and returns all three original patterns on the next downbeat. It preserves master mute and volume. Replay starts the current mix from beat one after a count-in. Mixing never affects mastery.
 
+## Map, instructions and answers
+
+**Map** is always on screen and lists eight activities with a name, what each trains, its progress and a start button. Nothing is locked.
+
+- **Meet the birds**, **Walk with the beetle**, **Echo the woodpecker** and **Concert** are the opening. They show Played or Not played yet. Played means that the activity reached its end with an answer or with Play with me.
+- **Find the bird**, **Keep the beat** and **Echo the rhythm** are stages 1 to 3 below. They show the right answers in the open set and how many the set needs, or Mastered.
+- **Mix** is free play.
+- **Review** joins them while a review is due and leaves after one finished review in a visit.
+
+**Instruction.** On every entry, four short lines say what you will hear, what to do, the control and why. No sound plays and no example counts as used until Start. A counted level also names its goal and says which help is practice. The instruction does not return between rounds.
+
+**Turns.** In the beat activities a large sign says Listen, counts 4, 3, 2, 1 on the count-in steps and changes to Your turn half a beat before the first step. With Play with me it says that the guide plays. It never shows taps or rests.
+
+**Answer.** Every result starts with Right or Not quite, then names what differed. When taps could not be scored it says so, gives no verdict and offers the Timing window.
+
+**Count.** A counted level says how many answers are right in this set, how many are still needed and how many rounds are left. When the goal is out of reach it says that a new set starts after the rounds left. The map shows the same count. Practice and review rounds say that they do not change it.
+
 ## Learning path
 
 A 3–5 minute session spends 30–60 seconds recalling a due sound, 90–150 seconds on one new listening game and 60–90 seconds on a remix or performance. The opening visit can use the two-minute script followed by a minute of mixing. Stop at a phrase boundary whenever desired. Carry unfinished sets into the next visit.
 
 For every stage, count only the first unassisted response to each unfamiliar example at normal speed. Allow the stated reference and count-in, then hide solutions and turn off optional cues. Help, retries and demonstrations are practice. Replace those examples with fresh ones for assessment. Save completed trials across visits. Schedule short reviews around days 1, 3 and 7 after the first completed lesson, including guided finishes, using fresh examples each time. If overdue, give one recall round at the next visit. After a miss, compare by ear, offer the easier retry and revisit with a new example next session. Keep the remaining reviews and skip duplicate rounds on the same day.
 
-### Stage 1. Sound, silence and timbre
+### Stage 1. Find the bird: sound, silence and timbre
 
 **Mini-game:** Listen through two equal windows. Pick which contained a call, then find its maker among two auditionable nests. Try a flute-like chirp in the second window and a raspy decoy matched in pitch and duration. Name silence and timbre after the comparison.
 
+**Steps:** The two voices get closer as the player succeeds. Either bird can be right, and pitch, length and loudness stay matched.
+
+1. A whistle or a flute against a buzz.
+2. A whistle against a husky whistle (60% whistle, 40% buzz).
+3. A whistle against a fainter husky whistle (80% whistle, 20% buzz).
+
+Two counted right answers in a row move up one step. A counted miss moves the next new round down one step. Practice, guided and review rounds move nothing. The result says when the next voices are closer or easier to tell apart.
+
 **Feedback:** Replay both windows and then the chosen voice beside the reference. Ask what changed when the pitch stayed still.
 
-**Easier retry:** Lengthen the gap and contrast a whistle with a rattle.
+**Easier retry:** At every step, lengthen the gap and contrast a whistle with a rattle.
 
 **Mastery:** In 5 of 6 new recordings, independently locate the sound and match the voice. Randomize window and nest order separately.
 
 **Review:** Day 1, find a brief call. Day 3, distinguish two similar whistles. Day 7, do both with a new pair.
 
-### Stage 2. Pulse
+### Stage 2. Keep the beat: pulse
 
 **Mini-game:** Follow four beetle steps and keep tapping for eight beats as the last four steps fade out. Call the steady spacing pulse after the first walk.
 
@@ -66,7 +91,7 @@ For every stage, count only the first unassisted response to each unfamiliar exa
 
 **Review:** Day 1, follow a new walker. Day 3, continue through silence. Day 7, follow two contrasting speeds in separate walks.
 
-### Stage 3. Rhythm and rests
+### Stage 3. Echo the rhythm: rhythm and rests
 
 **Mini-game:** At 80 bpm, listen to the woodpecker play **knock, gap, knock, knock** and echo it over four steps. After the echo, name the arrangement rhythm and the silent step a rest. “Can you keep the gap when the beetle walks faster?” Give four steps at 100 bpm, then have the learner play the same bar from memory over the faster steps. Keep beat two empty as the steps shorten from 750 to 600 ms.
 
@@ -154,7 +179,7 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Pause or resume, master mute | Tap Pause or Mute | Escape or M |
 | Adjust volume | Drag slider or tap its step buttons | Arrow keys on slider |
 
-Use visible focus, large separated targets and text alongside icons. Offer captions for speech, a steady neutral pulse light and an optional vibration on each count-in beat. During questions keep nests still and captions neutral. Never mark the sounding bird, pitch direction, target taps or rests before submission. A continuous pulse cue is practice help during continuation tasks. Show comparisons only after the learner commits.
+Use visible focus, large separated targets and text alongside icons. Offer captions for speech, a steady neutral pulse light and an optional vibration on each count-in beat. During questions keep nests still and captions and the turn sign neutral. Never mark the sounding bird, pitch direction, target taps or rests before submission. A continuous pulse cue is practice help during continuation tasks. Show comparisons only after the learner commits.
 
 ## Timing and interruptions
 

@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import type { GardenAction } from '../../src/garden'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+// The bird pair waits behind its instruction.
+async function wake(page: Page) {
+  await button(page, 'Wake the birds').click()
+  await button(page, 'Start').click()
+}
 const events = (page: Page) => page.evaluate(() => window.actions)
 
 declare global {
@@ -129,7 +134,7 @@ test('early auditions cannot interrupt the visitor or either reply', async ({ pa
   await button(page, 'Listen').click()
   await expect(button(page, 'Wake the birds')).toBeVisible()
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)))
-  await button(page, 'Wake the birds').click()
+  await wake(page)
   const left = button(page, '1 Left nest')
   const right = button(page, '2 Right nest')
   const choose = button(page, 'Choose')
@@ -207,7 +212,7 @@ test('anonymous startup and activation never request microphone access or creden
     expect(await peak()).toBe(0)
     await button(page, 'Again').click()
     await expect.poll(peak, { message: 'Again should repeat the chirp', intervals: [50] }).toBeGreaterThan(.005)
-    await button(page, 'Wake the birds').click()
+    await wake(page)
     await expect.poll(peak, { message: 'Wake should play the visitor' }).toBeGreaterThan(.005)
     // The opening lesson finishes both replies before accepting auditions.
     await expect(button(page, '1 Left nest')).toBeEnabled({ timeout: 8000 })
@@ -299,7 +304,7 @@ async function prepareBeatClock(page: Page) {
 
 test('resuming a question locks both nests through slow activation, count-in and replies', async ({ page }) => {
   await prepareBeatClock(page)
-  await button(page, 'Wake the birds').click()
+  await wake(page)
   await page.clock.fastForward(5400)
   const left = button(page, '1 Left nest')
   const right = button(page, '2 Right nest')
@@ -343,7 +348,7 @@ test('neutral pulse continues through Wake, quiet beats and nest auditions', asy
   await prepareBeatClock(page)
   const firstBeat = await page.evaluate(() => performance.now() + 50)
   const flashes = () => page.evaluate(start => window.pulseTimes.map(t => t - start), firstBeat)
-  await button(page, 'Wake the birds').click()
+  await wake(page)
   await page.clock.runFor(6100)
   await button(page, '1 Left nest').click()
   await page.clock.runFor(1500)
@@ -357,7 +362,7 @@ test('neutral pulse continues through Wake, quiet beats and nest auditions', asy
 
 test('changing speed preserves count-in beat spacing', { tag: '@count-in' }, async ({ page }) => {
   await prepareBeatClock(page)
-  await button(page, 'Wake the birds').click()
+  await wake(page)
   const play = button(page, 'Play with me')
   const vibrationTimes = () => page.evaluate(() => window.vibrationTimes)
   const firstBeat = await page.evaluate(() => performance.now() + 50)
@@ -385,6 +390,8 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await page.keyboard.press('Tab')
+  await expect(button(page, 'Map')).toBeFocused()
+  await page.keyboard.press('Tab')
   const decrease = button(page, 'Decrease volume')
   await expect(decrease).toBeFocused()
   await expect(decrease).toHaveCSS('outline-style', 'solid')
@@ -404,6 +411,8 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
   await expect(button(page, 'Again')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(button(page, 'Wake the birds')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Start')).toBeFocused()
   await page.keyboard.press('Enter')
   await page.keyboard.press('r')
   await page.keyboard.press('s')
@@ -450,7 +459,7 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
 test('shuffled positional shortcuts audition without revealing the answer and Choose confirms separately', async ({ page }) => {
   await prepareBeatClock(page)
   await page.evaluate(() => { Math.random = () => .25 })
-  await button(page, 'Wake the birds').click()
+  await wake(page)
   const nests = page.locator('.nest')
   const appearance = () => nests.evaluateAll(nodes => nodes.map(n => ({
     markup: n.outerHTML, animation: n.getAnimations({ subtree: true }).length,
@@ -512,6 +521,7 @@ test.describe('touch', () => {
     await button(page, 'Listen').tap()
     await expect(page.getByRole('slider')).toHaveValue('10')
     await button(page, 'Wake the birds').tap()
+    await button(page, 'Start').tap()
     await page.evaluate(() => document.fonts.ready)
     const boxes = await page.locator('button:visible, footer label').evaluateAll(nodes =>
       nodes.map(n => n.getBoundingClientRect().toJSON()))

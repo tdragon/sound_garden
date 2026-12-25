@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  back, birdRound, calibrate, echoRound, enter, guideScript, leaveTiming, named, openingBirds, pattern, players, saved, walkRound,
+  back, birdRound, calibrate, echoRound, enter, go, guideScript, leaveTiming, named, openingBirds, pattern, players, saved, walkRound,
   type Player,
 } from './fixtures'
 import { caption, run } from './visit'
@@ -14,11 +14,11 @@ async function firstVisit(page: Page, player: Player) {
   await openingBirds(page, player)
   await calibrate(page, player)
   await leaveTiming(page, player)
-  await player.press(named(page, 'Stage 1'))
+  await go(page, player, named(page, 'Find the bird'), 'Find the bird')
   await birdRound(page, player)
-  await player.press(named(page, 'Stage 2'))
+  await go(page, player, named(page, 'Keep the beat'), 'Keep the beat')
   await walkRound(page, player)
-  await player.press(named(page, 'Stage 3'))
+  await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
   await echoRound(page, player)
   await player.press(named(page, 'Next rhythm'))
   await echoRound(page, player)
@@ -41,7 +41,7 @@ for (const player of players) {
       await back(page, player, day(3))
       expect(await saved(page)).toEqual(before)
       await expect(caption(page)).toHaveText('The birds have a new call. Try Review.')
-      await player.press(named(page, 'Review'))
+      await go(page, player, named(page, 'Review'), 'Review: Find the bird')
       await run(page, 2400)
       await expect(caption(page)).toHaveText('Which window had the call?')
       await player.press(page.locator(player.side ? '#second' : '#first'))
@@ -51,7 +51,7 @@ for (const player of players) {
       expect(reviewed.reviews!['Stage 1']!.due).toEqual(['2026-03-04', '2026-03-08'])
       expect(reviewed.birds!.trials).toEqual(before.birds!.trials)
 
-      await player.press(named(page, 'Stage 1'))
+      await go(page, player, named(page, 'Find the bird'), 'Find the bird')
       await birdRound(page, player)
       await player.press(named(page, 'Next pair'))
       await birdRound(page, player)
@@ -67,9 +67,9 @@ for (const player of players) {
       await calibrate(page, player)
       await leaveTiming(page, player)
       await run(page, 9000)
-      await player.press(named(page, 'Stage 2'))
+      await go(page, player, named(page, 'Keep the beat'), 'Keep the beat')
       await walkRound(page, player)
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       for (const next of [true, false]) {
         const bits = await pattern(page)
         expect(bits).toContain('0')
@@ -89,13 +89,13 @@ for (const player of players) {
       await firstVisit(page, player)
       const before = await saved(page)
       await back(page, player, day(3))
-      await player.press(named(page, 'Review'))
+      await go(page, player, named(page, 'Review'), 'Review: Find the bird')
       await run(page, 2400)
       await player.press(page.locator(player.side ? '#second' : '#first'))
       await player.press(page.locator('#choose'))
       await run(page, 3200)
 
-      await player.press(named(page, 'Stage 1'))
+      await go(page, player, named(page, 'Find the bird'), 'Find the bird')
       const firstBird = (await saved(page)).birds!.used.at(-1)
       await birdRound(page, player, player.side ? 0 : 1)
       await player.press(named(page, 'Easier retry'))
@@ -114,9 +114,9 @@ for (const player of players) {
       await calibrate(page, player)
       await leaveTiming(page, player)
       await run(page, 9000)
-      await player.press(named(page, 'Stage 2'))
+      await go(page, player, named(page, 'Keep the beat'), 'Keep the beat')
       await walkRound(page, player)
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       const firstEcho = await pattern(page)
       // No taps at all is a miss once timing is ready.
       await run(page, 40_000)

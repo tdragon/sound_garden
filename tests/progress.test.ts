@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { Assessment } from '../src/lessons/assessment'
+import { Assessment, cardText, countText } from '../src/lessons/assessment'
 import { key, Store } from '../src/progress'
+import { Reviews } from '../src/review'
 
 function memory() {
   const items = new Map<string, string>()
@@ -39,6 +40,90 @@ describe('store', () => {
     store.set('place', 'Mix')
     expect(store.get('place')).toBe('Mix')
   })
+})
+
+// Written by the version before the map, after the opening, a concert, a mix and rounds of two levels.
+const older = {
+  reviews: {
+    'Stage 1': { completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'], step: 0, missed: false },
+    'Stage 2': { completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'], step: 0, missed: false },
+  },
+  place: 'Stage 2',
+  mix: { muted: ['buzz'], selected: 'woodpecker', swapped: ['woodpecker'] },
+  birds: {
+    used: ['bird-0', 'bird-1', 'bird-2', 'bird-3', 'bird-4'],
+    trials: [
+      { id: 'bird-0', correct: true, guided: false, independent: true },
+      { id: 'bird-1', correct: true, guided: false, independent: true },
+      { id: 'bird-2', correct: false, guided: false, independent: true },
+      { id: 'bird-2', correct: true, guided: false, independent: false },
+      { id: 'bird-3', correct: true, guided: false, independent: true },
+      { id: 'bird-4', correct: true, guided: false, independent: true },
+    ],
+    mastered: false,
+  },
+  pulse: {
+    used: ['walk-72'],
+    trials: [{ id: 'walk-72', correct: true, guided: true, independent: false }],
+    mastered: false,
+  },
+}
+
+describe('a save from before the map', () => {
+  const open = (saved: object) => {
+    const storage = memory()
+    storage.items.set(key, JSON.stringify(saved))
+    return { storage, store: new Store(() => storage) }
+  }
+
+  it('keeps its answers, mastery, review dates, latest activity and mix', () => {
+    const { storage, store } = open(older)
+    for (const name of ['birds', 'pulse', 'reviews', 'place', 'mix'] as const) expect(store.get(name)).toEqual(older[name])
+    const count = new Assessment(6, 5, store.get('birds')).count
+    expect([count.right, count.left, count.mastered]).toEqual([4, 1, false])
+    expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
+    store.set('played', ['Walk'])
+    expect(JSON.parse(storage.items.get(key)!)).toEqual({ ...older, played: ['Walk'] })
+  })
+
+  it('counts Meet the birds as played only with review dates of its level', () => {
+    const { store } = open(older)
+    expect((['Birds', 'Walk', 'Woodpecker', 'Concert'] as const).map(name => store.played(name))).toEqual([true, false, false, false])
+    const { 'Stage 2': other } = older.reviews
+    expect(open({ ...older, reviews: { 'Stage 2': other } }).store.played('Birds')).toBe(false)
+    store.set('played', ['Concert'])
+    expect(store.played('Concert')).toBe(true)
+  })
+})
+
+it('counts a set the same way for the result and the map', () => {
+  const set = new Assessment(6, 5)
+  const round = (correct: boolean, help = false) => {
+    set.begin(`bird-${set.snapshot().used.length}`)
+    if (help) set.help()
+    set.finish(correct)
+    return [set.summary, cardText(set.count)]
+  }
+  expect([set.summary, cardText(set.count)]).toEqual([
+    '0 right so far. 5 more needed, 6 rounds left in this set.', '0 right in this set, 5 of 6 needed'])
+  round(true)
+  round(true)
+  round(false)
+  expect(round(true)).toEqual([
+    '3 right so far. 2 more needed, 2 rounds left in this set.', '3 right in this set, 5 of 6 needed'])
+  expect(round(true, true)[0]).toBe(
+    'Practice: this round does not count. 3 right so far. 2 more needed, 2 rounds left in this set.')
+  expect(round(false)).toEqual([
+    '3 right so far. 2 more needed, 1 round left: this set can no longer reach its goal. A new set starts after that round.',
+    '3 right in this set, 5 of 6 needed. Too few rounds left: a new set starts after 1 round'])
+  expect(round(true)).toEqual([
+    'That set ended with 4 right, 5 needed. New set: 0 right so far. 5 more needed, 6 rounds left in this set.',
+    '0 right in this set, 5 of 6 needed'])
+  for (let i = 0; i < 5; i++) round(true)
+  expect(countText(set.count)).toBe('5 right so far. No more needed, 1 round left in this set.')
+  expect(set.mastered).toBe(false)
+  expect(round(false)).toEqual(['Mastered: at least 5 of 6 right in one set.', 'Mastered'])
+  expect(round(false)[1]).toBe('Mastered')
 })
 
 it('continues an unfinished set, never scores the unanswered item and keeps reviewed examples out', () => {

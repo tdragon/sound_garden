@@ -10,10 +10,41 @@ export interface Progress {
   trials: Trial[]
 }
 
+// Where the open set of a level stands. A set always has its full number of rounds.
+export interface Count {
+  size: number
+  required: number
+  right: number
+  needed: number
+  left: number
+  // Right answers of the set that ended with the latest counted round.
+  last?: number
+  mastered: boolean
+}
+
+const rounds = (n: number) => `${n} round${n === 1 ? '' : 's'}`
+
+export function countText({ size, required, right, needed, left, last, mastered }: Count) {
+  if (mastered) return `Mastered: at least ${required} of ${size} right in one set.`
+  const before = last === undefined ? '' : `That set ended with ${last} right, ${required} needed. New set: `
+  const so = `${before}${right} right so far. ${needed || 'No'} more needed, ${rounds(left)} left`
+  return needed <= left ? `${so} in this set.` :
+    `${so}: this set can no longer reach its goal. A new set starts after ${left === 1 ? 'that round' : 'those rounds'}.`
+}
+
+export function cardText({ size, required, right, needed, left, mastered }: Count) {
+  if (mastered) return 'Mastered'
+  return `${right} right in this set, ${required} of ${size} needed` +
+    (needed <= left ? '' : `. Too few rounds left: a new set starts after ${rounds(left)}`)
+}
+
+export const reviewNote = "Review: this does not change the level's count."
+
 export class Assessment {
   private used: Set<string>
   private trials: Trial[]
   private current?: { id: string, independent: boolean }
+  private independent = true
 
   constructor(readonly size: number, readonly required: number, progress?: Progress) {
     this.trials = progress?.trials.map(t => ({ ...t })) ?? []
@@ -22,6 +53,7 @@ export class Assessment {
 
   begin(id: string) {
     this.current = { id, independent: !this.used.has(id) }
+    this.independent = this.current.independent
     this.used.add(id)
   }
 
@@ -29,7 +61,7 @@ export class Assessment {
   use(id: string) { this.used.add(id) }
 
   help() {
-    if (this.current) this.current.independent = false
+    if (this.current) this.current.independent = this.independent = false
   }
 
   finish(correct: boolean, guided = false) {
@@ -38,12 +70,27 @@ export class Assessment {
     this.current = undefined
     const trial = { id, correct, guided, independent: independent && !guided }
     this.trials.push(trial)
+    this.independent = trial.independent
     return { ...trial }
   }
 
-  get remaining() {
-    const count = this.trials.filter(t => t.independent).length
-    return this.size - count % this.size
+  get remaining() { return this.count.left }
+
+  get count(): Count {
+    const { size, required, mastered } = this
+    const scored = this.trials.filter(t => t.independent)
+    const done = scored.length % size
+    const correct = (from: number) => scored.slice(from).filter(t => t.correct).length
+    const right = correct(scored.length - done)
+    return {
+      size, required, right, mastered, needed: Math.max(0, required - right), left: size - done,
+      last: !done && scored.length ? correct(scored.length - size) : undefined,
+    }
+  }
+
+  // The count line of a result, for the latest round.
+  get summary() {
+    return (this.independent ? '' : 'Practice: this round does not count. ') + countText(this.count)
   }
 
   get mastered() {

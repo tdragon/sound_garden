@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  bar, birds, calibrate, caption, captionIsClear, clear, open, opening, play, progress, run, space, starts, targetsAreClear, touch,
+  bar, birds, calibrate, caption, captionIsClear, clear, enter, listen, open, opening, play, progress, run, space, start, starts, targetsAreClear, touch,
+  visit,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -19,8 +20,8 @@ test.describe('stump touch', () => {
     await birds(page)
     await calibrate(page, touch, 'pointer')
     await opening(page, touch)
-    await expect(caption(page)).toHaveText('Listen to the woodpecker.')
-    await play(page, touch, bar([0,1,2,3], 5950, 750), 9100)
+    await expect(caption(page)).toHaveText('Listen…')
+    await play(page, touch, bar([0,1,2,3], 6000, 750), 9150)
     await expect(caption(page)).toHaveText("Let's hear mine, then yours.")
     await clear(page)
     await run(page, 18_200)
@@ -39,17 +40,17 @@ test.describe('stump touch', () => {
   })
 })
 
-test('Space scores a Stage 2 walk and carries a Stage 3 pattern to 100 bpm', async ({ page }) => {
+test('Space scores a walk in Keep the beat and carries a pattern of Echo the rhythm to 100 bpm', async ({ page }) => {
   await open(page)
   await birds(page)
   await calibrate(page, space, 'keyboard')
-  await page.click('#onward')
+  await enter(page, '#onward', 'Find the bird')
   await run(page, 2400)
   await page.click('#second')
   await page.keyboard.press('1')
   await page.click('#choose')
   await run(page, 5900)
-  await page.click('#onward')
+  await enter(page, '#onward', 'Keep the beat')
   const beat = 60000 / Number((await progress(page, 'garden-pulse')).used[0]!.slice(5))
   await play(page, space, bar([0,1,2,3,4,5,6,7], 4 * beat, beat), 12 * beat + 150)
   expect((await progress(page, 'garden-pulse')).trials).toMatchObject([{ independent: true, correct: true }])
@@ -58,7 +59,7 @@ test('Space scores a Stage 2 walk and carries a Stage 3 pattern to 100 bpm', asy
   await page.keyboard.press('Space')
   await expect(page.locator('#next')).toBeVisible()
 
-  await page.click('#onward')
+  await enter(page, '#onward', 'Echo the rhythm')
   await play(page, space, [...bar([0,2,3], 6000, 750), ...bar([0,2,3], 14400, 600)], 17_000)
   await expect(caption(page)).toContainText('both speeds')
   await clear(page)
@@ -78,10 +79,11 @@ test('without timing a learner compares by ear, enters steps at any pace and res
   await open(page)
   await birds(page)
   await opening(page, space)
-  await play(page, space, bar([0,1,3], 5950, 750), 9100)
+  await play(page, space, bar([0,1,3], 6000, 750), 9150)
   await expect(caption(page)).toHaveText("Let's hear mine, then yours.")
   await run(page, 18_100)
-  await expect(caption(page)).toContainText('Check Timing')
+  await expect(page.locator('#verdict')).toHaveText('Not scored')
+  await expect(page.locator('#set-timing')).toBeVisible()
   await expect(page.locator('.hopped')).toHaveCount(0)
   await captionIsClear(page)
 
@@ -169,16 +171,16 @@ test('a pause during step entry returns to the lesson caption, its buttons and t
   await expect(page.locator('#knock')).toBeVisible()
 })
 
-test('all six result buttons and the guide stay inside tablet and sideways phone screens', async ({ page }) => {
+test('all seven result buttons and the guide stay inside tablet and sideways phone screens', async ({ page }) => {
   await open(page)
   await birds(page)
   await opening(page, space)
-  await run(page, 9100)
+  await run(page, 9150)
   await run(page, 18_100)
   for (const [width, height] of [[820, 1180], [844, 390], [912, 800]] as const) {
     await page.setViewportSize({ width, height })
     const buttons = page.locator('.bubble button:visible')
-    await expect(buttons).toHaveText(['Again', 'Slower', 'Play with me', 'Footsteps', 'Concert', 'Try again'])
+    await expect(buttons).toHaveText(['Again', 'Slower', 'Play with me', 'Footsteps', 'Set up timing', 'Concert', 'Try again'])
     for (const target of [...await buttons.all(), page.locator('#guide')]) {
       const box = (await target.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)
@@ -204,4 +206,145 @@ test('a paused practice replay resumes under its own caption', async ({ page }) 
   await expect(caption(page)).toHaveText('Listen to your steps.')
   await run(page, 10_000)
   await expect(page.locator('#setup')).toBeVisible()
+})
+
+// Runs the clock and notes each new sign with its time after the first step since clear(), in beats.
+async function signs(page: Page, ms: number, beat: number) {
+  const seen = await page.evaluate(length => {
+    const sign = document.querySelector<HTMLElement>('#sign')!
+    const all: [string, number][] = []
+    for (let i = 0; i < length; i += 25) {
+      const text = sign.hidden ? '' : sign.textContent!
+      if (text !== all.at(-1)?.[0]) all.push([text, performance.now()])
+      window.run(25)
+    }
+    return all
+  }, ms)
+  const first = (await starts(page, 'step'))[0]!
+  // The sign that was already up has no beat of its own.
+  return seen.map(([text, at], i) => i ? `${text} ${Math.round((at - first) / beat * 4) / 4}` : text)
+}
+
+const counted = (at: number) => [`4 ${at}`, `3 ${at + 1}`, `2 ${at + 2}`, `1 ${at + 3}`, `Your turn ${at + 3.5}`]
+const quick = 600 / 750
+// The faster take of Echo the rhythm counts at 100 bpm, in beats of the first take.
+const fast = (at: number) => [0, 1, 2, 3, 3.5].map((step, i) =>
+  `${['4', '3', '2', '1', 'Your turn'][i]} ${Math.round((at + step * quick) * 4) / 4}`)
+
+for (const [name, beats, expected] of [
+  ['Walk with the beetle', 7, ['Listen', ...counted(0)]],
+  ['Echo the woodpecker', 11, ['Listen', ...counted(4)]],
+  ['Keep the beat', 11, ['Listen', ...counted(0)]],
+  ['Echo the rhythm', 22, ['Listen', ...counted(4), 'Listen 12', ...fast(16)]],
+] as const) {
+  test(`the sign of ${name} counts on the beat, also in Slower and after a pause`, async ({ page }) => {
+    await open(page)
+    await visit(page, name)
+    await clear(page)
+    await start(page, name)
+    const tempo = async () => name === 'Keep the beat' ?
+      60_000 / Number((await progress(page, 'garden-pulse')).used.at(-1)!.slice(5)) : 750
+    const beat = await tempo()
+    expect(await signs(page, beats * beat, beat)).toEqual(expected)
+
+    await clear(page)
+    await page.click('#slow')
+    expect(await signs(page, beats * beat * 2, beat * 2)).toEqual(expected)
+    await page.click('#slow')
+    await run(page, 1000)
+
+    await page.click('#pause-toggle')
+    await expect(page.locator('#sign')).toBeHidden()
+    await clear(page)
+    await page.click('#pause-toggle')
+    await expect.poll(async () => {
+      await run(page, 25)
+      return page.locator('#sign').textContent()
+    }, { intervals: [10] }).toBe('4')
+    // A walk has its own four lead-in steps. An echo gets four steps more.
+    const walk = !expected.some(entry => entry === '4 4')
+    // A walk that was already heard is replaced, so its tempo can change.
+    expect((await signs(page, 12 * beat, await tempo())).slice(0, walk ? 5 : 10)).toEqual(
+      ['4', '3 1', '2 2', '1 3', ...walk ? ['Your turn 3.5'] : ['Listen 4', ...counted(8)]])
+  })
+
+  test(`the sign of ${name} never says Your turn while the guide plays`, async ({ page }) => {
+    await open(page)
+    await visit(page, name)
+    await start(page, name)
+    await page.click('#assist')
+    const words = (await signs(page, 23 * 850, 750)).join()
+    expect(words).toContain('The guide plays')
+    expect(words).not.toContain('Your turn')
+  })
+}
+
+test('the two-steps retry changes between Listen and Your turn without a count between its halves', async ({ page }) => {
+  await open(page)
+  await calibrate(page, space, 'keyboard')
+  await visit(page, 'Echo the rhythm')
+  await start(page)
+  await run(page, 45_000)
+  await expect(page.locator('#verdict')).toHaveText('Not quite')
+  await expect(page.locator('#next')).toHaveText('Two steps at a time')
+  await clear(page)
+  await page.click('#next')
+  expect(await signs(page, 15 * 750, 750)).toEqual([
+    'Listen', 'Your turn 1.5', 'Listen 3.5', 'Your turn 5.5', ...counted(8),
+  ])
+})
+
+test('two different patterns show the same garden from the start to the answer', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sound-garden', JSON.stringify({ rhythm: { used: ['rhythm-1011'], trials: [], mastered: false } }))
+    // The pulse light is animated, so the page itself never shows it.
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function(...args) {
+      document.dispatchEvent(new CustomEvent('light', { detail: JSON.stringify(args) }))
+      return animate.apply(this, args)
+    }
+  })
+  await open(page)
+  const shown = async (draw: number) => {
+    await page.reload()
+    await listen(page)
+    await visit(page, 'Echo the rhythm')
+    await page.evaluate(value => { Math.random = () => value }, draw)
+    await start(page)
+    const seen = await page.evaluate(() => {
+      const all: { at: number, what: string }[] = []
+      const began = performance.now()
+      document.addEventListener('light', event => {
+        if (event instanceof CustomEvent) all.push({ at: performance.now() - began, what: 'light ' + event.detail })
+      })
+      const main = document.querySelector('main')!
+      let last = ''
+      for (; !document.querySelector('#verdict')!.textContent && performance.now() - began < 20_000; window.run(25)) {
+        if (main.outerHTML !== last) all.push({ at: performance.now() - began, what: last = main.outerHTML })
+      }
+      return all
+    })
+    return { seen, pattern: (await progress(page, 'garden-rhythm')).used.at(-1)! }
+  }
+  const [one, two] = [await shown(0), await shown(.9)]
+  expect(one.pattern).not.toBe(two.pattern)
+  expect(one.seen.filter(({ what }) => what.startsWith('light ')).length).toBeGreaterThan(15)
+  expect(two.seen.map(({ what }) => what)).toEqual(one.seen.map(({ what }) => what))
+  // Two ticks of the test clock. A knock on another step would be at least 600 ms away.
+  two.seen.forEach(({ at }, i) => expect(Math.abs(at - one.seen[i]!.at)).toBeLessThanOrEqual(50))
+})
+
+test('without timing a beat round gives no verdict, and Set up timing opens the Timing window', async ({ page }) => {
+  await open(page)
+  await visit(page, 'Keep the beat')
+  await start(page)
+  await run(page, 4000)
+  await page.keyboard.press('Space')
+  await run(page, 30_000)
+  await expect(page.locator('#verdict')).toHaveText('Not scored')
+  await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
+  await expect(page.locator('.bubble')).not.toContainText(/Right|Not quite/)
+  await page.getByRole('button', { name: 'Set up timing' }).click()
+  await expect(page.locator('#setup')).toBeVisible()
+  await expect(page.locator('#calibrate')).toBeVisible()
 })

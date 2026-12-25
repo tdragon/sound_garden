@@ -1,5 +1,6 @@
 import type { Voice } from './sounds'
 import { bindInputs, Choices, type Pair, type Position } from './controls'
+import { label, type Activity } from './map'
 import { parts, type Mix, type PartAction } from './mixer'
 
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
@@ -64,8 +65,10 @@ function paintGarden() {
   })
 }
 
-type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed' | 'playing' | 'waiting'
+type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed' | 'playing' | 'waiting' | 'instruction'
 export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Review' | 'Stage 1' | 'Stage 2' | 'Stage 3'
+// What the large sign of a beat activity says.
+type Sign = 'listen' | 4 | 3 | 2 | 1 | 'turn' | 'guide'
 // What a bird question asks for.
 type Asking = 'nest' | 'window' | 'both'
 export type GardenAction =
@@ -73,11 +76,14 @@ export type GardenAction =
   | { type: 'onward', to: Place }
   | PartAction
   | { type: 'tap', time: number, input: 'pointer' | 'keyboard' }
-  | { type: 'timing' | 'help' }
+  | { type: 'timing' | 'help' | 'map' | 'begin' }
+  | { type: 'visit', to: Activity }
   | { type: 'volume', value: number }
   | { type: 'pause' | 'mute' | 'slow' | 'vibration', value: boolean }
   | { type: 'audition', position: Position, voice: Voice }
   | { type: 'choose', position?: Position, voice?: Voice, window?: Position }
+
+interface Extras { hop?: boolean, count?: string, timing?: boolean }
 
 export function mountGarden(emit: (action: GardenAction) => void, vibrate = false) {
   paintGarden()
@@ -95,6 +101,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   const woodpecker = element('.woodpecker')
   let asking: Asking = 'nest'
   let onStump = false
+  const signs = element('#sign')
+  let sign: Sign | undefined
+  let verdict = ''
+  let extras: Extras = {}
   const mixer = element('#mixer')
   const cards = parts.map(part => {
     const card = element(`[data-part=${part}]`)
@@ -120,7 +130,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   let notice = ''
 
   function beat(countingIn: boolean) {
-    if (paused || help.open) return
+    if (paused || document.querySelector('dialog[open]')) return
     light.getAnimations().forEach(animation => animation.cancel())
     light.animate([
       { background: '#ffcb44', boxShadow: '0 0 0 7px #ffcd4955' },
@@ -151,9 +161,23 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       confirmed: 'Ready for another pair?',
       playing: 'Listen…',
       waiting: 'Listen…',
+      instruction: 'Press Start when you are ready.',
     }
     element('main').classList.toggle('on-stump', onStump)
     element('main').classList.toggle('in-concert', concert)
+    const resting = !!activity || paused || muted
+    const answered = phase === 'feedback' || phase === 'confirmed'
+    element('main').classList.toggle('at-result', answered && !concert && !resting)
+    signs.hidden = !sign || !(phase === 'echo' || phase === 'feedback') || !onStump || resting
+    signs.dataset.sign = typeof sign === 'number' ? 'count' : sign
+    signs.textContent = sign === 'listen' ? 'Listen' : sign === 'turn' ? 'Your turn' :
+      sign === 'guide' ? 'The guide plays' : String(sign ?? '')
+    element('#verdict').hidden = !verdict || !answered || resting
+    element('#verdict').textContent = verdict
+    element('#count').hidden = !extras.count || phase !== 'confirmed' || resting
+    element('#count').textContent = extras.count ?? ''
+    button('set-timing').hidden = !extras.timing || phase !== 'confirmed' || resting
+    button('map-open').disabled = phase === 'listening'
     mixer.hidden = !concert || muted
     for (const nest of nests) nest.hidden = concert
     stump.hidden = concert
@@ -172,14 +196,14 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     toggleLabel('pause-toggle', paused ? 'Resume' : 'Pause', paused ? 'play' : 'pause')
     button('listen').hidden = phase !== 'entry' || paused || muted
     button('wake').hidden = phase !== 'preview' || !!activity || paused || muted
-    button('again').hidden = phase === 'entry' || phase === 'listening' || !!activity || paused || muted
+    button('again').hidden = phase === 'entry' || phase === 'listening' || phase === 'instruction' || !!activity || paused || muted
     button('again').querySelector('span')!.textContent = concert ? 'Replay' : 'Again'
     button('slow').hidden = !(question || echo || concert) || paused || muted
     button('assist').hidden = !(question || echo || (concert && !mixing)) || phase === 'feedback' || paused || muted
     button('footsteps').hidden = !echo || phase === 'feedback' || paused || muted
     button('next').hidden = phase !== 'confirmed' || !!activity || paused || muted
     button('onward').hidden = !onward || !(phase === 'confirmed' || phase === 'preview' || mixing) || !!activity || paused || muted
-    button('onward').textContent = onward ?? ''
+    button('onward').textContent = onward ? label(onward) : ''
     choose.hidden = !question || paused || muted
     const ready = phase === 'question' && !activity && !paused && !muted
     element('#windows').hidden = !question || asking === 'nest' || paused || muted
@@ -190,7 +214,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     choose.disabled = !ready || (asking !== 'window' && !heardNest) || (asking !== 'nest' && selected === undefined)
     for (const nest of nests) nest.disabled = paused || !!activity || (!muted && (phase !== 'question' || asking === 'window'))
     stump.disabled = paused || ((phase === 'entry' || phase === 'listening') && !muted)
-    button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening'
+    button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening' || phase === 'instruction'
     button('guide').disabled = paused || phase === 'listening'
     button('keys').disabled = paused || phase === 'listening'
     button('again').setAttribute('aria-label', concert ? 'Replay' : question || echo ? 'Again (Replay)' : 'Again')
@@ -206,13 +230,14 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   }
 
   function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, question: Asking = 'nest') {
-    const entering = phase === 'preview' || phase === 'confirmed' || !!conducting
+    const entering = phase === 'preview' || phase === 'confirmed' || phase === 'instruction' || !!conducting
     resetChoice()
     voices.setPair(pair)
     onStump = false
     conducting = undefined
     phase = next
     asking = question
+    if (next === 'visitor') verdict = ''
     notice = message
     render()
     if (entering) button('again').focus({ preventScroll: true })
@@ -224,22 +249,26 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     conducting = undefined
     asking = 'nest'
     phase = next
+    sign = 'listen'
+    if (next === 'echo') verdict = ''
     notice = message
     render()
     stump.focus({ preventScroll: true })
   }
 
   function showConcert(message: string, next: 'playing' | 'waiting', controls: NonNullable<typeof conducting>) {
+    const entering = phase === 'instruction'
     resetChoice()
     onStump = false
     asking = 'nest'
     conducting = controls
     phase = next
+    verdict = ''
     notice = message
     onward = controls === 'mix' ? 'Stage 1' : undefined
     render()
     const focused = document.activeElement
-    if (!focused || focused === document.body || focused.closest('[hidden]') || focused.matches(':disabled')) {
+    if (entering || !focused || focused === document.body || focused.closest('[hidden]') || focused.matches(':disabled')) {
       button('again').focus({ preventScroll: true })
     }
   }
@@ -271,10 +300,11 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     nests[position].classList.toggle('buzzy', voice === 'buzz')
   }
 
-  function result(message: string, next: string, place?: Place, hop = false) {
+  function result(message: string, next: string, place?: Place, added: Extras = {}) {
     phase = 'confirmed'
     onward = place
-    woodpecker.classList.toggle('hopped', hop)
+    extras = added
+    woodpecker.classList.toggle('hopped', !!added.hop)
     button('next').textContent = next
     caption(message)
     // Space still belongs to the stump when the learner keeps tapping past the last step.
@@ -336,11 +366,14 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     phase = 'feedback'
     render()
     button('again').focus({ preventScroll: true })
+    window.scrollTo({ top: 0 })
     emit({ type: 'choose', ...answer, window: selected })
   }
   bindInputs(stump, (time, input) => emit({ type: 'tap', time, input }))
   button('mute').onclick = () => {
     muted = !muted
+    // An unfinished first chirp must not keep the map closed.
+    if (phase === 'listening') phase = 'entry'
     resetChoice()
     activity = ''
     notice = ''
@@ -400,13 +433,24 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       help.showModal()
     }
   }
-  button('timing').onclick = () => emit({ type: 'timing' })
-  help.onclose = () => {
+  for (const id of ['timing', 'set-timing']) button(id).onclick = () => emit({ type: 'timing' })
+  button('map-open').onclick = () => emit({ type: 'map' })
+  // Closing the guide, or the map without a choice, starts the open phrase again.
+  function returned() {
     if (!paused && !muted && (phase === 'visitor' || phase === 'echo' || phase === 'feedback' || phase === 'playing')) emit({ type: 'again' })
   }
+  help.onclose = returned
   render()
   return {
-    showPair, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result,
+    showPair, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned,
+    sign(next: Sign) {
+      sign = next
+      render()
+    },
+    verdict(text: string) {
+      verdict = text
+      render()
+    },
     get phase() { return phase },
     get paused() { return paused },
     get muted() { return muted },
@@ -417,6 +461,26 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     },
     pause() {
       if (!paused) button('pause-toggle').click()
+    },
+    // Leaves the open activity. Its buttons stay hidden until the next one starts.
+    instruct() {
+      resetChoice()
+      onStump = false
+      conducting = undefined
+      onward = undefined
+      firstPreview = false
+      window.scrollTo({ top: 0 })
+      phase = 'instruction'
+      activity = ''
+      notice = ''
+      render()
+    },
+    resume() {
+      if (paused) button('pause-toggle').click()
+    },
+    listen() {
+      if (paused) button('pause-toggle').click()
+      preview()
     },
     // After a master mute the learner can return to the place that was open.
     previewReady(place?: Place, message = '') {

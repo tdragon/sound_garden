@@ -17,6 +17,7 @@
       <path id="play" fill="currentColor" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/>
       <path id="replay" d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
       <path id="keyboard" d="M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/>
+      <path id="places" d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>
       <path id="spark" d="M0 -15 Q2 -2 11 0 Q2 2 0 15 Q-2 2 -11 0 Q-2 -2 0 -15" fill="#fffce1"/>
       <g id="flower">
         <path fill="currentColor" d="M-5-6C-11-24 10-25 6-6C22-20 27 3 9 3C27 12 5 24 2 8C1 27-19 18-7 5C-27 8-20-15-5-6"/>
@@ -91,6 +92,7 @@
           <path fill="#71ad31" d="M24 28Q2 28 1 9Q22 9 24 28"/>
         </svg>Sound Garden
       </h1>
+      <button id="map-open" class="surface" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#places"/></svg>Map</button>
       <div class="master">
         <div class="volume surface" role="group" aria-label="Volume">
           <button id="quieter" aria-label="Decrease volume">−</button>
@@ -125,7 +127,10 @@
         </svg>
       </button>
       <div class="bubble">
+        <p id="sign" hidden></p>
+        <p id="verdict" role="status" hidden></p>
         <p id="caption" role="status">Want to hear who's here?</p>
+        <p id="count" role="status" hidden></p>
         <div id="windows" class="actions" role="group" aria-label="Which window had a call?" hidden>
           <button id="first" aria-pressed="false">First</button>
           <button id="second" aria-pressed="false">Second</button>
@@ -139,6 +144,7 @@
           <button id="slow" aria-keyshortcuts="S" aria-pressed="false" hidden>Slower</button>
           <button id="assist" hidden>Play with me</button>
           <button id="footsteps" hidden>Footsteps</button>
+          <button id="set-timing" aria-haspopup="dialog" hidden>Set up timing</button>
           <button id="onward" hidden></button>
           <button id="next" class="leaf" hidden>Next pair</button>
         </div>
@@ -252,11 +258,32 @@
       </div>
       <form method="dialog"><button>Back to garden</button></form>
     </dialog>
+    <dialog id="map" aria-labelledby="map-title">
+      <form method="dialog"><h2 id="map-title">Map</h2><button>Close</button></form>
+      <p id="map-muted" hidden>Sound is muted. Close the map and press Unmute to start an activity.</p>
+      <ul id="cards"></ul>
+    </dialog>
+    <dialog id="instruction" aria-labelledby="instruction-title">
+      <h2 id="instruction-title"></h2>
+      <dl>
+        <dt>You will hear</dt><dd></dd>
+        <dt>Do this</dt><dd></dd>
+        <dt>Control</dt><dd></dd>
+        <dt>Why</dt><dd></dd>
+      </dl>
+      <div id="notes"></div>
+      <div class="choices">
+        <button id="other">Map</button>
+        <button id="start" class="leaf">Start</button>
+      </div>
+    </dialog>
     <dialog aria-labelledby="help-title">
       <h2 id="help-title">Garden guide</h2>
       <p>Press Listen to hear a quiet chirp. No microphone or sign-in needed. Adjust the volume and press Again to try it once more.</p>
+      <p>Map shows every activity and your progress. Nothing is locked. Each activity first says what you will hear and what to do, and plays nothing until you press Start.</p>
       <p>Wake the birds, then tap either nest to hear its call. Choose confirms the last nest you heard.</p>
-      <p>Tap the stump with the beetle and echo the woodpecker. Footsteps plays the steps alone before another try. Timing lets you check your setup or enter a pattern without a beat.</p>
+      <p>In a beat activity the sign says Listen, counts 4, 3, 2, 1 and then says Your turn. Tap the stump only then. Footsteps plays the steps alone before another try. Timing checks your setup, so your taps can be scored, or lets you enter a pattern without a beat.</p>
+      <p>Find the bird needs 5 right answers in a set of 6 rounds, Keep the beat 3 of 4 and Echo the rhythm 4 of 5. The result says how many are left. Again, Slower and Play with me are practice and do not count. After two right answers in a row the birds sound closer, and after a miss easier to tell apart.</p>
       <p>In the concert, Mute silences one creature. In Mix, pick a creature, try its next pattern for one bar and press Swap to keep it. Solo plays one creature alone. Restore brings back everyone's first pattern.</p>
       <p>Your progress, reviews and mix stay in this browser. Clearing this site's data resets the garden.</p>
       <dl>

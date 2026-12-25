@@ -179,7 +179,7 @@ function birds() {
   const state = { asking: '', result: { text: '', next: '' }, progress: undefined as BirdProgress | undefined }
   const garden = {
     showPair(_phase: string, _pair: unknown, _text: string, asking = 'nest') { state.asking = asking },
-    ask() {}, reveal() {}, caption() {},
+    ask() {}, reveal() {}, caption() {}, verdict() {},
     result(text: string, next: string) { state.result = { text, next } },
     slow: false,
   } as unknown as ReturnType<typeof mountGarden>
@@ -217,7 +217,7 @@ describe('bird reviews', () => {
     run.play()
     expect(run.recalled).toEqual([{ stage: 'Stage 1', success: true }])
     expect(run.state.progress).toMatchObject({ trials: [], used: [expect.stringMatching(/^bird-/)] })
-    expect(run.state.result).toMatchObject({ text: expect.stringMatching(/held silence\.$/), next: 'Stage 1' })
+    expect(run.state.result).toMatchObject({ text: expect.stringMatching(/held silence\.$/), next: 'Find the bird' })
     run.lesson.next()
     expect(run.places.at(-1)!.place).toBe('Stage 1')
   })
@@ -235,7 +235,7 @@ describe('bird reviews', () => {
     run.play()
     run.lesson.assist()
     run.play()
-    expect(run.state.result.next).toBe('Stage 1')
+    expect(run.state.result.next).toBe('Find the bird')
     expect(run.recalled).toEqual([{ stage: 'Stage 1', success: false }])
     expect(run.state.progress!.trials).toEqual([])
   })
@@ -341,7 +341,7 @@ describe('rhythm reviews', () => {
     const one = steps(run.state.progress!.used[0]!)
     const heard = run.play(one.map(step => 6000 + step * 750))
     expect(at(heard, 'step')).toHaveLength(12)
-    expect(run.state.result).toMatchObject({ text: 'You kept the rhythm and its rests.', next: 'Stage 3' })
+    expect(run.state.result).toMatchObject({ text: 'You kept the rhythm and its rests.', next: 'Echo the rhythm' })
 
     lesson.recall({ day: 7, step: 0 })
     const seven = steps(run.state.progress!.used[1]!)

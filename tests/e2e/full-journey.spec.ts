@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  birdRound, calibrate, echoRound, enter, guidedOpening, leaveTiming, named, openingBirds, pattern, players, saved,
+  birdRound, calibrate, echoRound, enter, go, guidedOpening, leaveTiming, named, openingBirds, pattern, players, saved,
   walkRound, type Player,
 } from './fixtures'
 import { bar, caption, clear, play, progress, run, starts } from './visit'
@@ -20,7 +20,6 @@ async function watchFinish(page: Page) {
 }
 
 async function conclude(page: Page, player: Player) {
-  await player.press(named(page, 'Start'))
   await run(page, 6100)
   // The wrong creature plays, can be heard and is undone.
   await player.press(named(page, 'Mute whistle'))
@@ -37,7 +36,7 @@ async function conclude(page: Page, player: Player) {
 
 async function remix(page: Page, player: Player) {
   await clear(page)
-  await player.press(named(page, 'Mix'))
+  await go(page, player, named(page, 'Mix'), 'Mix')
   await run(page, 3500)
   await player.press(named(page, 'Solo buzz'))
   await expect(named(page, 'Solo buzz')).toHaveAttribute('aria-pressed', 'true')
@@ -64,13 +63,16 @@ for (const player of players) {
     test('an independent opening recovers from wrong choices and reaches the concert and the mix', async ({ page }) => {
       const finishes = await watchFinish(page)
       await enter(page, player)
-      await player.press(page.locator('#wake'))
+      await go(page, player, page.locator('#wake'), 'Meet the birds')
       await run(page, 5400)
       await player.nest(page, other(player))
       await player.press(page.locator('#choose'))
-      // Both nests stay closed through the comparison, then an easier pair follows by itself.
+      // Both nests stay closed through the comparison, then an easier pair waits.
       await expect(page.locator('.revealed')).toHaveCount(0)
       await run(page, 3500)
+      await expect(page.locator('.revealed')).toHaveCount(0)
+      await expect(page.locator('#verdict')).toHaveText('Not quite')
+      await player.press(named(page, 'Easier retry'))
       await expect(caption(page)).toHaveText('Listen to our visitor.')
       await run(page, 7600)
       await expect(caption(page)).toHaveText('Which bird sang it back?')
@@ -87,16 +89,16 @@ for (const player of players) {
 
       await calibrate(page, player)
       await leaveTiming(page, player)
-      await player.press(named(page, 'Walk with the beetle'))
-      await play(page, player.tap, bar([4,5,6,7], 0, 750), 6100)
-      await expect(caption(page)).toHaveText('That steady step is the pulse.')
-      await run(page, 2950)
-      await play(page, player.tap, bar([0,1,2,3], 5950, 750), 27_300)
+      await go(page, player, named(page, 'Walk with the beetle'), 'Walk with the beetle')
+      await play(page, player.tap, bar([4,5,6,7], 0, 750), 6200)
+      await expect(caption(page)).toHaveText('You walked with the beetle. That steady step is the pulse.')
+      await go(page, player, named(page, 'Woodpecker'), 'Echo the woodpecker')
+      await play(page, player.tap, bar([0,1,2,3], 6000, 750), 27_400)
       await expect(caption(page)).toHaveText('I waited on the third step. Try leaving it empty. That gap is a rest.')
       await player.press(named(page, 'Try again'))
       await play(page, player.tap, bar([0,1,3], 6000, 750), 9200)
       await expect(caption(page)).toContainText('You left a space on step three.')
-      await player.press(named(page, 'Concert'))
+      await go(page, player, named(page, 'Concert'), 'Concert')
       await conclude(page, player)
       expect(finishes).toEqual([false])
       await remix(page, player)
@@ -105,7 +107,7 @@ for (const player of players) {
       expect((await saved(page)).rhythm).toBeUndefined()
     })
 
-    test('a guided opening counts as guided, then Stages 1 to 3 are mastered alone', async ({ page }) => {
+    test('a guided opening counts as guided, then all three levels are mastered alone', async ({ page }) => {
       const finishes = await watchFinish(page)
       await enter(page, player)
       await guidedOpening(page, player)
@@ -115,7 +117,7 @@ for (const player of players) {
       await leaveTiming(page, player)
       await run(page, 500)
 
-      await player.press(named(page, 'Stage 1'))
+      await go(page, player, named(page, 'Find the bird'), 'Find the bird')
       for (let i = 0; i < 6; i++) {
         if (i) await player.press(named(page, 'Next pair'))
         // One wrong nest still leaves five of six.
@@ -132,7 +134,7 @@ for (const player of players) {
       const { birds } = await saved(page)
       expect(birds!.trials.filter(t => t.independent).map(t => t.correct)).toEqual([true,true,false,true,true,true])
 
-      await player.press(named(page, 'Stage 2'))
+      await go(page, player, named(page, 'Keep the beat'), 'Keep the beat')
       for (let i = 0; i < 4; i++) {
         if (i) await player.press(named(page, 'Next walk'))
         await walkRound(page, player)
@@ -140,7 +142,7 @@ for (const player of players) {
       }
       await expect(page.locator('#next')).toHaveText('Mastered · Walk again')
 
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       const heard = new Set<string>()
       for (let i = 0; i < 6; i++) {
         if (i) await player.press(named(page, 'Next rhythm'))

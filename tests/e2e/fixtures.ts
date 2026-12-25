@@ -52,6 +52,21 @@ export const saved = (page: Page): Promise<Saved> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('sound-garden') ?? '{}'))
 export const count = (page: Page, sound: Parameters<typeof starts>[1]) => starts(page, sound).then(all => all.length)
 
+// Opens an activity from a button of the garden and starts it from its instruction.
+export async function go(page: Page, player: Player, target: Locator, title?: string) {
+  await player.press(target)
+  const instruction = page.locator('#instruction')
+  await expect(instruction).toBeVisible()
+  if (title) await expect(instruction.getByRole('heading')).toHaveText(title)
+  await player.press(instruction.getByRole('button', { name: 'Start' }))
+  await expect(instruction).toBeHidden()
+}
+
+export async function visit(page: Page, player: Player, name: string) {
+  await player.press(named(page, 'Map'))
+  await go(page, player, named(page, 'Start ' + name))
+}
+
 export async function enter(page: Page, player: Player) {
   await page.addInitScript(() => {
     const resume = AudioContext.prototype.resume
@@ -79,7 +94,7 @@ const choosing = (page: Page, { side }: Player) => page.evaluate(draw => { Math.
 
 // Plays both opening pairs. Returns on the invitation to walk.
 export async function openingBirds(page: Page, player: Player) {
-  await player.press(page.locator('#wake'))
+  await go(page, player, page.locator('#wake'), 'Meet the birds')
   for (const next of ['Next pair', 'Walk with the beetle']) {
     await run(page, 5400)
     await expect(caption(page)).toHaveText('Which bird sang it back?')
@@ -92,17 +107,19 @@ export async function openingBirds(page: Page, player: Player) {
 }
 
 export async function guidedOpening(page: Page, player: Player) {
-  await player.press(page.locator('#wake'))
-  for (let round = 0; round < 2; round++) {
+  await go(page, player, page.locator('#wake'), 'Meet the birds')
+  for (const round of [0, 1]) {
     await player.press(page.locator('#assist'))
     await run(page, 5400)
-    await player.press(page.locator('#next'))
+    if (!round) await player.press(page.locator('#next'))
   }
+  await go(page, player, page.locator('#next'), 'Walk with the beetle')
   await player.press(page.locator('#assist'))
-  await run(page, 9100)
+  await run(page, 6200)
+  await go(page, player, page.locator('#next'), 'Echo the woodpecker')
   await player.press(page.locator('#assist'))
   await run(page, 9200)
-  await player.press(named(page, 'Concert'))
+  await go(page, player, named(page, 'Concert'), 'Concert')
   await player.press(page.locator('#assist'))
   await run(page, 16_700)
   await expect(caption(page)).toHaveText("That's your garden!")
@@ -138,7 +155,7 @@ export async function walkRound(page: Page, player: Player, delay = 0) {
 export const pattern = async (page: Page) => (await saved(page)).rhythm!.used.at(-1)!.split('/')[0]!.slice(7)
 const hitsOf = (bits: string) => [...bits].flatMap((hit, step) => hit === '1' ? [step] : [])
 
-// Echoes the open Stage 3 pattern at 80 and 100 bpm. An extra count-in follows an interruption.
+// Echoes the open pattern at 80 and 100 bpm. An extra count-in follows an interruption.
 export async function echoRound(page: Page, player: Player, { delay = 0, lead = 0 } = {}) {
   const bits = await pattern(page)
   const hits = hitsOf(bits)

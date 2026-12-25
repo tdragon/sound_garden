@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { GardenAudio } from '../src/audio'
-import { birdSamples, type Sound } from '../src/sounds'
+import { birdSamples, faintShare, husky, type Sound } from '../src/sounds'
 
 function recording(name: string) {
   const wav = readFileSync(new URL(`../public/audio/${name}.wav`, import.meta.url))
@@ -63,6 +63,25 @@ it('matches the whistle pitch, duration and RMS without a strong lower octave', 
   expect(Math.abs(20 * Math.log10(buzz.rms / whistle.rms))).toBeLessThan(.5)
 })
 
+it('makes the fainter husky voice closer to the whistle at the same pitch, length and level', () => {
+  const [whistle, buzz] = ['whistle', 'buzz'].map(name =>
+    Float32Array.from(recording(name).samples, value => value / 32768)) as [Float32Array, Float32Array]
+  const rms = (data: Float32Array) => Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length)
+  for (const take of [0, 7, 23]) {
+    const [clear, strong, faint] = [whistle, husky(whistle, buzz), husky(whistle, buzz, faintShare)]
+      .map(data => birdSamples(data, 24000, take)) as [Float32Array, Float32Array, Float32Array]
+    const apart = (data: Float32Array) => rms(data.map((value, i) => value - clear[i]!))
+    expect(apart(faint)).toBeLessThan(.75 * apart(strong))
+    expect(apart(faint)).toBeGreaterThan(.02 * rms(clear))
+    const pitch = (data: Float32Array) => fundamental(Int16Array.from(data, value => value * 32767))
+    for (const data of [strong, faint]) {
+      expect(data.length).toBe(clear.length)
+      expect(rms(data)).toBeCloseTo(rms(clear), 4)
+      expect(pitch(data) / pitch(clear)).toBeCloseTo(1, 2)
+    }
+  }
+})
+
 const steps = (data: Float32Array) => Array.from(data.subarray(1), (value, i) => Math.abs(value - data[i]!))
 const usual = (data: Float32Array) => steps(data).sort((a, b) => a - b)[data.length >> 1]!
 const takes = Array.from({ length: 60 }, (_, take) => take)
@@ -117,7 +136,7 @@ async function player() {
   }
 }
 
-it.each(['whistle', 'flute', 'buzz', 'husky', 'low buzz'] as const)('repeats the middle of a slowed %s without a jump', async voice => {
+it.each(['whistle', 'flute', 'buzz', 'husky', 'faint husky', 'low buzz'] as const)('repeats the middle of a slowed %s without a jump', async voice => {
   const play = await player()
   for (const sound of [voice, ...(voice === 'low buzz' ? [] : takes.map(take => ({ voice, take })))]) {
     const source = play(sound)

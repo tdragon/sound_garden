@@ -6,7 +6,7 @@ import type { Exercise } from '../review'
 import { beatMs } from '../timing'
 import type { Progress } from './assessment'
 import { easierWalk, freshWalk, openingWalk, reviewWalk, type Walk } from './examples'
-import { TapLesson, type Host, type Phrase, type TapGarden, type TapProgress } from './taps'
+import { numbers, TapLesson, type Host, type Phrase, type TapGarden, type TapProgress } from './taps'
 
 export const fading = [.6, .35, .15, 0]
 const silence = [0, 0, 0, 0]
@@ -40,6 +40,7 @@ export function walkText(attempt: Attempt) {
 
 export class PulseLesson extends TapLesson<Walk> {
   protected readonly stageName = 'Stage 2'
+  protected readonly openingName = 'Walk'
   private named = false
 
   constructor(garden: TapGarden, host: Host, interruption: Interruption,
@@ -66,32 +67,22 @@ export class PulseLesson extends TapLesson<Walk> {
         item.silent ? 'Tap along. Keep going when the steps stop.' :
         item.beats === 8 ? 'Tap along. Keep going as the steps fade.' : 'Tap the next four steps.') },
     )
+    // The four lead-in steps are the count-in.
+    cues.push(...numbers.map((number, i): Cue => ({ at: i * interval, draw: () => garden.sign(number) })), this.turn(4 * interval, interval))
     const end = (4 + item.beats) * interval
-    if (item === this.opening) {
-      // The soft footsteps carry on into the woodpecker's pattern.
-      cues.push(
-        ...Array.from({ length: 4 }, (_, i): Cue => ({ at: end + i * interval, sound: 'step', gain: .4, draw: this.light })),
-        { at: end + 2 * interval, draw: () => garden.caption('Now listen to the woodpecker.') },
-        { at: end + 3.5 * interval, draw: () => this.host.go('Woodpecker', this.began + end + 4 * interval) },
-      )
-    }
     return { cues, end, bars: [{ start: 4 * interval, beat: interval, beats: item.beats, first: 0, onsets }] }
   }
 
-  // The four lead-in steps are the count-in.
-  protected override present(options: { footsteps?: boolean, at?: number }) {
-    super.present({ footsteps: options.footsteps, at: options.at })
+  protected override present(options: { footsteps?: boolean }) {
+    super.present({ footsteps: options.footsteps })
   }
 
   protected override answer(attempts: Attempt[]) {
-    if (this.item !== this.opening) return super.answer(attempts)
-    if (this.guided || attempts[0]?.taps.length) {
-      this.garden.caption('That steady step is the pulse.')
-    } else {
-      this.outcome = 'unscored'
-      this.attempts = attempts
-      this.finish()
-    }
+    if (this.item !== this.opening || this.guided || attempts.every(attempt => attempt.score)) return super.answer(attempts)
+    // The first walk ends at once when its taps cannot be scored.
+    this.outcome = 'unscored'
+    this.attempts = attempts
+    this.finish()
   }
 
   protected review() {
@@ -105,22 +96,31 @@ export class PulseLesson extends TapLesson<Walk> {
 
   protected show() {
     const { garden, outcome, item } = this
-    if (item === this.opening) {
-      return garden.result('Tap the stump with the beetle.', 'Try again', 'Woodpecker')
-    }
+    const responded = outcome === 'guided' || this.attempts[0]!.taps.length > 0
     const text = outcome === 'passed' ? 'You walked with the beetle.' :
       outcome === 'guided' ? 'We kept the same space between steps.' :
-      walkText(this.attempts[0]!) ??
-      'Did your taps stay with the steps? Check Timing to score a walk.'
-    const responded = outcome === 'guided' || this.attempts[0]!.taps.length > 0
+      walkText(this.attempts[0]!)
+    if (item === this.opening) {
+      const message = [text, responded && 'That steady step is the pulse.'].filter(Boolean).join(' ')
+      return this.finished ? garden.result(message, 'Woodpecker', undefined, this.extras) :
+        garden.result(message, 'Try again', 'Woodpecker', this.extras)
+    }
     const name = this.named || !responded ? '' : ' That steady spacing is the pulse.'
     this.named ||= responded
-    garden.result(text + name, this.following('Easier walk', 'Next walk', 'Walk again'), 'Stage 3')
+    garden.result((text ?? 'Did your taps stay with the steps?') + name,
+      this.following('Easier walk', 'Next walk', 'Walk again'), 'Stage 3', this.extras)
+  }
+
+  // The opening walk leads on unless it was missed or nobody tapped.
+  private get finished() {
+    return this.outcome !== 'missed' && (this.outcome === 'guided' || this.attempts[0]!.taps.length > 0)
   }
 
   next() {
-    if (this.item === this.opening) this.retry()
-    else if (this.outcome === 'missed') this.start(easierWalk(this.item))
+    if (this.item === this.opening) {
+      if (this.finished) this.host.go('Woodpecker')
+      else this.retry()
+    } else if (this.outcome === 'missed') this.start(easierWalk(this.item))
     else this.proceed()
   }
 }

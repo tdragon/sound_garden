@@ -26,16 +26,20 @@ export function visitor(target: 'whistle' | 'buzz', random = Math.random): BirdE
   return { id: target, target, nests: shuffled(target, other, random), easier: false }
 }
 
-export function freshBird(used: readonly string[], random = Math.random): BirdExample {
+// 1 is a whistle or flute against a buzz, 2 a whistle against a husky one, 3 against a fainter husky one.
+export type BirdStep = 1 | 2 | 3
+
+export function freshBird(used: readonly string[], random = Math.random, step: BirdStep = 1): BirdExample {
   const seen = new Set(used)
   let take = Math.floor(random() * 60)
   while (seen.has('bird-' + take)) take++
-  const clear = take % 2 === 0 ? 'flute' : 'whistle'
-  const target = position(random) === 0 ? clear : 'buzz'
+  const clear = step === 1 && take % 2 === 0 ? 'flute' : 'whistle'
+  const other = ({ 1: 'buzz', 2: 'husky', 3: 'faint husky' } as const)[step]
+  const target = position(random) === 0 ? clear : other
   return {
     id: 'bird-' + take, take, target, easier: false,
     window: position(random),
-    nests: shuffled(target, target === 'buzz' ? clear : 'buzz', random),
+    nests: shuffled(target, target === other ? clear : other, random),
   }
 }
 

@@ -4,7 +4,7 @@ import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { Assessment } from '../src/lessons/assessment'
-import { BirdLesson, comparison, listen, matches } from '../src/lessons/birds'
+import { BirdLesson, comparison, listen, matches, stepOf, type BirdProgress } from '../src/lessons/birds'
 import { easierBird, freshBird, visitor } from '../src/lessons/examples'
 import { birdSamples, type Voice } from '../src/sounds'
 
@@ -84,21 +84,138 @@ describe('bird calls', () => {
 })
 
 describe('bird results', () => {
-  function stage() {
+  function stage(progress?: BirdProgress, open = (lesson: BirdLesson) => lesson.stage()) {
     let cues: Cue[] = []
     const captions: string[] = []
-    const state = { nests: [] as Voice[], result: '' }
+    const state = { nests: [] as Voice[], result: '', next: '', count: '', verdict: '', progress }
     const garden = {
-      showPair(_phase: string, nests: Voice[]) { state.nests = nests },
+      showPair(phase: string, nests: Voice[]) {
+        state.nests = nests
+        if (phase === 'visitor') state.verdict = ''
+      },
       ask() {}, reveal() {}, caption(text: string) { captions.push(text) },
-      result(text: string) { state.result = text },
+      verdict(text: string) { state.verdict = text },
+      result(text: string, next: string, _onward?: string, extras: { count?: string } = {}) {
+        Object.assign(state, { result: text, next, count: extras.count ?? '' })
+      },
       slow: false,
     } as unknown as ReturnType<typeof mountGarden>
     const lesson = new BirdLesson(garden, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio),
-      () => {}, { go() {}, completed() {}, recalled: () => false })
-    lesson.stage()
-    return { lesson, state, captions, play() { for (const cue of cues) cue.draw?.() } }
+      saved => { state.progress = saved }, { go() {}, completed() {}, recalled: () => false, played() {} }, progress)
+    open(lesson)
+    const play = () => {
+      const calls = cues.filter(cue => cue.sound)
+      for (const cue of cues) cue.draw?.()
+      return calls
+    }
+    // Hears the open round and answers each part right or wrong.
+    function answer(voice: boolean, window = true) {
+      const [target] = play()
+      const name = typeof target!.sound === 'object' ? target!.sound.voice : target!.sound
+      const at = target!.at ? 1 : 0
+      const nest = state.nests[0] === name ? 0 : 1
+      const flip = (position: number, right: boolean) => (right ? position : 1 - position) as 0 | 1
+      lesson.choose(flip(nest, voice), flip(at, window))
+      const { verdict } = state
+      play()
+      expect(state.verdict).toBe(verdict)
+      return verdict
+    }
+    return { lesson, state, captions, play, answer }
   }
+
+  it('says Right or Not quite at once and names the wrong part and both voices', () => {
+    const voices = /Same note, different voices \(timbre\): the call is a (rough buzz|soft flute|clear whistle), the other bird a (rough buzz|soft flute|clear whistle)\.$/
+    for (const [voice, window, verdict, part] of [
+      [true, true, 'Right', /^The (first|second) window held silence\./],
+      [true, false, 'Not quite', /^The bird was right, the window was wrong\. The call was in the (first|second) window\./],
+      [false, true, 'Not quite', /^The window was right, the bird's voice was wrong\./],
+      [false, false, 'Not quite', /^The window and the bird's voice were wrong\. The call was in the (first|second) window\./],
+    ] as const) {
+      const run = stage()
+      expect(run.answer(voice, window)).toBe(verdict)
+      expect(run.state.result).toMatch(part)
+      expect(run.state.result).toMatch(voices)
+    }
+  })
+
+  it('keeps the opening miss on screen and has no count there', () => {
+    const run = stage(undefined, lesson => lesson.wake(false))
+    run.play()
+    run.lesson.choose(run.state.nests[0] === 'whistle' ? 1 : 0)
+    expect(run.state.verdict).toBe('Not quite')
+    run.play()
+    expect(run.state).toMatchObject({ next: 'Easier retry', count: '', result:
+      "The bird's voice was wrong. Same note, different voices: the call is a clear whistle, the other bird a rough buzz." })
+  })
+
+  it('moves two steps up after two right answers in a row each, down after a miss, and not for help or reviews', () => {
+    const run = stage()
+    const pair = () => [...run.state.nests].sort().join(' / ')
+    const right = () => {
+      expect(run.answer(true)).toBe('Right')
+      const { count } = run.state
+      run.lesson.next()
+      return count
+    }
+    const steps = [/buzz \/ (flute|whistle)/, /^husky \/ whistle$/, /^faint husky \/ whistle$/]
+    expect(pair()).toMatch(steps[0]!)
+    expect(right()).not.toMatch(/closer/)
+    expect(right()).toMatch(/The next two voices are closer\.$/)
+    expect(pair()).toMatch(steps[1]!)
+    right()
+    // A guided round, a repeated one and a review change nothing, not even the row of two.
+    run.lesson.assist()
+    run.play()
+    expect(run.state.verdict).toBe('')
+    expect(run.state.count).toMatch(/^Practice: this round does not count\./)
+    run.lesson.next()
+    run.lesson.again()
+    run.answer(false)
+    expect(run.state.count).toMatch(/^Practice/)
+    expect(run.state.count).not.toMatch(/easier/)
+    run.lesson.recall({ day: 7, step: 0 })
+    run.answer(false)
+    expect(run.state.count).toBe("Review: this does not change the level's count.")
+    run.lesson.stage()
+    expect(pair()).toMatch(steps[1]!)
+    expect(right()).toMatch(/closer/)
+    expect(pair()).toMatch(steps[2]!)
+
+    // A reload works the step out again from the saved answers.
+    const again = stage(JSON.parse(JSON.stringify(run.state.progress)))
+    expect([...again.state.nests].sort()).toEqual(['faint husky', 'whistle'])
+    expect(again.answer(false)).toBe('Not quite')
+    expect(again.state.count).toMatch(/In the next new round the voices are easier to tell apart\.$/)
+    again.lesson.next()
+    expect([...again.state.nests].sort()).toEqual(['rattle', 'whistle'])
+    again.answer(true)
+    again.lesson.next()
+    expect([...again.state.nests].sort()).toEqual(['husky', 'whistle'])
+  })
+
+  it.each([1, 2, 3] as const)('retries a miss at step %i with a whistle against a rattle, and lets either bird be right', step => {
+    const targets = new Set<Voice>()
+    for (const draw of [0, .9]) {
+      const example = freshBird([], () => draw, step)
+      targets.add(example.target)
+      expect(example.nests).toContain(example.target)
+      const retry = easierBird(example, () => draw)
+      expect(retry.target).toBe('whistle')
+      expect([...retry.nests].sort()).toEqual(['rattle', 'whistle'])
+      expect(audible(listen(retry, ignoreCaption))[0]![0]).toBe(draw ? 2250 : 0)
+    }
+    expect(targets.size).toBe(2)
+  })
+
+  it('starts at step 1, stays between 1 and 3 and counts a new row after each move', () => {
+    const trials = (text: string) => [...text].map((mark, i) =>
+      ({ id: 'bird-' + i, correct: mark !== 'x', independent: mark !== 'p', guided: false }))
+    for (const [text, step] of [['', 1], ['x', 1], ['o', 1], ['oo', 2], ['oxo', 1], ['ooo', 2], ['oooo', 3], ['oooooo', 3],
+      ['ooox', 1], ['oooox', 2], ['ooooxoo', 3], ['opo', 2], ['opxpo', 1]] as const) {
+      expect(stepOf(trials(text)), text).toBe(step)
+    }
+  })
 
   it('claims the same pitch for pitched voices only, not for the rattle', () => {
     const { lesson, state, play } = stage()
@@ -106,13 +223,13 @@ describe('bird results', () => {
     lesson.choose()
     play()
     expect(state.nests).not.toContain('rattle')
-    expect(state.result).toMatch(/held silence\. Same pitch\. Did the voice \(timbre\) change\?$/)
+    expect(state.result).toMatch(/Same note, different voices \(timbre\)/)
     for (const position of [0, 1] as const) {
       lesson.next()
       lesson.choose(position)
       play()
       expect(state.nests).toContain('rattle')
-      expect(state.result).toMatch(/held silence\. Did the voice \(timbre\) change\?$/)
+      expect(state.result).toMatch(/Different voices \(timbre\): the call is a clear whistle, the other bird a dry rattle\.$/)
     }
   })
 

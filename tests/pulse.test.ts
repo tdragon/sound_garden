@@ -27,27 +27,59 @@ function answer(run: ReturnType<typeof lesson>, skip = 0, extra: number[] = []) 
 }
 
 describe('opening walk', () => {
-  it('plays eight steps, names the pulse after the taps and keeps soft steps into the woodpecker', () => {
+  it('plays eight steps, stops, says Right and names the pulse after the taps', () => {
     const run = lesson()
     run.pulse.open()
     const heard = run.play([3000, 3750, 4500, 5250])
-    expect(at(heard, 'step')).toEqual(Array.from({ length: 12 }, (_, i) => i * 750))
-    expect(run.captions.findIndex(text => /pulse/.test(text)))
-      .toBeGreaterThan(run.captions.findIndex(text => /Tap the next four/.test(text)))
-    expect(run.captions.slice(-2)).toEqual(['That steady step is the pulse.', 'Now listen to the woodpecker.'])
-    expect(run.places).toEqual([{ place: 'Woodpecker', start: 1000 + 12 * 750 }])
+    expect(at(heard, 'step')).toEqual(Array.from({ length: 8 }, (_, i) => i * 750))
+    expect(run.captions.join()).not.toMatch(/pulse/)
+    expect(run.state.verdict).toBe('Right')
+    expect(run.state.result).toMatchObject({
+      text: 'You walked with the beetle. That steady step is the pulse.', next: 'Woodpecker', count: '', timing: false })
+    expect(run.played).toEqual(['Walk'])
+    expect(run.places).toEqual([])
+    run.pulse.next()
+    expect(run.places).toEqual([{ place: 'Woodpecker' }])
   })
 
   it('waits instead of naming the pulse when nobody tapped', () => {
     const run = lesson()
     run.pulse.open()
     run.play()
-    expect(run.places).toEqual([])
-    expect(run.captions.join()).not.toMatch(/pulse/)
+    expect(run.state.verdict).toBe('Not quite')
+    run.play()
+    expect(run.played).toEqual([])
+    expect(run.state.result.text).toBe('Tap the stump with each step.')
     expect(run.state.result).toMatchObject({ next: 'Try again', onward: 'Woodpecker' })
     run.pulse.next()
+    run.play([3000, 3750, 4700, 5250])
+    expect(run.state.verdict).toBe('Not quite')
+    run.play()
+    expect(run.state.result).toMatchObject({
+      text: 'Your tap at step 3 came late. That steady step is the pulse.', next: 'Try again', onward: 'Woodpecker' })
+    expect(run.played).toEqual(['Walk'])
+  })
+
+  it('goes straight to its result and offers timing when taps cannot be scored', () => {
+    const run = lesson()
+    run.state.correction = undefined
+    run.pulse.open()
     run.play([3000])
-    expect(run.places).toHaveLength(1)
+    expect(run.state.verdict).toBe('Not scored')
+    expect(run.state.result).toMatchObject({ next: 'Woodpecker', timing: true,
+      count: 'Timing is not set up, so your taps were not scored.' })
+  })
+
+  it('counts on the lead-in steps and keeps Listen until the first one', () => {
+    for (const slow of [false, true]) {
+      const run = lesson()
+      run.state.slow = slow
+      run.pulse.open()
+      run.play([], 8000)
+      const beat = slow ? 1500 : 750
+      expect(run.signs.filter(({ at }) => at <= 1000 + 4 * beat).map(({ at, sign }) => [(at - 1000) / beat, sign]))
+        .toEqual([[0,'listen'], [0,4], [1,3], [2,2], [3,1], [3.5,'turn']])
+    }
   })
 })
 
@@ -109,7 +141,9 @@ describe('Stage 2 walks', () => {
     expect(run.state.phase).toBe('feedback')
     const clicks = at(run.play(), 'click')
     offsets.forEach((offset, i) => expect(clicks[i]! / beat).toBeCloseTo(1 + i + offset, 2))
+    expect(run.state.verdict).toBe('Not quite')
     expect(run.state.result.text).toContain('began to run ahead at step 4.')
+    expect(run.state.result.count).toBe('0 right so far. 3 more needed, 3 rounds left in this set.')
     expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: false }])
   })
 
@@ -237,6 +271,8 @@ describe('Stage 2 walks', () => {
     run.play()
     expect(run.state.progress!.trials).toEqual([])
     expect(run.saved).toHaveLength(1)
-    expect(run.state.result.text).toContain('Check Timing')
+    expect(run.state.verdict).toBe('Not scored')
+    expect(run.state.result).toMatchObject({ timing: true,
+      count: expect.stringMatching(/^Timing is not set up, so your taps were not scored\. 0 right so far\./) })
   })
 })

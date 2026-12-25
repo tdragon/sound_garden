@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import type { Saved } from '../../src/progress'
 import {
-  calibrate, count, echoRound, enter, guideScript, hide, keyboardPlayer, leaveTiming, named, pattern, players, resume, saved,
+  calibrate, count, echoRound, enter, go, guideScript, hide, keyboardPlayer, leaveTiming, named, pattern, players, resume, saved,
   touchPlayer, walkRound, type Player,
 } from './fixtures'
-import { bar, birds, caption, clear, listen, open, opening, play, run, space, starts, toConcert } from './visit'
+import {
+  bar, birds, caption, clear, enter as begin, listen, open, opening, play, run, space, starts, toConcert,
+} from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -49,7 +51,7 @@ for (const player of players) {
         await returning(page, player, 'Stage 3')
         await calibrate(page, player)
         await leaveTiming(page, player)
-        await player.press(named(page, 'Stage 3'))
+        await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
         const cut = await pattern(page)
         await play(page, player.tap, bar([0], 6000, 750), 6900)
         const before = await saved(page)
@@ -80,7 +82,7 @@ for (const player of players) {
       await calibrate(page, player, { output: 'bluetooth', delay: 140 })
       await leaveTiming(page, player)
       await page.evaluate(guideScript('Variable delay'))
-      await player.press(named(page, 'Stage 2'))
+      await go(page, player, named(page, 'Keep the beat'), 'Keep the beat')
       await run(page, 2100)
       await expect(caption(page)).toHaveText('Garden paused')
       await resume(page, player)
@@ -114,7 +116,7 @@ for (const player of players) {
       await reportDelay(page, .02)
       await calibrate(page, player, { delay: 20 })
       await leaveTiming(page, player)
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       await echoRound(page, player, { delay: 20 })
       await expect(caption(page)).toContainText('at both speeds')
 
@@ -132,7 +134,7 @@ for (const player of players) {
       await returning(page, player, 'Stage 3')
       await calibrate(page, player)
       await leaveTiming(page, player)
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       await play(page, player.tap, bar([0], 6000, 750), 6100)
       await expect(caption(page)).toHaveText('Your turn.')
       await hide(page, true)
@@ -156,7 +158,8 @@ for (const player of players) {
       await expectCountIn(page)
       await echoRound(page, player, { lead: -100 })
       await run(page, 9000)
-      await expect(caption(page)).toHaveText('Did we leave the same steps empty? Check Timing to score a rhythm.')
+      await expect(caption(page)).toHaveText('Did we leave the same steps empty?')
+      await expect(page.locator('#verdict')).toHaveText('Not scored')
       expect((await saved(page)).rhythm!.trials).toEqual(rhythm!.trials)
     })
 
@@ -177,13 +180,14 @@ for (const player of players) {
       expect(await reported()).toBe(.18)
 
       const before = (await saved(page)).rhythm!
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       await run(page, 2100)
       await expect(caption(page)).not.toHaveText('Garden paused')
       await echoRound(page, player, { lead: -2100 })
       await expect(caption(page)).not.toHaveText('Garden paused')
       await run(page, 9000)
-      await expect(caption(page)).toHaveText('Did we leave the same steps empty? Check Timing to score a rhythm.')
+      await expect(caption(page)).toHaveText('Did we leave the same steps empty?')
+      await expect(page.locator('#verdict')).toHaveText('Not scored')
       await expect(page.locator('#next')).toHaveText('Next rhythm')
       const after = (await saved(page)).rhythm!
       expect(after.used).toHaveLength(before.used.length + 1)
@@ -196,7 +200,7 @@ for (const player of players) {
       await returning(page, player, 'Stage 3')
       await calibrate(page, player)
       await leaveTiming(page, player)
-      await player.press(named(page, 'Stage 3'))
+      await go(page, player, named(page, 'Echo the rhythm'), 'Echo the rhythm')
       await run(page, 4000)
       await freeze(page, true)
       await run(page, 200)
@@ -227,7 +231,7 @@ test.describe('switching setup', () => {
     await returning(page, touchPlayer, 'Stage 3')
     await calibrate(page, touchPlayer)
     await leaveTiming(page, touchPlayer)
-    await touchPlayer.press(named(page, 'Stage 3'))
+    await go(page, touchPlayer, named(page, 'Echo the rhythm'), 'Echo the rhythm')
     await play(page, touchPlayer.tap, bar([0], 6000, 750), 6500)
     await keyboardPlayer.tap(page)
     await expect(page.locator('#input-route')).toHaveValue('keyboard')
@@ -251,7 +255,7 @@ test.describe('switching setup', () => {
     await leaveTiming(page, keyboardPlayer)
     await echoRound(page, keyboardPlayer, { lead: 3000 })
     await run(page, 9000)
-    await expect(caption(page)).toContainText('Check Timing to score a rhythm.')
+    await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
     expect((await saved(page)).rhythm!.trials).toHaveLength(1)
   })
 })
@@ -266,10 +270,10 @@ test('an unfinished Calibrate after a silent switch leaves no old timing behind'
   await expect(caption(page)).toHaveText('Listen for four clicks.')
   await keyboardPlayer.press(page.locator('#guide'))
   await page.keyboard.press('Escape')
-  await keyboardPlayer.press(named(page, 'Stage 3'))
+  await go(page, keyboardPlayer, named(page, 'Echo the rhythm'), 'Echo the rhythm')
   await echoRound(page, keyboardPlayer, { delay: 200 })
   await run(page, 9000)
-  await expect(caption(page)).toContainText('Check Timing to score a rhythm.')
+  await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
   expect((await saved(page)).rhythm!.trials).toEqual([])
 })
 
@@ -288,7 +292,7 @@ test('Wake the birds takes over the buttons after sound fails to restart in an e
   await page.click('#pause-toggle')
   await expect(caption(page)).toHaveText('Sound unavailable. Try Listen again.')
   await listen(page)
-  await page.click('#wake')
+  await begin(page, '#wake', 'Meet the birds')
   for (const id of ['again', 'slow', 'slow']) {
     await page.click('#' + id)
     await expect(caption(page)).toHaveText('Listen to our visitor.')
@@ -311,10 +315,9 @@ for (const place of ['Concert', 'Mix'] as const) {
     if (place === 'Concert') {
       await open(page)
       await toConcert(page)
-      await page.click('#next')
     } else {
       await returning(page, touchPlayer, 'Mix')
-      await page.click('#onward')
+      await begin(page, '#onward', 'Mix')
     }
     await run(page, 3500)
     await expect(page.locator('#mixer')).toBeVisible()
@@ -331,7 +334,7 @@ for (const place of ['Concert', 'Mix'] as const) {
     await expect(page.locator('#listen')).toBeVisible()
     for (const id of ['mixer', 'slow', 'assist', 'onward']) await expect(page.locator('#' + id)).toBeHidden()
     await listen(page)
-    await page.click('#wake')
+    await begin(page, '#wake', 'Meet the birds')
     for (const id of ['again', 'slow', 'slow']) {
       await page.click('#' + id)
       await expect(caption(page)).toHaveText('Listen to our visitor.')
@@ -345,7 +348,7 @@ for (const place of ['Concert', 'Mix'] as const) {
 
 test('the mix returns whole after an interruption', async ({ page }) => {
   await returning(page, keyboardPlayer, 'Mix')
-  await keyboardPlayer.press(named(page, 'Mix'))
+  await go(page, keyboardPlayer, named(page, 'Mix'), 'Mix')
   await run(page, 3500)
   await keyboardPlayer.press(named(page, 'Mute buzz'))
   const { mix } = await saved(page)

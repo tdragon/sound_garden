@@ -3,22 +3,25 @@ import { beat } from '../calibration'
 import { overlay, softSteps, type Attempt } from '../comparison'
 import type { mountGarden, Place } from '../garden'
 import type { Interruption } from '../interruption'
+import { label, type Opening } from '../map'
 import type { Exercise, Round, Stage } from '../review'
 import { Take } from '../scoring'
-import { Assessment, type Progress } from './assessment'
+import { Assessment, reviewNote, type Progress } from './assessment'
 
 export type TapGarden = Pick<ReturnType<typeof mountGarden>,
-  'showStump' | 'beat' | 'caption' | 'result' | 'slow' | 'phase'>
+  'showStump' | 'beat' | 'sign' | 'verdict' | 'caption' | 'result' | 'slow' | 'phase'>
 
 export interface Host {
   // Replaces the current phrase and returns its start on the audio clock in ms.
-  play(cues: Cue[], record?: (time: number) => void, start?: number): number
+  play(cues: Cue[], record?: (time: number) => void): number
   stop(): void
   readonly now: number
   readonly correction: number | undefined
   enterSteps(done: (hits: boolean[]) => void): void
   practice(cues: Cue[]): void
-  go(place: Place, start?: number): void
+  go(place: Place): void
+  // An opening activity reached its end with an answer or with the guide.
+  played(activity: Opening): void
   // The first completion of a stage starts its reviews.
   completed(stage: Stage): void
   // Saves the first response to a review exercise. Returns whether another one follows.
@@ -40,13 +43,15 @@ export interface TapProgress extends Progress {
 
 type Outcome = 'passed' | 'missed' | 'guided' | 'unscored'
 
+// The count-in, as the sign shows it.
+export const numbers = [4, 3, 2, 1] as const
+
 export abstract class TapLesson<Item extends { id?: string, practice: boolean }> {
   protected assessment: Assessment
   protected item: Item
   protected attempts: Attempt[] = []
   protected outcome?: Outcome
   protected guided = false
-  protected began = 0
   protected round?: Round
 
   constructor(
@@ -59,6 +64,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   }
 
   protected abstract readonly stageName: Stage
+  protected abstract readonly openingName: Opening
   protected abstract fresh(): Item
   protected abstract reviewed(exercise: Exercise): Item
   protected abstract phrase(): Phrase
@@ -67,18 +73,30 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected abstract show(): void
   abstract next(): void
 
+  get count() { return this.assessment.count }
+
   // Slow playback doubles the beat, so its tolerance doubles as well.
   protected get scale() { return this.garden.slow ? 2 : 1 }
   protected get interval() { return beat * this.scale }
   protected readonly light = () => this.garden.beat(false)
 
   protected countIn(interval: number, at = 0): Cue[] {
-    return softSteps(4, interval, at, () => this.garden.beat(true))
+    return softSteps(4, interval, at, () => this.garden.beat(true)).map((cue, i) => ({
+      ...cue, draw: () => {
+        cue.draw!()
+        this.garden.sign(numbers[i]!)
+      },
+    }))
   }
 
-  open(start?: number, count = false) {
+  // Half a beat before the first step taps begin to count. The guide taps by itself.
+  protected turn(at: number, interval: number): Cue {
+    return { at: at - interval / 2, draw: () => this.garden.sign(this.guided ? 'guide' : 'turn') }
+  }
+
+  open(count = false) {
     this.round = undefined
-    this.start(this.opening, count, start)
+    this.start(this.opening, count)
   }
 
   stage(count = false) {
@@ -91,10 +109,10 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     this.start(this.reviewed(exercise), count)
   }
 
-  protected start(item: Item, count = false, at?: number) {
+  protected start(item: Item, count = false) {
     this.item = item
     this.begin()
-    this.present({ count, at })
+    this.present({ count })
   }
 
   private publish() {
@@ -138,7 +156,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     } else this.present({ count: true })
   }
 
-  protected present({ count = false, footsteps = false, at }: { count?: boolean, footsteps?: boolean, at?: number }) {
+  protected present({ count = false, footsteps = false }: { count?: boolean, footsteps?: boolean }) {
     const { host, garden } = this
     this.attempts = []
     this.interruption.phrase(fresh => this.restart(fresh))
@@ -151,7 +169,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     const heard = { at: 0, draw: () => this.interruption.heardTarget() }
     const phrase = [heard, ...cues].map(cue => ({ ...cue, at: cue.at + offset }))
     const takes: { bar: Bar, take: Take }[] = []
-    this.began = host.play([...lead, ...phrase, {
+    const began = host.play([...lead, ...phrase, {
       at: offset + end + Math.max(0, delay ?? 0),
       draw: () => {
         if (this.guided) return this.answer([])
@@ -166,9 +184,9 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
         // Tapping along with the count-in is not part of the response.
         if (time - (delay ?? 0) >= bar.start - bar.beat / 2) take.tap(time)
       }
-    }, at) + offset
+    }) + offset
     for (const relative of bars) {
-      const bar = { ...relative, start: this.began + relative.start }
+      const bar = { ...relative, start: began + relative.start }
       const onsets = bar.onsets.map(step => bar.start + step * bar.beat)
       // Half a beat more catches an extra tap after the last step.
       const last = bar.start + (bar.beats - .5) * bar.beat
@@ -209,7 +227,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected following(easier: string, next: string, again: string) {
     const { outcome, round } = this
     if (outcome === 'missed') return easier
-    if (round) return !round.answered ? 'Try again' : round.more ? next : this.stageName
+    if (round) return !round.answered ? 'Try again' : round.more ? next : label(this.stageName)
     return this.assessment.mastered ? `Mastered · ${again}` : next
   }
 
@@ -232,13 +250,34 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     const offset = lead.length * interval
     this.interruption.phrase(fresh => this.restart(fresh))
     this.garden.showStump('Listen again.', 'feedback')
-    this.host.play([...lead, ...cues.map(cue => ({ ...cue, at: cue.at + offset })),
+    this.judge()
+    const listen = { at: offset, draw: () => this.garden.sign('listen') }
+    this.host.play([...lead, listen, ...cues.map(cue => ({ ...cue, at: cue.at + offset })),
       { at: offset + end, draw: () => this.finish() }])
   }
 
   protected finish() {
     this.host.stop()
     this.interruption.complete()
+    this.judge()
+    if (this.item === this.opening && (this.outcome === 'guided' || this.attempts.some(({ taps }) => taps.length))) {
+      this.host.played(this.openingName)
+    }
     this.show()
+  }
+
+  // Without trusted timing there is no answer to judge, and the guide has none either.
+  private judge() {
+    this.garden.verdict({ passed: 'Right', missed: 'Not quite', unscored: 'Not scored', guided: '' }[this.outcome!])
+  }
+
+  // What every result adds: the count of its level and the way to timing scores.
+  protected get extras() {
+    const { item, round, assessment, outcome, host } = this
+    const timing = outcome === 'unscored' && host.correction === undefined
+    const unscored = timing ? 'Timing is not set up, so your taps were not scored.' :
+      outcome === 'unscored' && 'Steps entered one by one are not scored.'
+    const count = item.id && (round ? reviewNote : assessment.summary)
+    return { count: [unscored, count].filter(Boolean).join(' '), timing }
   }
 }

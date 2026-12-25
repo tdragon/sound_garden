@@ -84,6 +84,8 @@ describe('comparison', () => {
     expect(at(heard, 'step')).toEqual([0,1500,3000,4500, 12000,13500,15000,16500])
     expect(at(heard, 'knock')).toEqual([0,1500,4500])
     expect(at(heard, 'click')).toEqual([12080,13400,15000,16500])
+    expect(run.state.verdict).toBe('Not quite')
+    expect(run.played).toEqual(['Woodpecker'])
     expect(run.state.result.text).toBe('I waited on the third step. Try leaving it empty. That gap is a rest.')
     expect(run.state.result.next).toBe('Try again')
   })
@@ -120,6 +122,9 @@ describe('Stage 3', () => {
       ...Array.from({ length: 12 }, (_, i) => i * 750), ...Array.from({ length: 8 }, (_, i) => 9000 + i * 600),
     ])
     expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: true }])
+    expect(run.state.verdict).toBe('Right')
+    expect(run.state.result).toMatchObject({
+      text: 'You kept the rhythm and its rests at both speeds.', count: '1 right so far. 3 more needed, 4 rounds left in this set.' })
   })
 
   it('requires both takes and compares the tempo that failed', () => {
@@ -133,7 +138,9 @@ describe('Stage 3', () => {
       const beat = fast ? 600 : 750
       expect(at(run.play(), 'step')).toEqual(Array.from({ length: 8 }, (_, i) => i * beat))
       expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: false }])
+      expect(run.state.verdict).toBe('Not quite')
       expect(run.state.result.next).toBe('Two steps at a time')
+      expect(run.state.result.text).toMatch(fast ? /^Faster take: \S/ : /^Normal take: \S/)
     }
   })
 
@@ -156,6 +163,7 @@ describe('Stage 3', () => {
     expect(run.captions.indexOf('That arrangement is a rhythm. The silent step is a rest.'))
       .toBeGreaterThan(run.captions.indexOf('Your turn.'))
     expect(run.state.progress!.trials).toMatchObject([{ id: 'rhythm-1011', independent: false, correct: true }])
+    expect(run.state.result.count).toMatch(/^Practice: this round does not count\./)
   })
 
   it('offers each half, then the joined bar, as practice', () => {
@@ -216,6 +224,54 @@ describe('Stage 3', () => {
     const heard = run.play([...late, ...bar(hits, 12000 + 18000 + 4800, 1200)])
     expect(at(heard, 'knock')).toEqual(bar(hits, 12000, 1500))
     expect(run.state.progress!.trials.at(-1)).toMatchObject({ independent: false, correct: true })
+  })
+})
+
+describe('sign', () => {
+  const beats = (run: ReturnType<typeof lesson>, from: number) =>
+    run.signs.slice(from).map(({ at, sign }) => [at - 1000, sign])
+
+  it.each([1, 2])('counts into both takes on their own steps at %i times the beat', scale => {
+    const run = assessed()
+    run.state.slow = scale === 2
+    run.state.now = 1000
+    const from = run.signs.length
+    run.rhythm.stage()
+    run.play([], transfer * scale)
+    expect(beats(run, from)).toEqual([[0,'listen'], [0,'listen'],
+      ...[[3000,4], [3750,3], [4500,2], [5250,1], [5625,'turn'],
+        [9000,4], [9600,3], [10200,2], [10800,1], [11100,'turn']].map(([at, sign]) => [Number(at) * scale, sign])])
+  })
+
+  it('counts in again after a pause and only changes between Listen and Your turn in the halves', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    run.play([], 50)
+    run.interruption.pause()
+    run.state.now = 1000
+    let from = run.signs.length
+    run.interruption.resume()
+    run.play([], 5000)
+    expect(beats(run, from)).toEqual([[0,'listen'], [0,4], [750,3], [1500,2], [2250,1], [3000,'listen']])
+    run.play()
+    run.play()
+    run.state.now = 1000
+    from = run.signs.length
+    run.rhythm.next()
+    run.play()
+    expect(beats(run, from).slice(0, 11)).toEqual([[0,'listen'], [0,'listen'], [1125,'turn'], [2625,'listen'], [4125,'turn'],
+      [6000,4], [6750,3], [7500,2], [8250,1], [8625,'turn'], [expect.any(Number),'listen']])
+  })
+
+  it('says that the guide plays instead of Your turn', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    const from = run.signs.length
+    run.rhythm.assist()
+    run.play()
+    const shown = run.signs.slice(from).map(({ sign }) => sign)
+    expect(shown.filter(sign => sign === 'guide')).toHaveLength(2)
+    expect(shown).not.toContain('turn')
   })
 })
 

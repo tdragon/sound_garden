@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { freshPattern, patterns } from '../src/lessons/examples'
+import { instruction } from '../src/map'
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const section = (text: string, heading: string) => text.split(`\n${heading}\n`)[1]?.split(/^#{2,3} /m)[0] ?? ''
@@ -29,6 +30,19 @@ const setups = [
   ['P6', 'keyboard / Bluetooth', 'touch / speakers'],
 ]
 const ids = setups.map(([id]) => id)
+
+it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the instruction, the count and the bird steps', path => {
+  const text = read(path)
+  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', 'Mix'] as const) {
+    expect(text).toContain(instruction(to).title)
+  }
+  expect(text).toMatch(/what you will hear, what to do, the control and why/i)
+  expect(text).toMatch(/how many answers are right in this set, how many are still needed and how many rounds are left/)
+  for (const step of [/whistle or a flute against a buzz/i, /whistle against a husky whistle/i, /whistle against a fainter husky/i]) {
+    expect(text).toMatch(step)
+  }
+  expect(text).toContain('Two counted right answers in a row move up one step.')
+})
 
 describe('playtest materials', () => {
   it('assigns the source setups and switches both input and output', () => {
@@ -155,10 +169,12 @@ describe('playtest materials', () => {
   })
 
   it('names only controls the garden has', () => {
-    const garden = read('index.html') + ['garden', 'concert', 'lessons/birds', 'lessons/pulse', 'lessons/rhythm']
+    const garden = read('index.html') + ['garden', 'map', 'concert', 'lessons/birds', 'lessons/pulse', 'lessons/rhythm']
       .map(file => read(`src/${file}.ts`)).join('')
     const controls = new Set([...guide.matchAll(/\*\*([^*]+)\*\*/g)].map(match => match[1]!))
     expect(controls.size).toBeGreaterThan(10)
+    expect(controls).toContain('Map')
+    expect([...controls].filter(control => /Stage \d/.test(control))).toEqual([])
     for (const control of controls) expect(garden, control).toContain(control)
     for (const caption of ["Want to hear who's here?", "That's your garden!", 'Garden paused', 'Your turn.']) {
       expect(guide).toContain(`“${caption}”`)
