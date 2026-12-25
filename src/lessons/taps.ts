@@ -346,8 +346,9 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected get extras() {
     const { item, round, assessment, outcome, host } = this
     const timing = outcome === 'unscored' && host.correction === undefined
-    const unscored = timing ? 'Timing is not set up, so your taps were not scored.' :
-      outcome === 'unscored' && 'Steps entered one by one are not scored.'
+    // Entered steps always have a score. Timing can be set up after the answer, so it does not tell them apart.
+    const unscored = outcome === 'unscored' && (this.attempts.every(attempt => attempt.score) ?
+      'Steps entered one by one are not scored.' : 'Timing was not set up, so your taps were not scored.')
     const count = item.id && (round ? reviewNote : assessment.summary)
     return { count: [unscored, count].filter(Boolean).join(' '), timing }
   }

@@ -255,7 +255,7 @@ test.describe('switching setup', () => {
     await leaveTiming(page, keyboardPlayer)
     await echoRound(page, keyboardPlayer, { lead: 3000 })
     await run(page, 9000)
-    await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
+    await expect(page.locator('#count')).toContainText('Timing was not set up, so your taps were not scored.')
     expect((await saved(page)).rhythm!.trials).toHaveLength(1)
   })
 })
@@ -279,7 +279,7 @@ test('an unfinished Calibrate after a silent switch leaves no old timing behind'
   await go(page, keyboardPlayer, named(page, 'Echo the rhythm'), 'Echo the rhythm')
   await echoRound(page, keyboardPlayer, { delay: 200 })
   await run(page, 9000)
-  await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
+  await expect(page.locator('#count')).toContainText('Timing was not set up, so your taps were not scored.')
   expect((await saved(page)).rhythm!.trials).toEqual([])
 })
 

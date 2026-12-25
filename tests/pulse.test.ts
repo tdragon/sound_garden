@@ -67,7 +67,7 @@ describe('opening walk', () => {
     run.play([3000])
     expect(run.state.verdict).toBe('Not scored')
     expect(run.state.result).toMatchObject({ next: 'Echo the woodpecker', timing: true,
-      count: 'Timing is not set up, so your taps were not scored.' })
+      count: 'Timing was not set up, so your taps were not scored.' })
   })
 
   it('counts on the lead-in steps and keeps Listen until the first one', () => {
@@ -80,6 +80,27 @@ describe('opening walk', () => {
       expect(run.signs.filter(({ at }) => at <= 1000 + 4 * beat).map(({ at, sign }) => [(at - 1000) / beat, sign]))
         .toEqual([[0,'listen'], [0,4], [1,3], [2,2], [3,1], [3.5,'turn']])
     }
+  })
+})
+
+describe('the reason of an unscored walk', () => {
+  it.each(['open', 'stage'] as const)('stays about timing after timing is set up (%s)', start => {
+    const run = lesson()
+    run.state.correction = undefined
+    run.pulse[start]()
+    run.play([3000])
+    // The first walk shows its result at once, without a replay.
+    if (start === 'stage') run.play()
+    const reason = 'Timing was not set up, so your taps were not scored.'
+    expect(run.state.result).toMatchObject({ timing: true, count: expect.stringContaining(reason) })
+    const progress = structuredClone(run.state.progress)
+    run.state.correction = 0
+    run.pulse.again()
+    run.play()
+    expect(run.state.result).toMatchObject({ timing: false, count: expect.stringContaining(reason) })
+    expect(run.state.result.count).not.toContain('one by one')
+    expect(run.state.verdict).toBe('Not scored')
+    expect(run.state.progress).toEqual(progress)
   })
 })
 
@@ -273,7 +294,7 @@ describe('Stage 2 walks', () => {
     expect(run.saved).toHaveLength(1)
     expect(run.state.verdict).toBe('Not scored')
     expect(run.state.result).toMatchObject({ timing: true,
-      count: expect.stringMatching(/^Timing is not set up, so your taps were not scored\. 0 right so far\./) })
+      count: expect.stringMatching(/^Timing was not set up, so your taps were not scored\. 0 right so far\./) })
   })
 })
 

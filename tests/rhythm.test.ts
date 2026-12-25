@@ -344,6 +344,40 @@ describe('sign', () => {
   })
 })
 
+describe('the reason of an unscored echo', () => {
+  const tapped = 'Timing was not set up, so your taps were not scored.'
+  const entered = 'Steps entered one by one are not scored.'
+
+  it.each(['open', 'stage'] as const)('stays about timing after timing is set up (%s)', start => {
+    const run = assessed()
+    run.state.correction = undefined
+    run.rhythm[start]()
+    run.play([6000])
+    run.play()
+    expect(run.state.result).toMatchObject({ timing: true, count: expect.stringContaining(tapped) })
+    const progress = structuredClone(run.state.progress)
+    run.state.correction = 0
+    run.rhythm.again()
+    run.play()
+    expect(run.state.result).toMatchObject({ timing: false, count: expect.stringContaining(tapped) })
+    expect(run.state.result.count).not.toContain(entered)
+    expect(run.state.verdict).toBe('Not scored')
+    expect(run.state.progress).toEqual(progress)
+  })
+
+  it.each([['with', 0], ['without', undefined]] as const)('names steps entered one by one %s trusted timing', (_, correction) => {
+    const run = assessed()
+    run.state.correction = correction
+    run.rhythm.stage()
+    run.rhythm.stepwise()
+    run.play()
+    run.state.enter!([true, true, true, true])
+    run.play()
+    expect(run.state.result).toMatchObject({ timing: correction === undefined, count: expect.stringContaining(entered) })
+    expect(run.state.result.count).not.toContain(tapped)
+  })
+})
+
 describe('untimed entry', () => {
   it.each([['with', 0], ['without', undefined]] as const)('names the rhythm and the rest after a matching first pattern %s trusted timing', (_, correction) => {
     const run = lesson()

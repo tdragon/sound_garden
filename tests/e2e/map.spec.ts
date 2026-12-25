@@ -486,7 +486,7 @@ for (const [name, use] of Object.entries({
           const beat = 60_000 / Number((await taps(page, 'garden-pulse')).used.at(-1)!.slice(5))
           await play(page, space, bar([0, 1.05, 2.3, 2.5, 3.7], 4 * beat, beat), 30 * beat)
           await expect(page.locator('#verdict')).toHaveText('Not scored')
-          await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
+          await expect(page.locator('#count')).toContainText('Timing was not set up, so your taps were not scored.')
           await expect(page.locator('#count')).toContainText(text)
           await bubbleIsClear(page)
         }

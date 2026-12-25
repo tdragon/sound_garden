@@ -342,7 +342,7 @@ test('without timing a beat round gives no verdict, and Set up timing opens the 
   await page.keyboard.press('Space')
   await run(page, 30_000)
   await expect(page.locator('#verdict')).toHaveText('Not scored')
-  await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
+  await expect(page.locator('#count')).toContainText('Timing was not set up, so your taps were not scored.')
   await expect(page.locator('.bubble')).not.toContainText(/Right|Not quite/)
   await page.getByRole('button', { name: 'Set up timing' }).click()
   await expect(page.locator('#setup')).toBeVisible()
