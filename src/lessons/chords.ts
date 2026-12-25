@@ -1,6 +1,7 @@
 import type { KeyAnswer, Marks, Place } from '../garden'
 import type { Interruption } from '../interruption'
 import type { ChordStage, Exercise } from '../review'
+import { mixUp } from '../stats'
 import { Assessment } from './assessment'
 import { stepOf } from './birds'
 import {
@@ -111,6 +112,10 @@ export class MajorMinorLesson extends TriadLesson {
   private chosen([answer]: readonly KeyAnswer[]): Quality | undefined { return answer && (answer.name === 'Major' ? 'major' : 'minor') }
   protected played(answers: readonly KeyAnswer[]) { return this.apart(this.version(this.chosen(answers)!)) }
   protected judge(answers: readonly KeyAnswer[]) { return [this.chosen(answers) === this.quality] }
+  protected noted(answers: readonly KeyAnswer[]) {
+    const [asked, chosen] = [this.quality, this.chosen(answers)!]
+    return [{ asked: [asked], slips: asked === chosen ? [] : [mixUp(asked, chosen)] }]
+  }
 
   protected explain(answers: readonly KeyAnswer[] = []) {
     const chosen = this.chosen(answers)
@@ -154,6 +159,12 @@ export class BuildLesson extends TriadLesson {
 
   protected played(answers: readonly KeyAnswer[]) { return this.apart(this.mine(answers)!) }
   protected judge(answers: readonly KeyAnswer[]) { return [this.mine(answers)?.join() === this.example.notes.join()] }
+  protected noted(answers: readonly KeyAnswer[]) {
+    const [, middle, top] = this.example.notes
+    const mine = this.mine(answers)!
+    const open = [{ note: middle!, name: 'middle note' }, ...this.single ? [] : [{ note: top!, name: 'top note' }]]
+    return [{ asked: open.map(({ name }) => name), slips: open.filter(({ note }) => !mine.includes(note)).map(({ name }) => name) }]
+  }
 
   protected explain(answers: readonly KeyAnswer[] = []) {
     const { notes } = this.example
@@ -247,6 +258,11 @@ export class ChangesLesson extends ChordLesson {
   // The place of the first chord that differs, or -1.
   private slip([answer]: readonly KeyAnswer[]) { return answer ? this.steps.findIndex((step, i) => answer.keys![i] !== step) : -1 }
   protected judge(answers: readonly KeyAnswer[]) { return [!!answers.length && this.slip(answers) < 0] }
+  protected noted([answer]: readonly KeyAnswer[]) {
+    const { steps } = this
+    const slips = steps.flatMap((step, i) => step === answer!.keys![i] ? [] : [mixUp(String(step), String(answer!.keys![i]))])
+    return [{ asked: steps.map(String), slips: [...new Set(slips)] }]
+  }
 
   protected explain(answers: readonly KeyAnswer[] = []) {
     const { steps } = this

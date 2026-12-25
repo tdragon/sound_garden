@@ -74,6 +74,21 @@ it('the design, the README and the garden guide name the on-time zone, the one a
   }
 })
 
+it('the design, the README and the garden guide describe Your results, the rule for a weak area and what is stored', () => {
+  const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
+  for (const text of [read('README.md'), read('docs/sound-garden.md'), help]) {
+    expect(text).toContain('Your results')
+    expect(text).toContain('Not enough rounds yet')
+    expect(text).toMatch(/in at least 3 and in 30% or more of (those|them)/)
+    expect(text).toMatch(/fewer than 70%/)
+    expect(text).toMatch(/what was asked and what went wrong/)
+  }
+  for (const text of [part('README.md', '## Return visits and reviews'), part('docs/sound-garden.md', '## First release')]) {
+    expect(text).toMatch(/latest 100 answers without help and its latest 50 with help in full/)
+  }
+  expect(part('README.md', '## Focused checks')).toContain('npm run e2e -- tests/e2e/stats.spec.ts')
+})
+
 describe('the pitch games in the documents', () => {
   const design = 'docs/sound-garden.md'
   const steps = {

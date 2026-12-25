@@ -6,6 +6,7 @@ import type { Interruption } from '../interruption'
 import { label } from '../map'
 import type { Exercise, Round } from '../review'
 import { callLength, noteOf, type Voice } from '../sounds'
+import { mixUp } from '../stats'
 import { Assessment, reviewNote, type Progress, type Trial } from './assessment'
 import { easierBird, freshBird, lastTake, reviewBird, visitor, type BirdExample, type BirdStep } from './examples'
 import type { Host } from './taps'
@@ -118,7 +119,7 @@ export class BirdLesson {
 
   constructor(
     private garden: Garden, private play: Play, private interruption: Interruption,
-    private save: (progress: BirdProgress) => void, private host: Pick<Host, 'go' | 'completed' | 'recalled' | 'played'>,
+    private save: (progress: BirdProgress) => void, private host: Pick<Host, 'go' | 'completed' | 'recalled' | 'played' | 'answered'>,
     progress?: Progress,
   ) {
     this.assessment = new Assessment(6, 5, progress)
@@ -209,7 +210,7 @@ export class BirdLesson {
   }
 
   choose(position?: Position, window?: Position) {
-    const { example } = this
+    const { example, round } = this
     const correct = matches(example, position, window)
     const voice = position === undefined ? example.target : example.nests[position]
     this.response = {
@@ -217,11 +218,17 @@ export class BirdLesson {
       mistake: correct ? undefined : mistake(example, example.windowOnly || (position !== undefined && voice === example.target),
         window === example.window),
     }
-    if (this.round) this.recalled(correct)
+    let alone = !!round && !round.answered && !round.helped
+    if (round) this.recalled(correct)
     else if (this.example.window !== undefined) {
-      this.assessment.finish(correct)
+      alone = this.assessment.finish(correct).independent
       this.publish()
     }
+    this.host.answered('Stage 1', { right: correct, help: !alone, review: !!round, ...!example.easier && {
+      // The call, the other bird and the window, as far as the round asks for them.
+      asked: [...example.windowOnly ? [] : [example.target, ...example.nests.filter(other => other !== example.target)], ...example.window === undefined ? [] : ['window']],
+      slips: [...voice === example.target ? [] : [mixUp(example.target, voice)], ...window === example.window ? [] : ['window']],
+    } })
     this.present()
   }
 

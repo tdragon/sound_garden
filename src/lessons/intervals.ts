@@ -3,6 +3,7 @@ import type { Interruption } from '../interruption'
 import { namesOf } from '../keyboard'
 import type { Exercise } from '../review'
 import { callLength } from '../sounds'
+import { mixUp } from '../stats'
 import { beat } from '../calibration'
 import { Assessment, type Trial } from './assessment'
 import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, qualityOf, reviewLeap, scales, type Distance, type KeyExample, type Leap, type Quality } from './examples'
@@ -193,6 +194,14 @@ export class IntervalsLesson extends KeyLesson {
       ...key === notes[1] ? [] : [`your key was ${namesOf(key!).join(' or ')}`],
       ...this.kind === 'first' || name === leapOf(notes) ? [] : [`your name was ${name}`],
     ]
+  }
+
+  // The first rounds do not ask for the name.
+  protected noted([answer]: readonly KeyAnswer[]) {
+    const { notes } = this.example
+    const leap = leapOf(notes)
+    const { key, name } = answer!
+    return [{ asked: [leap], slips: [...this.kind === 'first' || name === leap ? [] : [mixUp(leap, name!)], ...key === notes[1] ? [] : ['key']] }]
   }
 
   protected judge([answer]: readonly KeyAnswer[]) {

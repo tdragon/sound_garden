@@ -52,6 +52,10 @@ Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Liste
 
 A **Review** card joins them while a review is due.
 
+**Your results** in the header of the map opens a page over it. **Train next** names up to three weak areas in plain words, each with a **Start** button that opens the instruction of its game. Below stand seven skills with their 18 games: the right answers among the latest 20 without help, the 20 before them when both groups have at least 8, the day of the latest answer, and answers with help on a line of their own. While the garden is muted the page opens, but its Start buttons are disabled.
+
+Only the latest 20 answers of a game without help decide what is weak. A slip is weak when it was possible in at least 8 of them and happened in at least 3 and in 30% or more of those. A game without such a slip is weak when it has at least 8 of these answers and fewer than 70% are right. With fewer than 8, the page says “Not enough rounds yet”.
+
 Every activity opens with an instruction: what you will hear, what to do, the control and why. It is silent until you press **Start**. It shows on each entry, not between rounds of the same activity.
 
 Listen to the visitor call twice, then the left and right birds reply. When the guide asks which bird sang it back, tap a nest or press 1 or 2 to hear it again. **Choose** confirms the last audition.
@@ -162,7 +166,9 @@ Taps are scored only after **Timing** is calibrated for the current input and ou
 
 ## Return visits and reviews
 
-Answers, used examples, level results, the opening activities played, review dates, the latest activity, the mix, the timing setup and the vibration choice are stored in this browser. The garden still opens silently, at 10% volume. After **Listen** it offers a due review, or a button back to the latest activity. A sound that was already playing when you left is replaced and never counts as an answer. Clearing the site's data resets the garden. If the browser blocks storage, progress lasts until the page closes. Play in one tab at a time, because two tabs in the same level overwrite each other's answers.
+Answers, used examples, level results, the opening activities played, review dates, the latest activity, the mix, the timing setup, the vibration choice and the answers for Your results are stored in this browser. The garden still opens silently, at 10% volume. After **Listen** it offers a due review, or a button back to the latest activity. A sound that was already playing when you left is replaced and never counts as an answer. Clearing the site's data resets the garden. If the browser blocks storage, progress lasts until the page closes. Play in one tab at a time, because two tabs in the same level overwrite each other's answers.
+
+For **Your results** each answer keeps its game, the day, right or not, with help or not, review or not, what was asked and what went wrong. Each game keeps its latest 100 answers without help and its latest 50 with help in full, and only the number of right and of all older ones. Rounds without a score and rounds that Play with me finished are not saved. An easier retry saves only right or not. Answers from before this page are taken over once, without a day and without what went wrong. The results never change a goal, a count, a step or a review date, and nothing leaves the browser.
 
 Each level sets reviews for days 1, 3 and 7 after its first completed lesson. For Find the bird that is the opening bird pair, for the other levels the first round in that level that is not a miss. Guided rounds count, and so do rounds without calibrated timing if you tapped. The opening walk and echo set no dates.
 
@@ -178,6 +184,8 @@ Install Chromium once with `npx playwright install chromium`. Playwright starts 
 npm test -- tests/controls.test.ts
 npm test -- tests/mixer.test.ts
 npm test -- tests/progress.test.ts tests/review.test.ts
+npm test -- tests/stats.test.ts
+npm run e2e -- tests/e2e/stats.spec.ts
 npm run e2e -- tests/e2e/garden.spec.ts
 npm run e2e -- tests/e2e/map.spec.ts
 npm run e2e -- tests/e2e/birds.spec.ts

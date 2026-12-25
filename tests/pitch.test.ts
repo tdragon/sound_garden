@@ -57,6 +57,7 @@ function open(stage: PitchStage, progress?: PitchProgress) {
       state.recalled.push(success)
       return false
     },
+    answered() {},
   }, progress)
   // Plays the open phrase, or only its first cues, and returns the notes it sounds.
   const listen = (cues = Infinity) => state.cues.slice(0, cues).flatMap(cue => {

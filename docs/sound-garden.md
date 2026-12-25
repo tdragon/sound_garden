@@ -51,6 +51,17 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 - **Mix** and **Play the keys** are free play.
 - **Review** joins them while a review is due and leaves after one finished review in a visit.
 
+**Your results.** A button in the header of the map opens a page over it, and closing the page leads back to the map. It shows, in this order:
+
+- **Train next:** at most three weak areas, one for each game, the highest share of misses first. Each is a sentence with its numbers and a Start button that opens the instruction of the game. While the garden is muted these buttons are disabled.
+- **Seven skills:** Voices, Beat and rhythm, Pitch, Notes and intervals, Blend, Scales and chords, and Tunes. Each shows the right answers among the latest 20 without help of each of its games.
+- **18 games** under their skills: the latest 20 answers against the 20 before them when both groups have at least 8, the day of the latest answer if it is known, and answers with help on a line of their own.
+- A line that the results stay in this browser and that clearing the site's data removes them.
+
+Only the latest 20 answers of a game without help decide. A slip is weak when it was possible in at least 8 of them and happened in at least 3 and in 30% or more of those. For two things mixed up, the base is the answers that asked for one of the two, and for two voices of Find the bird the rounds that had both. For early and late notes it is the takes with timing. A game without such a slip is weak when it has at least 8 of these answers and fewer than 70% are right. With fewer than 8 the page says “Not enough rounds yet”. When there are enough and nothing is weak, it says that no weak area stands out.
+
+An answer is without help when it counts toward its level, when it is the first answer of a review and nothing helped, or when it is a whole attempt in Songbook, Add the chords or Lead the band without help. All others are with help: the opening activities, first and warm-up rounds, the practice walk, Again, Slower, Footsteps, Play with me before a take, practice after Try again, easier retries and later answers of a review. Rounds without a score and rounds that the guide finished are not saved.
+
 **Instruction.** On every entry, four short lines say what you will hear, what to do, the control and why. No sound plays and no example counts as used until Start. A counted level also names its goal and says which help is practice. The instruction does not return between rounds.
 
 **Turns.** In the beat activities a large sign says Listen, counts 4, 3, 2, 1 on the count-in steps and changes to Your turn half a beat before the first step. With Play with me it says that the guide plays. It never shows taps or rests.
@@ -480,7 +491,7 @@ Use visible focus, large separated targets and text alongside icons. Offer capti
 
 ## First release
 
-Ship stages 1–10, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences, mix choices and the timing setup on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments, stage 8 with Scales and stage 9 with its three chord games, and stage 10 with Tune by ear, Songbook, Add the chords and Lead the band. No stage is left for later. The first release needs no account or microphone.
+Ship stages 1–10, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences, mix choices, the timing setup and the answers for Your results on this device. An answer holds its game, the local day, right or not, with help or not, review or not, what was asked and what went wrong. Each game keeps its latest 100 answers without help and its latest 50 with help in full, and totals of the older ones. The results never change goals, counts, steps, examples or review dates. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments, stage 8 with Scales and stage 9 with its three chord games, and stage 10 with Tune by ear, Songbook, Add the chords and Lead the band. No stage is left for later. The first release needs no account or microphone.
 
 ## Six-beginner playtest
 

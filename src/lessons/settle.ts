@@ -3,7 +3,7 @@ import type { Interruption } from '../interruption'
 import { namesOf } from '../keyboard'
 import type { Exercise } from '../review'
 import { Assessment } from './assessment'
-import { closest, easierSettle, effectOf, exampleSettle, freshSettle, reviewSettle, settling, type KeyExample } from './examples'
+import { closest, distanceOf, easierSettle, effectOf, exampleSettle, freshSettle, reviewSettle, settling, type KeyExample } from './examples'
 import { apart, KeyLesson, together, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 const named = (pitch: number) => namesOf(pitch).join(' or ')
@@ -58,6 +58,14 @@ export class SettleLesson extends KeyLesson {
   override confirm(answer: KeyAnswer) {
     if (effectOf(this.stays, answer.key!) === 'open') this.ask('This key is open: some people hear a blend, others a clash. Choose another one.')
     else super.confirm(answer)
+  }
+
+  // First the clash of the round, then the others that its keys can leave.
+  protected noted([answer]: readonly KeyAnswer[]) {
+    const { stays, moves, right } = this
+    const clash = (key: number) => distanceOf(stays, key)
+    const left = everyKey.filter(key => key !== stays && effectOf(stays, key) === 'clash')
+    return [{ asked: [...new Set([moves, ...left].map(clash))], slips: right.includes(answer!.key!) ? [] : [clash(answer!.key!)] }]
   }
 
   protected judge([answer]: readonly KeyAnswer[]) { return [!!answer && this.right.includes(answer.key!)] }

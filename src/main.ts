@@ -27,6 +27,7 @@ import { Mixer, type Conductor, type PartAction } from './mixer'
 import type { Host } from './lessons/taps'
 import { Store, type Saved } from './progress'
 import { Reviews, type PitchStage, type Stage } from './review'
+import { Stats } from './stats'
 
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const status = document.querySelector('#timing-status')!
@@ -34,11 +35,12 @@ const input = document.querySelector<HTMLSelectElement>('#input-route')!
 const output = document.querySelector<HTMLSelectElement>('#output-route')!
 const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
 const store = new Store()
+const stats = new Stats(store)
 const setupBefore = store.get('timing')
 const calibration = new Calibration(setupBefore?.input ?? 'pointer', setupBefore?.output ?? 'speakers',
   setupBefore?.routes, value => store.set('timing', value))
 const garden = mountGarden(handle, store.get('vibration'))
-const map = mountMap(handle, closeMap)
+const map = mountMap(handle, closeMap, () => stats.results)
 const audio = new GardenAudio(interrupt)
 const interruption = new Interruption(audio)
 const varied = "The timing varied. Let's listen together. Try a practice walk, then compare speakers and Bluetooth with the same input. Tapping or playback can vary."
@@ -83,6 +85,7 @@ const host: Host = {
     }
     return more
   },
+  answered(game, answer) { stats.add(game, answer) },
 }
 const birds = new BirdLesson(garden, playBirds, interruption, save('birds'), host, store.get('birds'))
 const pulse = new PulseLesson(garden, host, interruption, save('pulse'), store.get('pulse'))
@@ -90,7 +93,7 @@ const rhythm = new RhythmLesson(garden, host, interruption, save('rhythm'), stor
 const pitch = (stage: PitchStage, name: 'higher' | 'order' | 'tune') =>
   new PitchLesson(stage, garden, playBirds, interruption, save(name), host, store.get(name))
 const keyHost: KeyHost = {
-  go: host.go, completed: host.completed, recalled: host.recalled,
+  go: host.go, completed: host.completed, recalled: host.recalled, answered: host.answered,
   prepare(voice, low, size = 13) { audio.prepare(Array.from({ length: size }, (_, i) => ({ voice, pitch: low + i }))) },
 }
 const notes = new NotesLesson(garden, playBirds, interruption, save('notes'), keyHost, store.get('notes'))
@@ -108,7 +111,7 @@ const tuneHost: TuneHost = {
     return start
   },
   stop: host.stop, get now() { return host.now }, get correction() { return host.correction },
-  go: host.go, completed: host.completed, recalled: host.recalled,
+  go: host.go, completed: host.completed, recalled: host.recalled, answered: host.answered,
   prepare(notes) { audio.prepare(notes) },
 }
 const ear = new EarLesson(garden, tuneHost, interruption, save('ear'), store.get('ear'))

@@ -208,7 +208,7 @@ test('site data cleared in an open garden stays cleared after the next presses',
   await birds(page)
   await enter(page, '#onward', 'Find the bird')
   await answer(page, 'first')
-  expect(Object.keys(await saved(page)).sort()).toEqual(['birds', 'place', 'played', 'reviews', 'vibration'])
+  expect(Object.keys(await saved(page)).sort()).toEqual(['birds', 'place', 'played', 'reviews', 'stats', 'vibration'])
   await clearSiteData(page)
   await page.click('#next')
   await answer(page, 'first')

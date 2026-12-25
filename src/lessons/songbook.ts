@@ -194,9 +194,12 @@ export class SongbookLesson extends TakeLesson {
   }
   protected override get controls() { return { again: true, retry: !this.easier, list: true } }
 
-  protected record({ right, alone, timed }: Outcome) {
-    if (!right || !alone || this.easier) return
-    const { tune, item } = this
+  protected record(outcome: Outcome) {
+    const { right, alone, timed } = outcome
+    const { tune, item, easier } = this
+    this.host.answered('Songbook', { right, help: !alone || !!easier, review: false,
+      ...!easier && this.noted(outcome, tune!.id, item === 'whole' ? 'whole tune' : `phrase ${item + 1}`) })
+    if (!right || !alone || easier) return
     const before = this.of(tune!)
     const now = timed ? 'timed' : 'notes'
     this.progress[tune!.id] = item === 'whole' ? { ...before, whole: better(before.whole, now) } :

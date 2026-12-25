@@ -1,6 +1,7 @@
 import type { KeyAnswer, Marks } from '../garden'
 import type { Interruption } from '../interruption'
 import type { Exercise } from '../review'
+import { mixUp } from '../stats'
 import { Assessment, countText } from './assessment'
 import {
   freshScale, partOf, qualities, qualityOf, reviewScale, revoiced, scaleLengths, scaleOf, scales, type KeyExample, type Quality,
@@ -109,6 +110,17 @@ export class ScalesLesson extends KeyLesson {
   protected judge(answers: readonly KeyAnswer[]) {
     const { quality, keys } = this.given(answers)
     return [(!this.naming || quality === this.quality) && (!this.building || !!keys && !this.misplaced(keys).length)]
+  }
+
+  protected noted(answers: readonly KeyAnswer[]) {
+    const { quality, keys } = this.given(answers)
+    const step = (i: number) => `step ${i + 1}`
+    // On day 3 only steps 6 and 7 are missing. The first note is always there.
+    const open = !this.building ? [] : this.round?.exercise.day === 3 ? [5, 6] : [...this.example.notes.keys()].slice(1)
+    return [{
+      asked: [...this.naming ? [this.quality] : [], ...open.map(step)],
+      slips: [...!this.naming || quality === this.quality ? [] : [mixUp(this.quality, quality!)], ...keys ? this.misplaced(keys).map(step) : []],
+    }]
   }
 
   private name(pitch: number) { return nameIn(this.example.notes[0]!, this.quality, pitch) }

@@ -16,7 +16,7 @@ import type { Host } from './taps'
 export type TuneGarden = Pick<ReturnType<typeof mountGarden>, 'showKeys' | 'caption' | 'verdict' | 'result' | 'score' | 'light' | 'here' | 'boxes' | 'beat' | 'slow'>
 // Takes the keys of an open take, in raw milliseconds on the audio clock.
 export interface KeyTake { press(pitch: number, at: number): void, release(pitch: number, at: number): void }
-export type TuneHost = Pick<Host, 'stop' | 'now' | 'correction' | 'go' | 'completed' | 'recalled'> & {
+export type TuneHost = Pick<Host, 'stop' | 'now' | 'correction' | 'go' | 'completed' | 'recalled' | 'answered'> & {
   play(cues: Cue[], take?: KeyTake): number
   prepare(notes: readonly Note[]): void
 }
@@ -235,6 +235,12 @@ export abstract class TakeLesson {
 
   protected get slips() { return this.outcome!.marks.filter(mark => !good(mark)) }
 
+  // What a take was asked for and what went wrong in it, for Your results.
+  protected noted({ marks, timed, release }: Outcome, ...asked: readonly string[]) {
+    const kinds = marks.filter(mark => !good(mark)).map(({ kind }): string => kind)
+    return { asked: [...asked, ...timed ? ['timed'] : []], slips: [...new Set(kinds), ...release ? [`end ${release}`] : []] }
+  }
+
   // The number of a phrase and of the note in it.
   private spot({ note, played }: NoteMark) {
     const { notes, rows } = this.piece
@@ -446,9 +452,13 @@ export class EarLesson extends TakeLesson {
     this.open({ notes: notes.map(note => ({ ...note, at: note.at - from })), beats, home, voice, rows: [{ at: 0, beats }], release: stage === 2 })
   }
 
-  protected record({ right, alone, timed }: Outcome) {
+  protected record(outcome: Outcome) {
+    const { right, alone, timed } = outcome
     const { round, kind, host, assessment } = this
+    const save = (alone: boolean) => host.answered('Tune by ear',
+      { right, help: !alone, review: !!round, ...kind !== 'easier' && this.noted(outcome, nameOf(this.example.id)) })
     if (round) {
+      save(alone && !round.answered)
       // Only the first take of a review counts for it.
       if (round.answered) return
       round.answered = true
@@ -456,9 +466,10 @@ export class EarLesson extends TakeLesson {
       return
     }
     if (kind === 'first') this.taught++
-    if (kind === 'round') {
+    if (kind !== 'round') save(false)
+    else {
       if (!alone) assessment.help()
-      assessment.finish(right)
+      save(assessment.finish(right).independent)
       if (right && alone) this.best = better(this.best, timed ? 'timed' : 'notes')
     }
     this.publish()

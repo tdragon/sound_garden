@@ -420,12 +420,13 @@ dialog button { margin: 24px auto 6px }
 #verdict { font-size: 27px; font-weight: 900; line-height: 1.1; margin-bottom: 6px }
 #count { max-width: 72ch; margin: 10px auto 0; font-size: 16px; line-height: 1.25; text-wrap: balance }
 .at-result #caption { font-size: clamp(20px, 1.7vw, 25px); width: auto; max-width: min(58ch, 62vw); line-height: 1.2 }
-#map, #instruction { max-width: none; max-height: calc(100dvh - 12px); padding: 16px; border-radius: 24px }
+#map, #instruction, #results { max-width: none; max-height: calc(100dvh - 12px); padding: 16px; border-radius: 24px }
 #map { width: min(97vw, 900px) }
-#map form { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px }
-#map h2, #instruction h2 { margin: 0 }
-#map button, #instruction button { margin: 0; padding: 0 16px; min-height: 46px }
-#map form button, #other { background: #e4efd7 }
+#map form, #results form { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px }
+#map h2, #instruction h2, #results h2 { margin: 0 }
+#map button, #instruction button, #results button { margin: 0; padding: 0 16px; min-height: 46px }
+#map form button, #results form button, #other { background: #e4efd7 }
+#map #results-open { margin-left: auto }
 #map-muted { margin: 0 0 8px }
 #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none }
 #cards li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 12px; background: #f1f5df; border-radius: 18px }
@@ -434,6 +435,16 @@ dialog button { margin: 24px auto 6px }
 #cards h3 { margin: 0; font-size: 16px; line-height: 1.15 }
 #cards p { margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.2 }
 #cards .progress { font-weight: 850; color: #14593a }
+#results { width: min(96vw, 620px); overflow-wrap: break-word }
+#results h3 { margin: 18px 0 2px; font-size: 21px; line-height: 1.2 }
+#results h4 { margin: 0; font-size: 16px; line-height: 1.2 }
+#results p { margin: 2px 0 0; font-size: 15px; font-weight: 600; line-height: 1.35 }
+#results ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none }
+#results li { padding: 10px 12px; background: #f1f5df; border-radius: 18px }
+#weak li { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+#weak .leaf { flex-shrink: 0; font-size: 16px; box-shadow: 0 3px #0f5636 }
+#weak .leaf:disabled { background: #e5edd8; color: #516652; box-shadow: none }
+#results > p { margin: 18px 0 4px }
 #instruction { width: min(96vw, 620px); padding: 20px 24px }
 #instruction dl { margin: 14px 0; gap: 8px 16px }
 #instruction dd { font-weight: 700 }

@@ -17,6 +17,7 @@ import { SettleLesson } from '../src/lessons/settle'
 import { BandLesson, HarmonyLesson, type BandProgress, type HarmonyProgress } from '../src/lessons/band'
 import { SongbookLesson, type SongbookProgress } from '../src/lessons/songbook'
 import { EarLesson, type EarProgress } from '../src/lessons/tunes'
+import { resultsOf, Stats, weakAreas } from '../src/stats'
 import { keysOpen, tunesOpen } from './lesson'
 
 function memory() {
@@ -131,7 +132,7 @@ describe('a save from before the map', () => {
     } as unknown as ReturnType<typeof mountGarden>
     const interruption = new Interruption({ pause() {} } as GardenAudio)
     const birds = new BirdLesson(garden, () => {}, interruption, saved => store.set('birds', saved),
-      { go() {}, completed() {}, recalled: () => false, played() {} }, store.get('birds'))
+      { go() {}, completed() {}, recalled: () => false, played() {}, answered() {} }, store.get('birds'))
     expect(birds.count).toMatchObject({ right: 4, left: 1 })
     birds.stage()
     // Right, right, miss, right, right: step 2.
@@ -188,7 +189,7 @@ it('loads a save from before the pitch games unchanged and starts the new levels
   const levels = (['higher', 'order', 'tune'] as const).map((name, i) => {
     expect(store.get(name)).toBeUndefined()
     const lesson = new PitchLesson(pitchStages[i]!, garden, none, new Interruption({ pause() {} } as GardenAudio),
-      saved => store.set(name, saved), { go: none, completed: none, recalled: () => false }, store.get(name))
+      saved => store.set(name, saved), { go: none, completed: none, recalled: () => false, answered: none }, store.get(name))
     expect(cardText(lesson.count)).toBe('0 right in this set, 5 of 6 needed')
     return { name, lesson }
   })
@@ -378,4 +379,68 @@ it('continues an unfinished set, never scores the unanswered item and keeps revi
   next.begin('walk-95')
   next.finish(true)
   expect(new Assessment(4, 3, next.snapshot()).mastered).toBe(true)
+})
+
+describe('a save from before Your results', () => {
+  const trial = (correct: boolean, independent = true, guided = false) => ({ id: 'any', correct, independent, guided })
+  const level = (...trials: ReturnType<typeof trial>[]) => ({ used: ['any'], trials, mastered: false, taught: 2 })
+  const beforeStats = {
+    ...beforeTunes,
+    birds: level(trial(true), trial(false), trial(true, false), trial(true, false, true), trial(false)),
+    intervals: { ...level(trial(true), trial(false, false)), second: [trial(false), trial(true, false, true), trial(true)] },
+    ear: level(trial(false)),
+    songbook: { twinkle: { phrases: { 0: 'timed' } } }, harmony: { twinkle: { chords: [1], done: true } }, band: { mary: 'notes' },
+  }
+  const open = (saved: object) => {
+    const storage = memory()
+    storage.items.set(key, JSON.stringify(saved))
+    const visit = () => {
+      const store = new Store(() => storage)
+      return { store, stats: new Stats(store, () => new Date(2026, 2, 2)) }
+    }
+    return { visit, read: () => JSON.parse(storage.items.get(key)!) }
+  }
+  const known = (right: boolean, help = false) => ({ right, help, review: false })
+
+  it('keeps every other part and takes the answers of the 15 counted levels over once, in their order', () => {
+    const { visit, read } = open(beforeStats)
+    const { store } = visit()
+    const { stats, ...rest } = read()
+    expect(rest).toEqual(beforeStats)
+    for (const [name, value] of Object.entries(beforeStats)) expect(store.get(name as 'birds')).toEqual(value)
+    expect(stats['Stage 1']).toEqual({
+      alone: { answers: [known(true), known(false), known(false)], older: { right: 0, all: 0 } },
+      helped: { answers: [known(true, true)], older: { right: 0, all: 0 } },
+    })
+    expect(stats.Intervals.alone.answers).toEqual([known(true), known(false), known(true)])
+    expect(stats.Intervals.helped.answers).toEqual([known(false, true)])
+    // The only walk was guided, and Order the notes and Follow the tune have no answers.
+    expect(Object.keys(stats)).toEqual(['Stage 1', 'Stage 3', 'Higher or lower', 'Named notes', 'Intervals', 'Blend or clash', 'Settle the clash',
+      'Scales', 'Major or minor', 'Build the chord', 'Chord changes', 'Tune by ear'])
+
+    const next = visit()
+    expect(read().stats).toEqual(stats)
+    next.stats.add('Stage 1', { right: true, help: false, review: false, asked: ['window'], slips: [] })
+    visit()
+    expect(read().stats['Stage 1'].alone.answers).toEqual([known(true), known(false), known(false), { day: '2026-03-02', ...known(true), asked: ['window'], slips: [] }])
+    expect(read().stats.Intervals).toEqual(stats.Intervals)
+  })
+
+  it('saves nothing on a first visit until an answer', () => {
+    const { visit, read } = open({ vibration: true })
+    const { stats } = visit()
+    expect(read()).toEqual({ vibration: true })
+    stats.add('Songbook', { right: true, help: false, review: false, asked: ['twinkle'], slips: [] })
+    expect(Object.keys(read())).toEqual(['vibration', 'stats'])
+  })
+
+  it('counts the old answers in the results but never as the base of a slip', () => {
+    const { visit, read } = open({ birds: level(...Array.from({ length: 10 }, (_, i) => trial(i > 0))) })
+    const { stats } = visit()
+    const wrong = { right: false, help: false, review: false, asked: ['window'], slips: ['window'] }
+    for (let i = 0; i < 3; i++) stats.add('Stage 1', wrong)
+    expect(resultsOf(read().stats).skills[0]).toMatchObject({ text: '9 of 13 right without help.', games: [{ lines: ['9 of the latest 13 right.', 'Latest answer: 2 March 2026.'] }] })
+    // 9 of 13 is below 70%, and the three slips have a base of three.
+    expect(weakAreas(read().stats)).toMatchObject([{ game: 'Stage 1', misses: 4, of: 13, text: '9 of your latest 13 answers in Find the bird were right.' }])
+  })
 })

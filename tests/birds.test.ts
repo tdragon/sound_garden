@@ -91,7 +91,7 @@ describe('bird results', () => {
       slow: false,
     } as unknown as ReturnType<typeof mountGarden>
     const lesson = new BirdLesson(garden, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio),
-      saved => { state.progress = saved }, { go() {}, completed() {}, recalled: () => false, played() {} }, progress)
+      saved => { state.progress = saved }, { go() {}, completed() {}, recalled: () => false, played() {}, answered() {} }, progress)
     open(lesson)
     const play = () => {
       const calls = cues.filter(cue => cue.sound)
@@ -276,7 +276,7 @@ describe('notes from round to round', () => {
     } as unknown as ReturnType<typeof mountGarden>
     const interruption = new Interruption({ pause() {} } as GardenAudio)
     const lesson = new BirdLesson(garden, next => { cues = next }, interruption,
-      next => { saved = JSON.parse(JSON.stringify(next)) }, { go() {}, completed() {}, recalled: () => false, played() {} }, progress)
+      next => { saved = JSON.parse(JSON.stringify(next)) }, { go() {}, completed() {}, recalled: () => false, played() {}, answered() {} }, progress)
     // Runs the phrase up to a time and returns the one take that all its pitched calls share.
     const play = (until = Infinity) => {
       const now = cues.filter(cue => cue.at <= until)

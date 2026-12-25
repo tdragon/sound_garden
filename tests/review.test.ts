@@ -563,7 +563,7 @@ describe('reviews of the pitch games', () => {
     const lesson = new PitchLesson(stage, {
       showPair: none, showBoard: none, ask: none, caption: none, verdict: none, picture: none, result: none, slow: false,
     }, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio), saved => { progress = saved }, {
-      go: none, completed: name => reviews.completed(name), recalled: (name, success) => reviews.recalled(name, success),
+      go: none, completed: name => reviews.completed(name), recalled: (name, success) => reviews.recalled(name, success), answered: none,
     })
     const listen = () => cues.flatMap(cue => {
       cue.draw?.()
@@ -576,7 +576,8 @@ describe('reviews of the pitch games', () => {
     else {
       if (how === 'again') lesson.again()
       const right = solution(stage, readPitch(progress!.used.at(-1)!))
-      lesson.confirm(how === 'wrong' ? right.map(() => 9) : right)
+      const wrong = stage === 'Follow the tune' ? right.map(move => move ? -move : 1) : stage === 'Order the notes' ? [...right].reverse() : [1 - right[0]!]
+      lesson.confirm(how === 'wrong' ? wrong : right)
     }
     listen()
     expect(progress!.trials).toHaveLength(review ? 0 : 1)

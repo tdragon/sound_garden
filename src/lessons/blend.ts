@@ -2,6 +2,7 @@ import type { KeyAnswer, Marks } from '../garden'
 import type { Interruption } from '../interruption'
 import { namesOf } from '../keyboard'
 import type { Exercise } from '../review'
+import { mixUp } from '../stats'
 import { Assessment } from './assessment'
 import { stepOf } from './birds'
 import { distanceOf, easierBlend, effectOf, freshBlend, openBlend, reviewBlend, type BirdStep, type KeyExample } from './examples'
@@ -84,6 +85,11 @@ export class BlendLesson extends KeyLesson {
   protected judge([answer]: readonly KeyAnswer[]) {
     if (this.kind === 'open') return [true]
     return [answer?.name === (this.kind === 'easier' ? places[this.clashing] : effectOf(...this.pair()) === 'blend' ? 'Blend' : 'Clash')]
+  }
+
+  protected noted([answer]: readonly KeyAnswer[]) {
+    const [asked, chosen] = [effectOf(...this.pair()), answer!.name!.toLowerCase()]
+    return [{ asked: [asked], slips: asked === chosen ? [] : [mixUp(asked, chosen)] }]
   }
 
   protected explain([answer]: readonly KeyAnswer[] = []) {

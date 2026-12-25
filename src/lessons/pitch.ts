@@ -6,6 +6,7 @@ import type { Interruption } from '../interruption'
 import { label } from '../map'
 import type { Exercise, PitchStage, Round } from '../review'
 import { callLength, pitchNames, type Pitch } from '../sounds'
+import { gapOf, mixUp } from '../stats'
 import { Assessment, reviewNote, type Progress } from './assessment'
 import { stepOf } from './birds'
 import { easierPitch, freshPitch, freshTune, movesOf, pitchRounds, readPitch, reviewPitch, type BirdStep, type PitchExample } from './examples'
@@ -103,6 +104,26 @@ export function drawing(stage: PitchStage, example: PitchExample, marks: readonl
   }
 }
 
+// What a round asks for and what went wrong in it, for Your results.
+export function noted(stage: PitchStage, example: PitchExample, answer: Answer) {
+  const { notes, asked } = example
+  const wrong = !accepts(stage, example, answer)
+  if (stage === 'Higher or lower') {
+    const gap = gapOf(notes[0]!, notes[1]!)
+    return { asked: [asked!, gap], slips: wrong ? [gap] : [] }
+  }
+  if (stage === 'Order the notes') {
+    const slip = answer.findIndex((bird, i) => i > 0 && notes[bird]! < notes[answer[i - 1]!]!)
+    return {
+      asked: [...new Set(notes.flatMap((a, i) => notes.slice(i + 1).map(b => gapOf(a, b))))],
+      slips: wrong ? [gapOf(notes[answer[slip - 1]!]!, notes[answer[slip]!]!)] : [],
+    }
+  }
+  const name = (move: number) => words[move]!.toLowerCase()
+  const right = solution(stage, example)
+  return { asked: right.map(name), slips: [...new Set(right.flatMap((move, i) => move === answer[i] ? [] : [mixUp(name(move), name(answer[i]!))]))] }
+}
+
 const openings: Record<PitchStage, string> = {
   'Higher or lower': 'The left bird sings, then the right.',
   'Order the notes': 'The birds sing from left to right.',
@@ -131,7 +152,7 @@ export class PitchLesson {
 
   constructor(
     private stageName: PitchStage, private garden: PitchGarden, private play: Play, private interruption: Interruption,
-    private save: (progress: PitchProgress) => void, private host: Pick<Host, 'go' | 'completed' | 'recalled'>, progress?: Progress,
+    private save: (progress: PitchProgress) => void, private host: Pick<Host, 'go' | 'completed' | 'recalled' | 'answered'>, progress?: Progress,
   ) {
     this.assessment = new Assessment(6, 5, progress)
     this.example = readPitch(pitchRounds[stageName][0]![0]!)
@@ -226,16 +247,21 @@ export class PitchLesson {
   private respond(correct: boolean, answer?: Answer) {
     const { round, example, assessment, host, stageName } = this
     this.response = { answer, correct }
+    const save = (alone: boolean) => answer && host.answered(stageName,
+      { right: correct, help: !alone, review: !!round, ...!example.easier && noted(stageName, example, answer) })
     if (round) {
+      save(!round.answered && !round.helped)
       // Only the first response of a review counts for it.
       if (round.answered) return
       round.answered = true
       round.more = host.recalled(stageName, !!answer && correct && !round.helped)
       return
     }
-    if (!this.practice) {
-      assessment.finish(correct, !answer)
+    if (this.practice) save(false)
+    else {
+      const { independent } = assessment.finish(correct, !answer)
       this.publish()
+      save(independent)
     }
     if (correct) host.completed(stageName)
   }

@@ -12,6 +12,7 @@ import type { SongbookProgress } from './lessons/songbook'
 import type { BandProgress, HarmonyProgress } from './lessons/band'
 import type { MixChoices } from './mixer'
 import type { Schedules } from './review'
+import type { SavedStats } from './stats'
 
 export interface Saved {
   birds?: BirdProgress
@@ -42,6 +43,8 @@ export interface Saved {
   place?: Place
   // The opening activities that reached their end.
   played?: Opening[]
+  // The answers of all games, for Your results.
+  stats?: SavedStats
 }
 
 export const key = 'sound-garden'

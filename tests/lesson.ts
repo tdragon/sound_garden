@@ -74,6 +74,7 @@ export function setup(correction = 0) {
       recalled.push({ stage, success })
       return state.more
     },
+    answered() {},
   }
   const audio: Pick<GardenAudio, 'pause'> = { pause() { phrase = undefined } }
   const interruption = new Interruption(audio as GardenAudio)
@@ -148,7 +149,7 @@ export function keysOpen<Saved extends KeyProgress>(
       state.recalled.push(success)
       return reviews ? reviews.recalled(stage, success) : state.more
     },
-    prepare() {},
+    prepare() {}, answered() {},
   })
   // Plays the open phrase, or only its first cues, and returns the notes it sounds.
   const listen = (cues = Infinity) => [...state.cues].sort((a, b) => a.at - b.at).slice(0, cues).flatMap(cue => {
@@ -220,7 +221,7 @@ export function tunesOpen<Saved, Lesson extends object>(
       state.recalled.push(success)
       return reviews ? reviews.recalled(stage, success) : false
     },
-    prepare() {},
+    prepare() {}, answered() {},
   }
   const interruption = new Interruption({ pause() { phrase = undefined } } as GardenAudio)
   const lesson = make(garden, host, interruption, saved => { state.saved = structuredClone(saved) })

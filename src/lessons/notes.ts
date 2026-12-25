@@ -6,12 +6,13 @@ import { namesOf, staffPitches, staffPlaces } from '../keyboard'
 import { label } from '../map'
 import type { BlendStage, ChordStage, Exercise, KeyStage, Round } from '../review'
 import { callLength, type Player } from '../sounds'
+import type { Answer } from '../stats'
 import { Assessment, cardText, reviewNote, type Progress } from './assessment'
 import { easierNotes, firstNotes, freshNotes, reviewNotes, type KeyExample } from './examples'
 import type { Host } from './taps'
 
 export type KeyGarden = Pick<ReturnType<typeof mountGarden>, 'showKeys' | 'mark' | 'caption' | 'verdict' | 'result' | 'slow'>
-export type KeyHost = Pick<Host, 'go' | 'completed' | 'recalled'> & { prepare(voice: Player, low: number, size?: number): void }
+export type KeyHost = Pick<Host, 'go' | 'completed' | 'recalled' | 'answered'> & { prepare(voice: Player, low: number, size?: number): void }
 type Play = (cues: Cue[], count?: boolean, preserveCount?: boolean) => void
 
 export interface KeyProgress extends Progress {
@@ -22,6 +23,8 @@ export interface KeyProgress extends Progress {
 
 // A counted round, a practice round of the first visit, a warm-up, an easier retry or a round without a score.
 export type Kind = 'round' | 'first' | 'warm' | 'easier' | 'open'
+// What one answer was asked for and what went wrong in it, for Your results.
+export type Noted = Required<Pick<Answer, 'asked' | 'slips'>>
 export type Task = KeysView & { question: string }
 // A note at a beat, for one call or longer. `beside` is the other note of its pair or the others of its
 // chord, `says` the caption from there on and `shows` what the keys show from there on.
@@ -92,6 +95,8 @@ export abstract class KeyLesson {
   // One sentence on what was right or wrong. Without answers it only tells the solution.
   protected abstract explain(answers?: readonly KeyAnswer[]): string
   protected abstract marks(answers?: readonly KeyAnswer[]): Marks
+  // One for each result of judge(). An easier retry has none.
+  protected abstract noted(answers: readonly KeyAnswer[]): Noted[]
 
   get voice() { return this.example.voice }
   // The note that sounds with every key the player tries.
@@ -181,7 +186,13 @@ export abstract class KeyLesson {
     const { round, guided, host, stageName } = this
     const right = !results.includes(false)
     this.results = results
+    const save = (alone: boolean) => {
+      if (guided || this.kind === 'open') return
+      const noted = this.kind === 'easier' ? [] : this.noted(this.answers)
+      results.forEach((right, i) => host.answered(stageName, { right, help: !alone, review: !!round, ...noted[i] }))
+    }
     if (round) {
+      save(!round.answered && !round.helped)
       // Only the first response of a review counts for it.
       if (round.answered) return
       round.answered = true
@@ -190,7 +201,7 @@ export abstract class KeyLesson {
       return
     }
     if (right && (this.kind === 'first' || this.kind === 'warm' && !guided && !this.helped)) this.taught++
-    if (this.kind === 'round') this.assessment.finish(results, guided)
+    save(this.kind === 'round' && this.assessment.finish(results, guided).independent)
     this.finished()
     this.publish()
     if (right && this.kind !== 'open') host.completed(stageName)
@@ -330,6 +341,17 @@ export class NotesLesson extends KeyLesson {
 
   protected judge(answers: readonly KeyAnswer[]) {
     return this.example.notes.map((_, i) => !!answers[i] && !this.slips(i, answers[i]).length)
+  }
+
+  protected noted(answers: readonly KeyAnswer[]) {
+    return this.example.notes.map((pitch, i): Noted => {
+      const { names, places } = this.tasks()[i]!
+      const { key, name, place } = answers[i]!
+      return {
+        asked: [letterOf(pitch), 'key', ...names ? ['name'] : [], ...places ? ['place'] : []],
+        slips: [...key === pitch ? [] : ['key'], ...!names || name === letterOf(pitch) ? [] : ['name'], ...!places || place === pitch ? [] : ['place']],
+      }
+    })
   }
 
   protected explain(answers?: readonly KeyAnswer[]) {

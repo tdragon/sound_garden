@@ -160,6 +160,8 @@ export class RhythmLesson extends TapLesson<Pattern> {
     return this.attempts.find(attempt => attempt.score && !barPasses(attempt)) ?? this.attempts.at(-1)!
   }
 
+  protected get asked() { return this.item.halves ? undefined : this.item.hits.map(Number).join('') }
+
   protected row() {
     const { item, guided } = this
     return { first: 0, beats: 4, onsets: guided || item.halves ? onsetsOf(item.hits) : [] }

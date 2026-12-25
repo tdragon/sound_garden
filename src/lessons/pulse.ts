@@ -103,6 +103,9 @@ export class PulseLesson extends TapLesson<Walk> {
 
   protected get compared() { return this.attempts[0]! }
 
+  // Only an easier walk has four steps and an id.
+  protected get asked() { return this.item.id && this.item.beats === 4 ? undefined : `${this.item.bpm} bpm` }
+
   protected override present(options: { footsteps?: boolean }) {
     super.present({ footsteps: options.footsteps })
   }

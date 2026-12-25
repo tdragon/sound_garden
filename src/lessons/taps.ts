@@ -6,6 +6,7 @@ import type { Interruption } from '../interruption'
 import { label, type Opening } from '../map'
 import type { Exercise, Round, Stage } from '../review'
 import { Take } from '../scoring'
+import type { Answered, Game } from '../stats'
 import { Assessment, reviewNote, type Progress } from './assessment'
 
 export type TapGarden = Pick<ReturnType<typeof mountGarden>,
@@ -26,6 +27,8 @@ export interface Host {
   completed(stage: Stage): void
   // Saves the first response to a review exercise. Returns whether another one follows.
   recalled(stage: Stage, success: boolean): boolean
+  // Saves an answer of the player for Your results. It changes nothing in a game.
+  answered(game: Game, answer: Answered): void
 }
 
 // Times are relative to the phrase. Onsets are step numbers within the bar.
@@ -96,6 +99,8 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   // The attempt that the sentence, the replay and the graph are about.
   protected abstract get compared(): Attempt
   protected get heading(): string | undefined { return undefined }
+  // What the round asks for. An easier retry saves only right or not.
+  protected abstract get asked(): string | undefined
   abstract next(): void
 
   get count() { return this.assessment.count }
@@ -263,7 +268,8 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   }
 
   protected record() {
-    const { outcome, round } = this
+    const { outcome, round, asked } = this
+    let alone = !!round && !round.answered && !round.helped
     if (outcome === 'unscored') {
       // Without trusted timing, keep the practice but record neither a pass nor a miss.
       this.savePractice()
@@ -273,8 +279,14 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
       }
       if (!this.attempts.some(attempt => attempt.taps.length)) return
     } else if (this.item.id && !round) {
-      this.assessment.finish(outcome !== 'missed', this.guided)
+      alone = this.assessment.finish(outcome !== 'missed', this.guided).independent
       this.publish()
+    }
+    if (outcome === 'passed' || outcome === 'missed') {
+      const slips = this.attempts.flatMap(attempt => marks(attempt)).flatMap(({ kind }) => kind === 'on time' ? [] : [kind])
+      this.host.answered(this.stageName, {
+        right: outcome === 'passed', help: !alone, review: !!round, ...asked !== undefined && { asked: [asked], slips: [...new Set(slips)] },
+      })
     }
     if (!this.item.id) return
     if (!round) {

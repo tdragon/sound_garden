@@ -173,6 +173,12 @@ export class HarmonyLesson {
       progress[tune!.id] = { chords: this.chosen.map(step => step!), done }
       this.save(progress)
     }
+    const { boxes, chosen, easier, helped } = this
+    this.host.answered('Add the chords', { right: fits, help: helped, review: false, ...!easier && {
+      // Every chord that has a box where it does not fit, and the chosen ones among them.
+      asked: [tune!.id, ...[1, 4, 5].filter(step => boxes.some(({ accepted }) => !accepted.includes(step))).map(String)],
+      slips: [1, 4, 5].filter(step => boxes.some(({ accepted }, i) => chosen[i] === step && !accepted.includes(step))).map(String),
+    } })
     this.show()
   }
 
@@ -256,8 +262,11 @@ export class BandLesson extends TakeLesson {
   protected override get extraNotes(): readonly Note[] { return [1, 4, 5].map(step => ({ voice: 'cello', pitch: bassNote(this.tune!.home, step) })) }
   protected override get controls() { return { replay: 'Replay' as const, retry: this.easier === undefined, list: true } }
 
-  protected record({ right, alone, timed }: Outcome) {
-    if (!right || !alone || this.easier !== undefined) return
+  protected record(outcome: Outcome) {
+    const { right, alone, timed } = outcome
+    const easier = this.easier !== undefined
+    this.host.answered('Lead the band', { right, help: !alone || easier, review: false, ...!easier && this.noted(outcome, this.tune!.id) })
+    if (!right || !alone || easier) return
     this.progress[this.tune!.id] = better(this.progress[this.tune!.id], timed ? 'timed' : 'notes')
     this.save(this.progress)
   }

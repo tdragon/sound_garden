@@ -1,4 +1,5 @@
 import type { GardenAction, Place } from './garden'
+import type { Results } from './stats'
 import { blendStages, chordStages, keyStages, pitchStages, type Exercise, type Stage } from './review'
 
 export type Activity = Place | 'Birds'
@@ -298,14 +299,17 @@ function find<T extends HTMLElement = HTMLElement>(selector: string) {
   return document.querySelector<T>(selector)!
 }
 
-// Both windows are modal, so no shortcut reaches the garden behind them.
-export function mountMap(emit: (action: GardenAction) => void, closed: () => void) {
+// All windows are modal, so no shortcut reaches the garden behind them.
+export function mountMap(emit: (action: GardenAction) => void, closed: () => void, results: () => Results) {
   const map = find<HTMLDialogElement>('#map')
   const guide = find<HTMLDialogElement>('#instruction')
   const start = find<HTMLButtonElement>('#start')
+  const page = find<HTMLDialogElement>('#results')
   // Set while a window waits for a choice. Any other way out of it is a close without one.
   let choosing = false
   let instructing = false
+  // The garden is muted, so nothing starts.
+  let silent = false
 
   const list = find('#cards')
   const rows = cards.map(([id, name, trains]) => {
@@ -324,8 +328,50 @@ export function mountMap(emit: (action: GardenAction) => void, closed: () => voi
 
   function hide() {
     choosing = instructing = false
+    page.close()
     map.close()
     guide.close()
+  }
+
+  const line = (tag: string, text: string) => {
+    const node = document.createElement(tag)
+    node.textContent = text
+    return node
+  }
+  // Your results lies over the map, so closing it leads back there.
+  find('#results-open').onclick = () => {
+    const { weak, note, skills } = results()
+    find('#weak-note').hidden = !note
+    find('#weak-note').textContent = note ?? ''
+    find('#weak').replaceChildren(...weak.map(({ game, text }) => {
+      const area = document.createElement('li')
+      const words = document.createElement('div')
+      const button = document.createElement('button')
+      words.append(line('h4', names[game]), line('p', text))
+      button.className = 'leaf'
+      button.textContent = 'Start'
+      button.setAttribute('aria-label', `Start ${names[game]}`)
+      button.disabled = silent
+      button.onclick = () => {
+        hide()
+        emit({ type: 'visit', to: game })
+      }
+      area.append(words, button)
+      return area
+    }))
+    find('#skills').replaceChildren(...skills.map(({ name, text, games }) => {
+      const skill = document.createElement('section')
+      const list = document.createElement('ul')
+      list.append(...games.map(({ name, lines }) => {
+        const game = document.createElement('li')
+        game.append(line('h4', name), ...lines.map(text => line('p', text)))
+        return game
+      }))
+      skill.append(line('h3', name), line('p', text), list)
+      return skill
+    }))
+    page.showModal()
+    page.scrollTop = 0
   }
 
   // The close event comes later, when the other window may already be open.
@@ -354,6 +400,7 @@ export function mountMap(emit: (action: GardenAction) => void, closed: () => voi
         row.progress.textContent = text ?? ''
         row.button.disabled = muted
       }
+      silent = muted
       find('#map-muted').hidden = !muted
       choosing = true
       map.showModal()
