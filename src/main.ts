@@ -175,6 +175,8 @@ function openSetup() {
 }
 
 function leaveSetup() {
+  // Close first, so the restarted exercise can take the focus.
+  setup.close()
   if (returnToLesson || garden.phase === 'echo' || garden.phase === 'playing') {
     returnToLesson = false
     interruption.resume()
@@ -409,8 +411,10 @@ function activate(preview: boolean) {
     } else if (routeChanged) {
       openSetup()
     } else {
+      // Clears 'Resuming…'. A practice activity sets its own caption again.
+      garden.activity('')
       interruption.resume()
-      garden.restoreFocus()
+      if (!capture) garden.restoreFocus()
     }
   }, () => garden.reset('Sound unavailable. Try Listen again.'))
 }
@@ -456,6 +460,7 @@ function handle(action: GardenAction) {
       break
     case 'wake':
       place = undefined
+      lesson = birds
       birds.wake(needsCount)
       needsCount = false
       break

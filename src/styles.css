@@ -116,6 +116,8 @@ input::-webkit-slider-thumb {
   left: 50%;
   transform: translate(-50%, -50%);
   gap: clamp(18px, 2.5vw, 42px);
+  width: max-content;
+  max-width: 97%;
 }
 #guide { width: clamp(140px, min(15vw, 27vh), 255px); border-radius: 50%; rotate: -7deg }
 #guide svg { width: 100%; overflow: visible }
@@ -145,7 +147,7 @@ input::-webkit-slider-thumb {
   margin: auto;
   text-wrap: balance;
 }
-.actions { white-space: nowrap; gap: 12px; margin-top: clamp(16px, 2.4vh, 30px) }
+.actions { flex-wrap: wrap; white-space: nowrap; gap: 12px; margin-top: clamp(16px, 2.4vh, 30px) }
 .actions:not(:has(button:not([hidden]))) { display: none }
 .actions button:not(.leaf) { padding: 0 16px; background: #e4efd7 }
 .actions [aria-pressed=true]:not(.leaf) { color: white; background: #315d40 }
@@ -258,7 +260,7 @@ dialog button { margin: 24px auto 6px }
   .bubble::before { width: 20px; left: -17px; height: 26px }
   #guide { width: min(27%, 170px) }
   #caption { font-size: clamp(21px,5.6vw,27px); max-width: 100%; width: auto }
-  .actions { flex-wrap: wrap; margin-top: 13px; gap: 9px }
+  .actions { margin-top: 13px; gap: 9px }
   #wake { padding: 0 11px }
   .actions button { font-size: 15px; padding: 0 14px; min-height: 46px }
   .actions button:not(.leaf) { padding: 0 12px }

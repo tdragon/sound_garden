@@ -18,6 +18,7 @@ function lesson(correction?: number) {
 }
 
 const bar = (hits: readonly boolean[], start: number, beat: number) => onsetsOf(hits).map(step => start + step * beat)
+const naming = 'That arrangement is a rhythm. The silent step is a rest.'
 const transfer = 12 * 750 + 4 * 600
 
 // Skip the teaching pattern so every item can be scored.
@@ -56,6 +57,21 @@ describe('rest examples', () => {
     expect(run.captions.join()).not.toMatch(/rest/)
     expect(run.state.result).toMatchObject({ text: expect.stringContaining("step three. That's a rest."), hop: true, next: 'Concert' })
     expect(run.state.progress).toBeUndefined()
+  })
+})
+
+describe('opening echo without taps', () => {
+  it.each([['with', 0], ['without', undefined]] as const)('asks for a tap and does not name the rest %s trusted timing', (_, correction) => {
+    const run = lesson()
+    run.state.correction = correction
+    run.rhythm.open()
+    run.play()
+    run.play()
+    expect(run.state.result).toMatchObject({ text: 'Tap the stump after the count-in.', next: 'Try again', onward: 'Concert' })
+    run.rhythm.next()
+    run.play([6000])
+    run.play()
+    expect(run.state.result.text).toContain('That gap is a rest.')
   })
 })
 
@@ -204,6 +220,23 @@ describe('Stage 3', () => {
 })
 
 describe('untimed entry', () => {
+  it.each([['with', 0], ['without', undefined]] as const)('names the rhythm and the rest after a matching first pattern %s trusted timing', (_, correction) => {
+    const run = lesson()
+    run.state.correction = correction
+    run.rhythm.stage()
+    run.rhythm.stepwise()
+    run.play()
+    run.state.enter!([...firstPattern.hits])
+    run.play()
+    expect(run.state.result.text).toBe('Your knocks and rests match. ' + naming)
+    run.rhythm.next()
+    run.rhythm.stepwise()
+    run.play()
+    run.state.enter!(current(run))
+    run.play()
+    expect(run.state.result.text).toBe('Your knocks and rests match.')
+  })
+
   it('compares chosen steps with the model without a verdict or a trial', () => {
     const run = setup()
     run.state.correction = undefined
@@ -213,7 +246,7 @@ describe('untimed entry', () => {
     expect(at(run.play(), 'step')).toEqual([0,750,1500,2250])
     run.state.enter!([true, true, true, true])
     expect(at(run.play(), 'click')).toEqual([3000,3750,4500,5250])
-    expect(run.state.result.text).toBe('I waited on the second step. Try leaving it empty.')
+    expect(run.state.result.text).toBe('I waited on the second step. Try leaving it empty. ' + naming)
     expect(run.state.progress!.trials).toEqual([])
     expect(run.saved).toHaveLength(1)
     run.state.enter = undefined

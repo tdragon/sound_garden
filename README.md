@@ -21,7 +21,7 @@ Listen to the visitor call twice, then the left and right birds reply. When the 
 
 Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays, S toggles slower playback, M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
 
-During the four-beat **Play with me** count-in, S toggles half speed without adding a beat. Resuming restores focus to the previous control when available, so you can press Space immediately if you paused on the stump.
+During the four-beat **Play with me** count-in, S toggles half speed without adding a beat. Resuming a walk or an echo, or leaving **Timing** during one, puts focus on the stump, so Space taps right away. Elsewhere, resuming restores focus to the previous control when available.
 
 ## Pulse and rhythm
 

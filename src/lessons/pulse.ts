@@ -53,9 +53,10 @@ export class PulseLesson extends TapLesson<Walk> {
 
   protected passes([attempt]: Attempt[]) { return walkPasses(attempt!) }
 
+  protected override get interval() { return beatMs(this.item.bpm) * this.scale }
+
   protected phrase(): Phrase {
-    const { item, garden, guided } = this
-    const interval = beatMs(item.bpm) * this.scale
+    const { item, garden, guided, interval } = this
     const cues = walkCues(item, interval, garden.beat, guided)
     const onsets = Array.from({ length: item.beats }, (_, i) => i)
     if (guided) cues.push(...onsets.map((i): Cue => ({ at: (4 + i) * interval, sound: 'click' })))
@@ -95,7 +96,7 @@ export class PulseLesson extends TapLesson<Walk> {
 
   protected review() {
     const attempt = this.attempts[0]!
-    const interval = beatMs(this.item.bpm) * this.scale
+    const { interval } = this
     const { cues, end } = overlay(attempt, interval, this.light)
     const slip = this.outcome === 'missed' ? firstSlip(attempt) : undefined
     if (slip) cues.push({ at: (slip.step + 1) * interval, draw: () => this.garden.caption(walkText(attempt)!) })
@@ -111,8 +112,9 @@ export class PulseLesson extends TapLesson<Walk> {
       outcome === 'guided' ? 'We kept the same space between steps.' :
       walkText(this.attempts[0]!) ??
       'Did your taps stay with the steps? Check Timing to score a walk.'
-    const name = this.named ? '' : ' That steady spacing is the pulse.'
-    this.named = true
+    const responded = outcome === 'guided' || this.attempts[0]!.taps.length > 0
+    const name = this.named || !responded ? '' : ' That steady spacing is the pulse.'
+    this.named ||= responded
     garden.result(text + name, this.following('Easier walk', 'Next walk', 'Walk again'), 'Stage 3')
   }
 

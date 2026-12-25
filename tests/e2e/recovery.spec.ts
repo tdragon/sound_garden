@@ -5,7 +5,7 @@ import {
   calibrate, count, echoRound, enter, guideScript, hide, keyboardPlayer, leaveTiming, named, pattern, players, resume, saved,
   touchPlayer, walkRound, type Player,
 } from './fixtures'
-import { bar, caption, clear, play, run, starts } from './visit'
+import { bar, birds, caption, clear, listen, open, opening, play, run, space, starts } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -271,6 +271,39 @@ test('an unfinished Calibrate after a silent switch leaves no old timing behind'
   await run(page, 9000)
   await expect(caption(page)).toContainText('Check Timing to score a rhythm.')
   expect((await saved(page)).rhythm!.trials).toEqual([])
+})
+
+test('Wake the birds takes over the buttons after sound fails to restart in an echo', async ({ page }) => {
+  await open(page)
+  await birds(page)
+  await opening(page, space)
+  await page.click('#pause-toggle')
+  await page.evaluate(() => {
+    const resume = AudioContext.prototype.resume
+    AudioContext.prototype.resume = () => {
+      AudioContext.prototype.resume = resume
+      return Promise.reject(new Error('Audio device lost'))
+    }
+  })
+  await page.click('#pause-toggle')
+  await expect(caption(page)).toHaveText('Sound unavailable. Try Listen again.')
+  await listen(page)
+  await page.click('#wake')
+  for (const id of ['again', 'slow', 'slow']) {
+    await page.click('#' + id)
+    await expect(caption(page)).toHaveText('Listen to our visitor.')
+    await expect(page.locator('main')).not.toHaveClass(/on-stump/)
+  }
+  // Play with me finishes the whistle round and Next pair opens the buzz round.
+  await page.click('#assist')
+  await run(page, 5400)
+  await expect(page.locator('#next')).toHaveText('Next pair')
+  await page.click('#next')
+  await expect(caption(page)).toHaveText('Listen to our visitor.')
+  await page.click('#assist')
+  await run(page, 5400)
+  await expect(caption(page)).toContainText('timbre')
+  await expect(page.locator('#next')).toHaveText('Walk with the beetle')
 })
 
 test('the mix returns whole after an interruption', async ({ page }) => {

@@ -168,6 +168,66 @@ describe('Stage 2 walks', () => {
     expect(run.state.progress!.trials.filter(t => t.independent)).toMatchObject([{ id: run.state.progress!.used[5], correct: true }])
   })
 
+  it.each([
+    ['a fresh walk', false, false], ['a slower walk', false, true],
+    ['an easier walk', true, false], ['a slower easier walk', true, true],
+  ])('plays Footsteps at the tempo of %s', (_, easier, slow) => {
+    const run = lesson()
+    run.pulse.stage()
+    if (easier) {
+      answer(run, 2)
+      run.play()
+      run.pulse.next()
+    }
+    run.state.slow = slow
+    run.pulse.footsteps()
+    const bpm = easier ? 70 : Number(run.state.progress!.used[0]!.slice(5))
+    const beat = 60000 / bpm * (slow ? 2 : 1)
+    // Eight Footsteps, then the four lead-in steps and the audible steps of the walk.
+    const steps = at(run.play(), 'step')
+    expect(steps).toEqual(Array.from({ length: easier ? 16 : 19 }, (_, i) => Math.round(i * beat)))
+  })
+
+  it('keeps Footsteps before the opening walk at 80 bpm', () => {
+    const run = lesson()
+    run.pulse.open()
+    run.pulse.footsteps()
+    expect(at(run.play([]), 'step').slice(0, 16)).toEqual(Array.from({ length: 16 }, (_, i) => i * 750))
+  })
+
+  it.each([false, true])('counts in at the tempo of the walk when missed feedback resumes (slower: %s)', slow => {
+    const run = lesson()
+    run.state.slow = slow
+    run.pulse.stage()
+    run.play()
+    expect(run.state.phase).toBe('feedback')
+    run.play([], 500)
+    run.interruption.pause()
+    run.interruption.resume()
+    const beat = 60000 / Number(run.state.progress!.used[0]!.slice(5)) * (slow ? 2 : 1)
+    // The comparison starts with one empty beat.
+    expect(at(run.play(), 'step')).toEqual([0,1,2,3, 5,6,7,8,9,10,11,12].map(i => Math.round(i * beat)))
+  })
+
+  it.each([['with', 0], ['without', undefined]] as const)('names the pulse only after a response %s trusted timing', (_, correction) => {
+    for (const guided of [false, true]) {
+      const run = lesson()
+      run.state.correction = correction
+      const round = (taps: number[]) => {
+        run.play(taps)
+        if (run.state.phase === 'feedback') run.play()
+        return run.state.result.text
+      }
+      run.pulse.stage()
+      expect(round([])).toBe('Tap the stump with each step.')
+      run.pulse.stage()
+      if (guided) run.pulse.assist()
+      expect(round(guided ? [] : [4000])).toContain('That steady spacing is the pulse.')
+      run.pulse.stage()
+      expect(round([4000])).not.toContain('pulse')
+    }
+  })
+
   it('gives no verdict and no trial without trusted timing', () => {
     const run = setup()
     run.state.correction = undefined

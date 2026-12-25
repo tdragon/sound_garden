@@ -411,7 +411,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     get paused() { return paused },
     get muted() { return muted },
     get slow() { return slow },
-    restoreFocus() { focusBeforePause?.focus({ preventScroll: true }) },
+    // A restarted stump exercise keeps the stump focused for Space.
+    restoreFocus() {
+      if (!onStump) focusBeforePause?.focus({ preventScroll: true })
+    },
     pause() {
       if (!paused) button('pause-toggle').click()
     },

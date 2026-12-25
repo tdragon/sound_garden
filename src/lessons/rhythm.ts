@@ -19,6 +19,7 @@ export function barPasses({ score }: Attempt) {
   return !!score && !score.misses.length && !score.extras.length
 }
 
+const naming = 'That arrangement is a rhythm. The silent step is a rest.'
 const names = ['first', 'second', 'third', 'fourth']
 
 export function barText(attempt: Attempt) {
@@ -117,7 +118,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     // A delayed device still delivers the last echo tap before the faster count-in.
     end += Math.max(0, this.host.correction ?? 0)
     if (item === firstPattern) {
-      cues.push(caption(end, 'That arrangement is a rhythm. The silent step is a rest.'))
+      cues.push(caption(end, naming))
       end += 4 * interval
     }
     cues.push(...this.countIn(quick, end), caption(end, item === firstPattern ?
@@ -169,7 +170,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
       const passed = outcome === 'passed' || outcome === 'guided'
       const message = outcome === 'passed' ? "You left a space on step three. That's a rest. Can you still hear the space?" :
         outcome === 'guided' ? "There is a space on step three. That's a rest." :
-        text ? text + ' That gap is a rest.' :
+        text ? text + (this.compared.taps.length ? ' That gap is a rest.' : '') :
         this.untimed ? 'Your knocks and rests match. That gap is a rest.' :
         'Did we both leave step three empty? That gap is a rest. Check Timing for closer feedback.'
       return passed ? garden.result(message, 'Concert', undefined, outcome === 'passed') :
@@ -180,7 +181,9 @@ export class RhythmLesson extends TapLesson<Pattern> {
       'You kept the rhythm and its rests at both speeds.' :
       outcome === 'guided' ? 'We kept the same rhythm and rests.' :
       this.untimed ? 'Your knocks and rests match.' : 'Did we leave the same steps empty? Check Timing to score a rhythm.')
-    garden.result(message, this.following('Two steps at a time', 'Next rhythm', 'Play again'), 'Mix', outcome === 'passed')
+    // Untimed entry skips the phrase that names them between the takes.
+    const name = this.untimed && item === firstPattern ? ' ' + naming : ''
+    garden.result(message + name, this.following('Two steps at a time', 'Next rhythm', 'Play again'), 'Mix', outcome === 'passed')
   }
 
   next() {

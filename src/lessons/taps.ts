@@ -69,6 +69,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
 
   // Slow playback doubles the beat, so its tolerance doubles as well.
   protected get scale() { return this.garden.slow ? 2 : 1 }
+  protected get interval() { return beat * this.scale }
   protected readonly light = () => this.garden.beat(false)
 
   protected countIn(interval: number, at = 0): Cue[] {
@@ -142,7 +143,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     this.attempts = []
     this.interruption.phrase(fresh => this.restart(fresh))
     garden.showStump(this.guided ? 'Listen with me.' : footsteps ? 'Just the footsteps.' : 'Listen…')
-    const interval = beat * this.scale
+    const { interval } = this
     const lead = footsteps ? [...softSteps(8, interval, 0, this.light)] : count ? this.countIn(interval) : []
     const { cues, bars, end } = this.phrase()
     const offset = lead.length * interval
@@ -225,7 +226,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   }
 
   protected feedback(count = false) {
-    const interval = beat * this.scale
+    const { interval } = this
     const lead = count ? this.countIn(interval) : []
     const { cues, end } = this.outcome === 'guided' ? this.phrase() : this.review()
     const offset = lead.length * interval
