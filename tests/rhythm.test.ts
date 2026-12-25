@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sideBySide, type Attempt } from '../src/comparison'
 import { firstPattern, freshPattern, openingPattern, patterns } from '../src/lessons/examples'
 import type { Progress } from '../src/lessons/assessment'
@@ -386,5 +386,123 @@ describe('untimed entry', () => {
     rhythm.next()
     run.play(both({ ...run, rhythm }))
     expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: true }])
+  })
+})
+
+describe('step row and graph', () => {
+  const kinds = (run: ReturnType<typeof lesson>) => run.state.graph!.marks.map(({ kind }) => kind)
+  afterEach(() => { vi.restoreAllMocks() })
+  const empty = { first: 0, beats: 4, onsets: [] }
+
+  it('shows expected knocks in advance only in Play with me and Two steps at a time', () => {
+    const run = assessed()
+    run.rhythm.open()
+    run.rhythm.stage()
+    const onsets = onsetsOf(current(run))
+    run.rhythm.again()
+    run.state.slow = true
+    run.rhythm.again(true)
+    run.state.slow = false
+    run.rhythm.footsteps()
+    run.rhythm.recall({ day: 1, step: 0 })
+    expect(run.rows).toEqual(Array(6).fill(empty))
+    run.rhythm.stage()
+    run.rhythm.assist()
+    expect(run.rows.at(-1)!.onsets).toEqual(onsetsOf(current(run)))
+    run.play()
+    expect(run.state.graph).toBeUndefined()
+    run.rhythm.stage()
+    run.play()
+    run.play()
+    run.rhythm.next()
+    expect(run.rows.at(-1)!.onsets).toEqual(onsetsOf(current(run)))
+    expect(onsets.length).toBeGreaterThan(0)
+  })
+
+  it('shows the opening echo empty again after a miss', () => {
+    const run = lesson()
+    run.rhythm.open()
+    run.play()
+    run.play()
+    run.rhythm.next()
+    expect(run.rows).toEqual([empty, empty])
+  })
+
+  it('starts each take with a clean row and marks nothing between them', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    run.play([4000, 6000, 6825, transfer - 500, transfer - 320, transfer, transfer + 600], transfer + 700)
+    const places = run.marked.map(({ places }) => places.map(place => Math.round(place * 100) / 100))
+    // The second take opens half a beat before its first step, so the tap at -320 ms does not count.
+    expect(places).toEqual([[0], [0, 1.1], [], [0], [0, 1]])
+  })
+
+  it('moves the marker in the model and both takes and rests it in the count-ins', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    run.play([], transfer + 5 * 600 - 1000)
+    const moves = run.markers.filter(({ step }, i) => step !== (i ? run.markers[i - 1]!.step : undefined))
+    expect(moves.map(({ at, step }) => [at - 1000, step])).toEqual([
+      ...[0,1,2,3].map(i => [i * 750, i]), [3000, undefined],
+      ...[0,1,2,3].map(i => [6000 + i * 750, i]), [9000, undefined],
+      ...[0,1,2,3].map(i => [transfer + i * 600, i]),
+    ])
+  })
+
+  it.each([[true, 'Faster take'], [false, 'Normal take']])('graphs the take that failed (faster: %s)', (fast, heading) => {
+    const run = assessed()
+    run.rhythm.stage()
+    const hits = current(run)
+    const [first, second] = [bar(hits, 6000, 750), bar(hits, transfer, 600)]
+    run.play(fast ? [...first, ...second.slice(1)] : [...first.slice(1), ...second])
+    expect(run.state.graph!.heading).toBe(heading)
+    expect(kinds(run)).toEqual(['missed', ...Array(first.length - 1).fill('on time')])
+    run.play()
+    expect(run.state.result.text.startsWith(heading)).toBe(true)
+    expect(run.state.graph!.heading).toBe(heading)
+  })
+
+  it('keeps the step numbers of a missed half', () => {
+    // The bar 0111, which has knocks in both halves.
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const run = assessed()
+    run.rhythm.stage()
+    run.play()
+    run.play()
+    const onsets = onsetsOf(current(run))
+    run.rhythm.next()
+    const early = onsets.filter(step => step < 2)
+    run.play(early.map(step => 4500 + step * 750))
+    expect(run.state.graph).toMatchObject({ heading: 'Steps 3 and 4', first: 2, beats: 2, onsets: onsets.filter(step => step > 1) })
+    run.markers.length = 0
+    run.play()
+    expect(new Set(run.markers.map(({ step }) => step))).toEqual(new Set([2, 3]))
+  })
+
+  it('moves the marker twice around the empty bar of the opening replay', () => {
+    const run = lesson()
+    run.rhythm.open()
+    run.play([6000, 6750])
+    run.markers.length = 0
+    const from = run.state.now
+    run.play()
+    const moves = run.markers.filter(({ step }, i) => step !== (i ? run.markers[i - 1]!.step : undefined))
+    expect(moves.map(({ at, step }) => [(at - from) / 1500, step])).toEqual([
+      ...[0,1,2,3].map(i => [i, i]), [4, undefined], ...[0,1,2,3].map(i => [8 + i, i]),
+    ])
+  })
+
+  it('draws neutral taps without timing, and entered steps without the device note', () => {
+    const run = lesson()
+    run.state.correction = undefined
+    run.rhythm.open()
+    run.play([6000, 7500])
+    expect(kinds(run)).toEqual(['tap', 'tap'])
+    expect(run.state.graph!.note).toBe('Your device may shift these places.')
+    run.rhythm.stepwise()
+    run.play()
+    run.state.enter!([true, false, true, true])
+    expect(kinds(run)).toEqual(['tap', 'tap', 'tap'])
+    expect(run.state.graph!.note).toBeUndefined()
   })
 })

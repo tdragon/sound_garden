@@ -81,6 +81,8 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const quick = faster * this.scale
     const caption = (at: number, text: string): Cue => ({ at, draw: () => garden.caption(text) })
     const listen = (at: number): Cue => ({ at, draw: () => garden.sign('listen') })
+    // Cues at the same time keep their order, so the next bar can move the marker again.
+    const rest = (at: number): Cue => ({ at, draw: () => garden.step() })
     const all = onsetsOf(item.hits)
     const knocks = (onsets: number[], at: number, spacing: number) =>
       onsets.map((step): Cue => ({ at: at + step * spacing, sound: 'knock' }))
@@ -88,11 +90,11 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const bars: Bar[] = []
     const model = (at: number, first = 0, count = 4) => {
       const onsets = all.filter(step => step >= first && step < first + count).map(step => step - first)
-      cues.push(listen(Math.max(0, at - interval / 2)), ...softSteps(count, interval, at, this.light), ...knocks(onsets, at, interval))
+      cues.push(listen(Math.max(0, at - interval / 2)), ...softSteps(count, interval, at, this.track(first)), ...knocks(onsets, at, interval), rest(at + count * interval))
       return onsets
     }
     const respond = (at: number, spacing: number, onsets = all, first = 0, count = 4) => {
-      cues.push(...softSteps(count, spacing, at, this.light))
+      cues.push(...softSteps(count, spacing, at, this.track(first)), rest(at + count * spacing))
       if (guided) cues.push(...knocks(onsets, at, spacing))
       cues.push(this.turn(at, spacing), caption(at - spacing / 2, guided ? 'Echo with me.' : 'Your turn.'))
       bars.push({ start: at, beat: spacing, beats: count, first, onsets })
@@ -154,8 +156,20 @@ export class RhythmLesson extends TapLesson<Pattern> {
   }
 
   // The first bar with an error, or the latest bar.
-  private get compared() {
+  protected get compared() {
     return this.attempts.find(attempt => attempt.score && !barPasses(attempt)) ?? this.attempts.at(-1)!
+  }
+
+  protected row() {
+    const { item, guided } = this
+    return { first: 0, beats: 4, onsets: guided || item.halves ? onsetsOf(item.hits) : [] }
+  }
+
+  protected override get heading() {
+    if (this.item === this.opening || this.untimed) return
+    if (!this.item.halves) return this.quick ? 'Faster take' : 'Normal take'
+    const { beats, first } = this.compared
+    return beats === 4 ? 'All four steps' : first ? 'Steps 3 and 4' : 'Steps 1 and 2'
   }
 
   private get quick() { return [faster, 2 * faster].includes(this.compared.beat) }
@@ -166,7 +180,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     // The opening always compares at half speed with an empty bar between.
     const normal = this.quick ? faster : beat
     const interval = opening ? 2 * beat : normal * this.scale
-    const { cues, second, end } = sideBySide(compared, interval, opening ? 4 : 0, this.light)
+    const { cues, second, end } = sideBySide(compared, interval, opening ? 4 : 0, this.track(compared.first))
     cues.push({ at: 0, draw: () => garden.caption("Let's hear mine, then yours.") },
       { at: second - interval / 2, draw: () => garden.caption('Listen to your taps.') })
     return { cues, end }

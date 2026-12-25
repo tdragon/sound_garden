@@ -1,4 +1,5 @@
 import type { Voice } from './sounds'
+import type { Mark } from './comparison'
 import { bindInputs, Choices, type Pair, type Position } from './controls'
 import { label, type Activity } from './map'
 import { parts, type Mix, type PartAction } from './mixer'
@@ -83,6 +84,31 @@ export type GardenAction =
   | { type: 'audition', position: Position, voice: Voice }
   | { type: 'choose', position?: Position, voice?: Voice, window?: Position }
 
+// Numbered step boxes on one time line. Expected taps fill their box.
+export interface Row { first: number, beats: number, onsets: readonly number[] }
+type Shape = Mark['kind'] | 'tap'
+export interface Graph extends Row {
+  marks: readonly { kind: Shape, at: number }[]
+  heading?: string
+  note?: string
+  text: string
+}
+const shapes: Record<Shape, string> = {
+  'on time': 'On time', early: 'Early', late: 'Late', missed: 'Missed', extra: 'Extra', tap: 'Your tap',
+}
+
+// Taps can count up to .65 of a step around the bar. A place outside that widens the line.
+function plot({ first, beats, onsets }: Row, marks: Graph['marks']) {
+  const places = marks.map(({ at }) => at)
+  const from = Math.min(first - .65, ...places)
+  const width = Math.max(first + beats - .35, ...places) - from
+  const percent = (value: number) => +(value / width * 100).toFixed(2) + '%'
+  return Array.from({ length: beats }, (_, i) => first + i).map(step =>
+    `<b data-step="${step}"${onsets.includes(step) ? ' class="expected"' : ''}
+      style="left:${percent(step - .5 - from)};width:${percent(1)}"><span>${step + 1}</span></b>`).join('') +
+    marks.map(({ kind, at }) => `<i data-kind="${kind}" style="left:${percent(at - from)}"></i>`).join('')
+}
+
 interface Extras { hop?: boolean, count?: string, timing?: boolean }
 
 export function mountGarden(emit: (action: GardenAction) => void, vibrate = false) {
@@ -105,6 +131,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   let sign: Sign | undefined
   let verdict = ''
   let extras: Extras = {}
+  const steps = element('#steps')
+  const figure = element('#graph')
+  let row: Row | undefined
+  let graph: Graph | undefined
   const mixer = element('#mixer')
   const cards = parts.map(part => {
     const card = element(`[data-part=${part}]`)
@@ -137,6 +167,26 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       { background: '#afbcaa', boxShadow: '0 0 0 0 #ffcd4900' },
     ], 340)
     if (countingIn && vibration.checked) navigator.vibrate?.(35)
+  }
+
+  // The marker moves often, so it leaves the rest of the page alone.
+  function step(next?: number) {
+    for (const box of document.querySelectorAll<HTMLElement>('.plot b')) {
+      box.classList.toggle('here', next !== undefined && box.dataset.step === String(next))
+    }
+  }
+
+  function taps(places: readonly number[]) {
+    if (!row) return
+    const here = steps.querySelector<HTMLElement>('.here')?.dataset.step
+    steps.innerHTML = plot(row, places.map(at => ({ kind: 'tap', at })))
+    if (here !== undefined) step(Number(here))
+  }
+
+  function flash() {
+    const lit = { duration: 260 }
+    stump.querySelector('svg')!.animate([{ filter: 'brightness(1.4)' }, { filter: 'none' }], lit)
+    stump.querySelector('span')!.animate([{ background: '#ffcb44' }, { background: '#fffcef' }], lit)
   }
 
   function toggleLabel(id: string, name: string, icon: string) {
@@ -172,6 +222,8 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     signs.dataset.sign = typeof sign === 'number' ? 'count' : sign
     signs.textContent = sign === 'listen' ? 'Listen' : sign === 'turn' ? 'Your turn' :
       sign === 'guide' ? 'The guide plays' : String(sign ?? '')
+    figure.hidden = !graph || !answered || !onStump || resting
+    steps.hidden = !row || !onStump || resting || !(phase === 'echo' || (phase === 'feedback' && !graph))
     element('#verdict').hidden = !verdict || !answered || resting
     element('#verdict').textContent = verdict
     element('#count').hidden = !extras.count || phase !== 'confirmed' || resting
@@ -250,7 +302,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     asking = 'nest'
     phase = next
     sign = 'listen'
-    if (next === 'echo') verdict = ''
+    if (next === 'echo') {
+      verdict = ''
+      graph = undefined
+    }
     notice = message
     render()
     stump.focus({ preventScroll: true })
@@ -369,7 +424,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     window.scrollTo({ top: 0 })
     emit({ type: 'choose', ...answer, window: selected })
   }
-  bindInputs(stump, (time, input) => emit({ type: 'tap', time, input }))
+  bindInputs(stump, (time, input) => {
+    flash()
+    emit({ type: 'tap', time, input })
+  })
   button('mute').onclick = () => {
     muted = !muted
     // An unfinished first chirp must not keep the map closed.
@@ -390,6 +448,9 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     paused = !paused
     if (phase === 'listening') phase = 'entry'
     if (paused) {
+      // The phrase starts again after a pause.
+      step()
+      taps([])
       focusBeforePause = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
       // Keep a revealed bird on screen while a finished round is paused.
       if (phase !== 'confirmed') resetChoice()
@@ -442,9 +503,32 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   help.onclose = returned
   render()
   return {
-    showPair, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned,
+    showPair, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned, step, taps,
     sign(next: Sign) {
       sign = next
+      render()
+    },
+    steps(next: Row) {
+      row = next
+      const { beats, onsets } = next
+      steps.setAttribute('aria-label', `${beats} steps.` +
+        (onsets.length ? ` Tap on ${onsets.map(at => at + 1).join(', ')}.` : ''))
+      steps.innerHTML = plot(next, [])
+      render()
+    },
+    graph(next?: Graph) {
+      graph = next
+      step()
+      if (next) {
+        const { heading, note, text, marks } = next
+        figure.querySelector('figcaption')!.textContent = [heading, note].filter(Boolean).join('. ')
+        const line = figure.querySelector('.plot')!
+        line.setAttribute('aria-label', text)
+        line.innerHTML = plot(next, marks)
+        const kinds = (Object.keys(shapes) as Shape[]).filter(kind => marks.some(mark => mark.kind === kind))
+        figure.querySelector('.legend')!.innerHTML = '<span><b class="expected"></b>Expected</span>' +
+          kinds.map(kind => `<span><i data-kind="${kind}"></i>${shapes[kind]}</span>`).join('')
+      }
       render()
     },
     verdict(text: string) {

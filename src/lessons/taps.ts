@@ -1,7 +1,7 @@
 import type { Cue } from '../audio'
 import { beat } from '../calibration'
-import { overlay, softSteps, type Attempt } from '../comparison'
-import type { mountGarden, Place } from '../garden'
+import { marks, overlay, softSteps, type Attempt, type Draw } from '../comparison'
+import type { Graph, mountGarden, Place, Row } from '../garden'
 import type { Interruption } from '../interruption'
 import { label, type Opening } from '../map'
 import type { Exercise, Round, Stage } from '../review'
@@ -9,7 +9,7 @@ import { Take } from '../scoring'
 import { Assessment, reviewNote, type Progress } from './assessment'
 
 export type TapGarden = Pick<ReturnType<typeof mountGarden>,
-  'showStump' | 'beat' | 'sign' | 'verdict' | 'caption' | 'result' | 'slow' | 'phase'>
+  'showStump' | 'beat' | 'sign' | 'verdict' | 'caption' | 'result' | 'slow' | 'phase' | 'steps' | 'step' | 'taps' | 'graph'>
 
 export interface Host {
   // Replaces the current phrase and returns its start on the audio clock in ms.
@@ -43,6 +43,26 @@ export interface TapProgress extends Progress {
 
 type Outcome = 'passed' | 'missed' | 'guided' | 'unscored'
 
+const list = (steps: number[]) => steps.map(step => step + 1).join(', ').replace(/, (\d+)$/, ' and $1')
+
+// What the graph draws of one attempt, also in words. Taps without a score keep one neutral shape.
+export function graphOf(attempt: Attempt, scored: boolean, heading?: string): Graph {
+  const { first, beats, beat, score } = attempt
+  const onsets = attempt.onsets.map(step => first + step)
+  const drawn = scored ? marks(attempt) : attempt.taps.map(tap => {
+    const at = tap.at / beat
+    return { kind: 'tap' as const, at: first + at, step: first + Math.max(0, Math.min(beats - 1, Math.round(at))) }
+  })
+  const words = drawn.map(({ kind, step }) => kind === 'tap' ? `Your tap near step ${step + 1}.` :
+    kind === 'extra' ? `Extra tap near step ${step + 1}.` : `Step ${step + 1} ${kind}.`)
+  // Half of a bar can be all rests.
+  const wanted = onsets.length ? `Expected ${onsets.length > 1 ? 'taps on steps' : 'tap on step'} ${list(onsets)}.` : 'No expected taps.'
+  const text = [wanted, ...words.length ? words : ['No taps.']].join(' ')
+  return { first, beats, onsets, marks: drawn, heading, text,
+    // Entered steps have a score of their own, so no device shifted them.
+    note: scored || score ? undefined : 'Your device may shift these places.' }
+}
+
 // The count-in, as the sign shows it.
 export const numbers = [4, 3, 2, 1] as const
 
@@ -71,6 +91,11 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected abstract passes(attempts: Attempt[]): boolean
   protected abstract review(): { cues: Cue[], end: number }
   protected abstract show(): void
+  // The boxes of the step row. Its onsets show before the answer.
+  protected abstract row(): Row
+  // The attempt that the sentence, the replay and the graph are about.
+  protected abstract get compared(): Attempt
+  protected get heading(): string | undefined { return undefined }
   abstract next(): void
 
   get count() { return this.assessment.count }
@@ -80,10 +105,19 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected get interval() { return beat * this.scale }
   protected readonly light = () => this.garden.beat(false)
 
+  // Lights the pulse and moves the marker. Steps count from the first one of this bar.
+  protected track(first = 0): Draw {
+    return step => {
+      this.light()
+      this.garden.step(step === undefined ? undefined : first + step)
+    }
+  }
+
   protected countIn(interval: number, at = 0): Cue[] {
     return softSteps(4, interval, at, () => this.garden.beat(true)).map((cue, i) => ({
       ...cue, draw: () => {
         cue.draw!()
+        this.garden.step()
         this.garden.sign(numbers[i]!)
       },
     }))
@@ -163,6 +197,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     this.attempts = []
     this.interruption.phrase(fresh => this.restart(fresh))
     garden.showStump(this.guided ? 'Listen with me.' : footsteps ? 'Just the footsteps.' : 'Listen…')
+    garden.steps(this.row())
     const { interval } = this
     const lead = footsteps ? [...softSteps(8, interval, 0, this.light)] : count ? this.countIn(interval) : []
     const { cues, bars, end } = this.phrase()
@@ -171,6 +206,15 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     const heard = { at: 0, draw: () => this.interruption.heardTarget() }
     const phrase = [heard, ...cues].map(cue => ({ ...cue, at: cue.at + offset }))
     const takes: { bar: Bar, take: Take }[] = []
+    // The row holds the taps of one take. A tap can come before the cue that opens its take.
+    let shown = 0
+    let places: number[] = []
+    const openTake = (index: number) => {
+      if (index === shown) return
+      shown = index
+      garden.taps(places = [])
+    }
+    phrase.push(...bars.map((bar, i) => ({ at: offset + bar.start - bar.beat / 2, draw: () => openTake(i) })))
     const began = host.play([...lead, ...phrase, {
       at: offset + end + Math.max(0, delay ?? 0),
       draw: () => {
@@ -182,9 +226,15 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
         }))
       },
     }], this.guided ? undefined : time => {
-      for (const { bar, take } of takes) {
+      for (const [i, { bar, take }] of takes.entries()) {
+        const at = time - (delay ?? 0)
         // Tapping along with the count-in is not part of the response.
-        if (time - (delay ?? 0) >= bar.start - bar.beat / 2) take.tap(time)
+        if (at < bar.start - bar.beat / 2) continue
+        take.tap(time)
+        if (time > take.end) continue
+        openTake(i)
+        places.push(bar.first + (at - bar.start) / bar.beat)
+        garden.taps(places)
       }
     }) + offset
     for (const relative of bars) {
@@ -275,6 +325,8 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   // Without trusted timing there is no answer to judge, and the guide has none either.
   private judge() {
     this.garden.verdict({ passed: 'Right', missed: 'Not quite', unscored: 'Not scored', guided: '' }[this.outcome!])
+    this.garden.graph(this.outcome === 'guided' ? undefined :
+      graphOf(this.compared, this.outcome !== 'unscored', this.heading))
   }
 
   // What every result adds: the count of its level and the way to timing scores.

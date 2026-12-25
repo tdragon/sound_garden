@@ -49,7 +49,20 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 **Turns.** In the beat activities a large sign says Listen, counts 4, 3, 2, 1 on the count-in steps and changes to Your turn half a beat before the first step. With Play with me it says that the guide plays. It never shows taps or rests.
 
-**Answer.** Every result starts with Right or Not quite, then names what differed. When taps could not be scored it says so, gives no verdict and offers the Timing window.
+**Step row.** Under the sign stands a row of numbered boxes, 4 for a woodpecker bar and 4 or 8 for a walk. A marker stands on a box while that step sounds, in the model and in the response, and rests during the count-in. The cues that sound the steps also move the marker, so it stays right in Slower and after a pause. Each tap that counts leaves a mark at its real place, corrected by the measured delay, with no early or late label. Each take starts with a clean row. Every press lights the stump and its label for a moment. The row hides with the sign.
+
+A filled box is an expected tap. Every beetle step shows in advance. A woodpecker knock shows in advance only in Play with me and in Two steps at a time. In every other woodpecker round the boxes and their text description stay empty until the whole answer is in, also between the two takes.
+
+**Answer.** Every result starts with Right or Not quite, then names what differed. A walk that is Right with one missed step says that one missed step is still right. When taps could not be scored it says so, gives no verdict and offers the Timing window.
+
+**Graph.** With the answer comes one time line, during the replay and on the result. Expected taps are filled boxes in the top row. The player's taps lie below at their real places. Five marks differ in shape and colour, a legend names them, and a text description names every mark:
+
+- **On time:** a tap inside the tolerance of its step.
+- **Early** or **late:** the closest tap to an expected step that no tap hit. That step is not also missed.
+- **Missed:** an expected step with no tap of its own.
+- **Extra:** every other tap, such as a double tap or a tap on a rest.
+
+For the woodpecker the graph shows the take that the sentence and the replay use, under a heading such as Normal take or Faster take. Steps keep their numbers in Two steps at a time. In the replay the marker moves along the graph with the sound, once for a walk and twice for the woodpecker, and hides in the empty bar between. Taps that were not scored get one neutral shape and no labels. Without calibration the graph adds that the device may shift the places. Play with me shows no graph.
 
 **Count.** A counted level says how many answers are right in this set, how many are still needed and how many rounds are left. When the goal is out of reach it says that a new set starts after the rounds left. The map shows the same count. Practice and review rounds say that they do not change it.
 
@@ -83,11 +96,11 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 ### Stage 2. Keep the beat: pulse
 
-**Mini-game:** Follow four beetle steps and keep tapping for eight beats as the last four steps fade out. Call the steady spacing pulse after the first walk.
+**Mini-game:** Follow four beetle steps and keep tapping for eight beats as the last four steps fade out. Call the steady spacing pulse after the first walk. The step row shows all eight taps in advance. Its marker hides on the fading or silent steps, as the pulse light does.
 
-**Feedback:** Play footsteps and recorded taps together. Point out where the taps began to run ahead or fall behind.
+**Feedback:** Play footsteps and recorded taps together. Point out where the taps began to run ahead or fall behind, and show every tap on the graph.
 
-**Easier retry:** Keep all steps audible at 70 bpm and walk for four beats.
+**Easier retry:** Keep all steps audible at 70 bpm and walk for four beats. The marker moves to the end.
 
 **Mastery:** On 3 of 4 unheard walks at varied tempos from 72 to 96 bpm, independently hit at least 7 of 8 beats in tolerance with no extra taps.
 
@@ -97,9 +110,9 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 **Mini-game:** At 80 bpm, listen to the woodpecker play **knock, gap, knock, knock** and echo it over four steps. After the echo, name the arrangement rhythm and the silent step a rest. “Can you keep the gap when the beetle walks faster?” Give four steps at 100 bpm, then have the learner play the same bar from memory over the faster steps. Keep beat two empty as the steps shorten from 750 to 600 ms.
 
-**Feedback:** Alternate the model and the recorded bar over the same pulse. Identify one extra, missing or displaced knock.
+**Feedback:** Alternate the model and the recorded bar over the same pulse. Identify one extra, missing or displaced knock in words. The graph shows them all for that take.
 
-**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves. A four-step count-in comes before each of the three echoes. After a miss here the next button brings a new rhythm.
+**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves. The step row shows the expected knocks. A four-step count-in comes before each of the three echoes. After a miss here the next button brings a new rhythm.
 
 **Mastery:** Independently reproduce 4 of 5 unfamiliar four-beat patterns containing one or two rests. For each, hear it once at 80 bpm, echo at 80 bpm and transfer it to 100 bpm after only a new count-in. Count a pattern only if both takes pass. Every hit must be in tolerance with no extras.
 
@@ -181,7 +194,7 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Pause or resume, master mute | Tap Pause or Mute | Escape or M |
 | Adjust volume | Drag slider or tap its step buttons | Arrow keys on slider |
 
-Use visible focus, large separated targets and text alongside icons. Offer captions for speech, a steady neutral pulse light and an optional vibration on each count-in beat. During questions keep nests still and captions and the turn sign neutral. Never mark the sounding bird, pitch direction, target taps or rests before submission. A continuous pulse cue is practice help during continuation tasks. Show comparisons only after the learner commits.
+Use visible focus, large separated targets and text alongside icons. Offer captions for speech, a steady neutral pulse light and an optional vibration on each count-in beat. During questions keep nests still and captions and the turn sign neutral. Never mark the sounding bird, pitch direction, target taps or rests before submission. Three step rows may show expected taps before the answer: any walk, Play with me and Two steps at a time. The moving marker shows only which step sounds. A continuous pulse cue is practice help during continuation tasks. Show comparisons only after the learner commits.
 
 ## Timing and interruptions
 

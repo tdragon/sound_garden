@@ -11,13 +11,17 @@ import { numbers, TapLesson, type Host, type Phrase, type TapGarden, type TapPro
 export const fading = [.6, .35, .15, 0]
 const silence = [0, 0, 0, 0]
 
-// Four lead-in steps, then the response. Only fading steps go without the pulse light.
-export function walkCues(walk: Walk, interval: number, light: (countingIn: boolean) => void, guided = false): Cue[] {
+// Four lead-in steps, then the response. Only fading steps go without the pulse light and the marker.
+export function walkCues(walk: Walk, interval: number, light: (countingIn: boolean) => void,
+  move: (step?: number) => void, guided = false): Cue[] {
   return Array.from({ length: 4 + walk.beats }, (_, i) => {
     const gain = walk.beats === 8 && !guided ? (walk.silent ? silence : fading)[i - 8] : undefined
     const at = i * interval
-    if (gain !== undefined) return gain ? { at, sound: 'step', gain } : { at }
-    return { at, sound: 'step', draw: () => light(i < 4) }
+    if (gain !== undefined) return { at, ...gain && { sound: 'step', gain }, draw: () => move() }
+    return { at, sound: 'step', draw: () => {
+      light(i < 4)
+      move(i < 4 ? undefined : i - 4)
+    } }
   })
 }
 
@@ -58,7 +62,7 @@ export class PulseLesson extends TapLesson<Walk> {
 
   protected phrase(): Phrase {
     const { item, garden, guided, interval } = this
-    const cues = walkCues(item, interval, garden.beat, guided)
+    const cues = walkCues(item, interval, garden.beat, garden.step, guided)
     const onsets = Array.from({ length: item.beats }, (_, i) => i)
     if (guided) cues.push(...onsets.map((i): Cue => ({ at: (4 + i) * interval, sound: 'click' })))
     cues.push(
@@ -70,8 +74,16 @@ export class PulseLesson extends TapLesson<Walk> {
     // The four lead-in steps are the count-in.
     cues.push(...numbers.map((number, i): Cue => ({ at: i * interval, draw: () => garden.sign(number) })), this.turn(4 * interval, interval))
     const end = (4 + item.beats) * interval
+    cues.push({ at: end, draw: () => garden.step() })
     return { cues, end, bars: [{ start: 4 * interval, beat: interval, beats: item.beats, first: 0, onsets }] }
   }
+
+  protected row() {
+    const { beats } = this.item
+    return { first: 0, beats, onsets: Array.from({ length: beats }, (_, i) => i) }
+  }
+
+  protected get compared() { return this.attempts[0]! }
 
   protected override present(options: { footsteps?: boolean }) {
     super.present({ footsteps: options.footsteps })
@@ -88,7 +100,7 @@ export class PulseLesson extends TapLesson<Walk> {
   protected review() {
     const attempt = this.attempts[0]!
     const { interval } = this
-    const { cues, end } = overlay(attempt, interval, this.light)
+    const { cues, end } = overlay(attempt, interval, this.track())
     const slip = this.outcome === 'missed' ? firstSlip(attempt) : undefined
     if (slip) cues.push({ at: (slip.step + 1) * interval, draw: () => this.garden.caption(walkText(attempt)!) })
     return { cues, end }
@@ -97,7 +109,8 @@ export class PulseLesson extends TapLesson<Walk> {
   protected show() {
     const { garden, outcome, item } = this
     const responded = outcome === 'guided' || this.attempts[0]!.taps.length > 0
-    const text = outcome === 'passed' ? 'You walked with the beetle.' :
+    const text = outcome === 'passed' ? 'You walked with the beetle.' +
+      (this.compared.score!.misses.length ? ' One missed step is still right.' : '') :
       outcome === 'guided' ? 'We kept the same space between steps.' :
       walkText(this.attempts[0]!)
     if (item === this.opening) {

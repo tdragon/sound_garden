@@ -276,3 +276,81 @@ describe('Stage 2 walks', () => {
       count: expect.stringMatching(/^Timing is not set up, so your taps were not scored\. 0 right so far\./) })
   })
 })
+
+describe('step row and graph', () => {
+  // The marker after each change, in beats of the walk from its first lead-in step.
+  function moves(run: ReturnType<typeof lesson>, beat: number, from = 1000) {
+    return run.markers.filter(({ step }, i) => step !== (i ? run.markers[i - 1]!.step : undefined))
+      .map(({ at, step }) => [Math.round((at - from) / beat), step])
+  }
+
+  it('shows every beetle step in advance and hides the marker on fading and silent steps', () => {
+    for (const day of [undefined, 1, 3] as const) {
+      const run = lesson()
+      if (day) run.pulse.recall({ day, step: 0 })
+      else run.pulse.stage()
+      expect(run.rows).toEqual([{ first: 0, beats: 8, onsets: [0,1,2,3,4,5,6,7] }])
+      const beat = 60000 / Number(run.state.progress!.used[0]!.slice(5))
+      run.play([], 13 * beat)
+      expect(moves(run, beat).slice(0, 5)).toEqual([[4,0], [5,1], [6,2], [7,3], [8,undefined]])
+      expect(run.lights.slice(0, 8).map(time => Math.round((time - 1000) / beat))).toEqual([0,1,2,3,4,5,6,7])
+    }
+  })
+
+  it('moves the marker to the end in Play with me and the easier walk, without a graph for the guide', () => {
+    const run = lesson()
+    run.pulse.stage()
+    run.pulse.assist()
+    run.play()
+    const beat = 60000 / Number(run.state.progress!.used[0]!.slice(5))
+    expect(moves(run, beat)).toEqual([...Array.from({ length: 8 }, (_, i) => [4 + i, i]), [12, undefined]])
+    expect(run.state.graph).toBeUndefined()
+
+    const easier = lesson()
+    easier.pulse.stage()
+    easier.play()
+    easier.play()
+    easier.pulse.next()
+    expect(easier.rows.at(-1)).toMatchObject({ beats: 4, onsets: [0,1,2,3] })
+    easier.markers.length = 0
+    const from = easier.state.now
+    easier.play([4,5,6,7].map(i => i * 60000 / 70))
+    expect(moves(easier, 60000 / 70, from)).toEqual([[4,0], [5,1], [6,2], [7,3], [8,undefined]])
+  })
+
+  it('marks only taps that count, corrected by the measured delay', () => {
+    const run = lesson(140)
+    run.pulse.open()
+    run.play([1500, 3000 + 140 - 75, 3750 + 140], 4500)
+    expect(run.marked.at(-1)!.places.map(place => Math.round(place * 100) / 100)).toEqual([-.1, 1])
+  })
+
+  it('labels a missed step and adds that one is still right', () => {
+    const run = lesson()
+    run.pulse.open()
+    run.play([3000, 3750, 5250])
+    expect(run.state.verdict).toBe('Right')
+    expect(run.state.graph!.marks.map(({ kind }) => kind)).toEqual(['on time', 'on time', 'missed', 'on time'])
+    expect(run.state.result.text).toBe('You walked with the beetle. One missed step is still right. That steady step is the pulse.')
+  })
+
+  it('moves the marker along the graph once in a replay', () => {
+    const run = lesson()
+    run.pulse.open()
+    run.play([3000, 3750, 4700, 5250])
+    expect(run.state.graph!.marks[2]).toMatchObject({ kind: 'late', step: 2 })
+    run.markers.length = 0
+    const from = run.state.now
+    run.play()
+    expect(moves(run, 750, from)).toEqual([[1,0], [2,1], [3,2], [4,3]])
+  })
+
+  it('draws neutral taps when timing is not set up', () => {
+    const run = lesson()
+    run.state.correction = undefined
+    run.pulse.open()
+    run.play([3000, 4100])
+    expect(run.state.graph).toMatchObject({ marks: [{ kind: 'tap' }, { kind: 'tap' }], note: 'Your device may shift these places.' })
+    expect(run.state.result.timing).toBe(true)
+  })
+})

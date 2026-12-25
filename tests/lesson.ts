@@ -1,6 +1,7 @@
 import type { Cue } from '../src/audio'
 import type { GardenAudio } from '../src/audio'
 import { Interruption } from '../src/interruption'
+import type { Graph, Row } from '../src/garden'
 import type { Host, TapGarden, TapProgress } from '../src/lessons/taps'
 
 // Runs a lesson's cues in time order on a simulated audio clock.
@@ -15,22 +16,33 @@ export function setup(correction = 0) {
   const places: { place: string }[] = []
   const played: string[] = []
   const signs: { at: number, sign: Parameters<TapGarden['sign']>[0] }[] = []
+  const rows: Row[] = []
+  const markers: { at: number, step?: number }[] = []
+  const marked: { at: number, places: number[] }[] = []
   const state = {
     slow: false, more: false, phase: 'confirmed' as TapGarden['phase'], correction: correction as number | undefined, now: 1000,
     result: { text: '', next: '', onward: undefined as string | undefined, hop: false, count: '', timing: false },
     verdict: '',
+    graph: undefined as Graph | undefined,
     progress: undefined as TapProgress | undefined,
     enter: undefined as ((hits: boolean[]) => void) | undefined,
   }
   const garden: TapGarden = {
     showStump(text, phase = 'echo') {
       state.phase = phase
-      if (phase === 'echo') state.verdict = ''
+      if (phase === 'echo') {
+        state.verdict = ''
+        state.graph = undefined
+      }
       signs.push({ at: state.now, sign: 'listen' })
       captions.push(text)
     },
     sign(sign) { signs.push({ at: state.now, sign }) },
     verdict(text) { state.verdict = text },
+    steps(row) { rows.push(row) },
+    step(step) { markers.push({ at: state.now, step }) },
+    taps(places) { marked.push({ at: state.now, places: [...places] }) },
+    graph(graph) { state.graph = graph },
     beat() { lights.push(state.now) },
     caption(text) { captions.push(text) },
     result(text, next, onward, { hop = false, count = '', timing = false } = {}) {
@@ -80,7 +92,7 @@ export function setup(correction = 0) {
     return heard.slice(from)
   }
   return {
-    garden, host, interruption, state, lights, captions, saved, places, played, signs, completed, recalled, play,
+    garden, host, interruption, state, lights, captions, saved, places, played, signs, rows, markers, marked, completed, recalled, play,
     save: (progress: TapProgress) => { state.progress = progress },
   }
 }
