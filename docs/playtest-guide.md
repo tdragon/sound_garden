@@ -27,7 +27,7 @@ Use one device per participant that has both a touchscreen and a keyboard, such 
    ```
 
    On the same computer open http://127.0.0.1:5173/. For a tablet, add `--host` to the second command and open the Network address that Vite prints. Everyone on that network can then open the garden, so use a private one. Keep the same address for day 3.
-2. Before visit 1 only, clear the site data for this address. On day 3 leave it as it is.
+2. Before visit 1 only, clear the site data for this address, then reload the page. Without the reload the garden saves nothing in this visit. On day 3 leave the data as it is.
 3. Connect the first output, set the device volume to a comfortable level and play any other sound to check it. Put the unused input out of reach.
 4. Open the garden and paste the recorder below. Close the console and hand over the device. The garden must be silent and show “Want to hear who's here?”.
 

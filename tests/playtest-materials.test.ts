@@ -120,6 +120,13 @@ describe('playtest materials', () => {
     expect(table(guide, 'ID').slice(1)).toEqual(setups)
   })
 
+  it('reloads the page after clearing the site data and before pasting the recorder', () => {
+    const steps = section(guide, '## Before each visit').split(/\n(?=\d+\. )/)
+    const clearing = steps.findIndex(step => step.includes('clear the site data'))
+    expect(steps[clearing]).toMatch(/Before visit 1 only, clear the site data.*reload the page/)
+    expect(steps.findIndex(step => step.includes('paste the recorder'))).toBeGreaterThan(clearing)
+  })
+
   it('uses every source prompt word for word and in order', () => {
     const prompts = quotes(source)
     expect(prompts).toHaveLength(8)
