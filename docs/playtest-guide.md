@@ -129,9 +129,9 @@ Invite all six. Use the original device, browser and address, with local progres
 
 1. After the participant has pressed **Listen**, ask “What does the garden want you to revisit?” Observe silently whether they find **Review** without help. Record this first.
 2. Let them finish the review round. The visit offers the oldest open review, so this can be the shorter question about two windows.
-3. Press **Stage 1** for a fresh bird pair: two rounds in a row, each with a new recording. Record both first attempts.
+3. Press **Stage 1** for a fresh bird pair: two rounds, each with a new recording. Record both first attempts. After a miss, **Easier retry** repeats the same recording. Let the participant finish it, with **Play with me** if needed, and do not count it. Start the second round once **Next pair** appears.
 4. Open **Timing** and calibrate, because it is not kept between visits. Then go through **Stage 2** to **Stage 3**.
-5. Play two rounds in **Stage 3**. Each brings a new four-beat echo with rests. Record both first attempts before offering help.
+5. Play two rounds in **Stage 3**, each with a new four-beat echo with rests. Record both first attempts before offering help. After a miss, **Two steps at a time** repeats the same echo. Let the participant finish it, with **Play with me** if needed, and do not count it. Start the second round once **Next rhythm** appears. In either stage, **Mastered · Play again** also brings a new example.
 6. The garden's own result needs both the 80 and the 100 bpm echo. After a miss, a comparison with the faster steps means the 80 bpm echo was clean.
 
 If someone does not come, write absent. An absence is not a failed review, and unavailable timing is not a rhythm error. Record the two separately.

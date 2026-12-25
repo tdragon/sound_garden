@@ -39,6 +39,20 @@ Write each result as a count of the actual denominator, never as a percentage. A
 | At least 5/6 say yes to wanting to play again | ___ | ___ | Use their reasons to revise the ending and let each player choose a creature to hear next visit. |
 | At least 5/6 return and find review unaided and at least 4/6 match both birds and echo one new bar correctly on the first attempt | ___ | ___ | Follow up on missed visits, surface due review on entry and add a short recall round for the weaker skill. |
 
+## First attempts
+
+Count only the first attempt at each new example. A round after **Easier retry** or **Two steps at a time** repeats the same example, so leave it out.
+
+| First attempt | Correct | Not correct | Absent | Timing unavailable | Missing response |
+| --- | --- | --- | --- | --- | --- |
+| Walk, first setup | ___ | ___ | ___ | ___ | ___ |
+| Echo, first setup | ___ | ___ | ___ | ___ | ___ |
+| Echo, second setup | ___ | ___ | ___ | ___ | ___ |
+| Day 3, first bird | ___ | ___ | ___ | ___ | ___ |
+| Day 3, second bird | ___ | ___ | ___ | ___ | ___ |
+| Day 3, first new echo | ___ | ___ | ___ | ___ | ___ |
+| Day 3, second new echo | ___ | ___ | ___ | ___ | ___ |
+
 ## Guided and independent finishes
 
 | Finish | Independent | Guided | Not finished |
@@ -62,6 +76,17 @@ Break down errors by setup before changing lesson difficulty.
 - People who lost timing on Bluetooth alone: ___
 
 If two or more people lose timing on Bluetooth alone, retest route calibration and fallback first.
+
+## Timing diagnostics
+
+Take these from every completed check in the observation sheet, on both visits.
+
+| Input / output | Checks | Offsets in ms, lowest to highest | Smallest spread count | Fewest validation hits of 8 | People with timing unavailable |
+| --- | --- | --- | --- | --- | --- |
+| touch / speakers | ___ | ___ | ___ | ___ | ___ |
+| touch / Bluetooth | ___ | ___ | ___ | ___ | ___ |
+| keyboard / speakers | ___ | ___ | ___ | ___ | ___ |
+| keyboard / Bluetooth | ___ | ___ | ___ | ___ | ___ |
 
 ## Fairness
 

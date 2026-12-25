@@ -87,6 +87,25 @@ describe('playtest materials', () => {
       ['touch / speakers', 'touch / Bluetooth', 'keyboard / speakers', 'keyboard / Bluetooth'])
   })
 
+  it('counts only first attempts at new examples and keeps timing diagnostics by setup', () => {
+    const day3 = section(guide, '## Day-3 visit').split('\n')
+    for (const [practice, next] of [['Easier retry', 'Next pair'], ['Two steps at a time', 'Next rhythm']]) {
+      const step = day3.find(line => line.includes(`**${practice}**`))!
+      expect(step).toContain('do not count it')
+      expect(step).toContain(`once **${next}** appears`)
+      expect(section(results, '## First attempts')).toContain(`**${practice}**`)
+    }
+    const attempts = table(results, 'First attempt')
+    expect(attempts[0]).toEqual(
+      ['First attempt', 'Correct', 'Not correct', 'Absent', 'Timing unavailable', 'Missing response'])
+    expect(attempts.slice(1).map(row => row[0])).toEqual([
+      'Walk, first setup', 'Echo, first setup', 'Echo, second setup',
+      'Day 3, first bird', 'Day 3, second bird', 'Day 3, first new echo', 'Day 3, second new echo'])
+    const diagnostics = tables(section(results, '## Timing diagnostics'))[0]!
+    expect(diagnostics.slice(1).map(row => row[0])).toEqual(
+      ['touch / speakers', 'touch / Bluetooth', 'keyboard / speakers', 'keyboard / Bluetooth'])
+  })
+
   it('leaves every result field blank', () => {
     const labels = new Set(['Change if missed'])
     for (const [name, text] of Object.entries({ observations, results })) {

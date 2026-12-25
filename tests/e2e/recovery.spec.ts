@@ -30,6 +30,11 @@ async function expectCountIn(page: Page) {
   for (const knock of await starts(page, 'knock')) expect(knock - steps[0]!).toBeGreaterThanOrEqual(3000)
 }
 
+// The browser reports another delay without a device event, as when an output changes on a plain http address.
+const reportDelay = (page: Page, seconds: number) => page.evaluate(value => {
+  Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get: () => value })
+}, seconds)
+
 const freeze = (page: Page, frozen: boolean) => page.evaluate(stop => {
   const at = performance.now() / 1000
   Object.defineProperty(window.contexts[0]!, 'currentTime', { configurable: true, get: () => stop ? at : performance.now() / 1000 })
@@ -92,10 +97,8 @@ for (const player of players) {
       await expect(page.locator('#next')).toHaveText('Next walk')
       expect((await saved(page)).pulse!.trials).toEqual([])
 
-      // The delay settles during a replay. One check is not enough after a varying one.
-      await page.evaluate(() => Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get: () => .03 }))
-      await player.press(page.locator('#again'))
-      await run(page, 1000)
+      // The delay settles in silence. One check is not enough after a varying one.
+      await reportDelay(page, .03)
       await calibrate(page, player, { output: 'bluetooth', delay: 140, status: 'One more consistent check' })
       await calibrate(page, player, { output: 'bluetooth', delay: 150 })
       await leaveTiming(page, player)
@@ -104,6 +107,25 @@ for (const player of players) {
       await walkRound(page, player, 150)
       await expect(caption(page)).toContainText('You walked with the beetle.')
       expect((await saved(page)).pulse!.trials).toMatchObject([{ correct: true, independent: true }])
+    })
+
+    test('one Calibrate is enough after switching to headphones in silence', async ({ page }) => {
+      await returning(page, player, 'Stage 3')
+      await reportDelay(page, .02)
+      await calibrate(page, player, { delay: 20 })
+      await leaveTiming(page, player)
+      await player.press(named(page, 'Stage 3'))
+      await echoRound(page, player, { delay: 20 })
+      await expect(caption(page)).toContainText('at both speeds')
+
+      await reportDelay(page, .2)
+      await calibrate(page, player, { output: 'bluetooth', delay: 200 })
+      await leaveTiming(page, player)
+      await player.press(named(page, 'Next rhythm'))
+      await echoRound(page, player, { delay: 200 })
+      await expect(caption(page)).toContainText('at both speeds')
+      const passed = { correct: true, independent: true }
+      expect((await saved(page)).rhythm!.trials).toMatchObject([passed, passed])
     })
 
     test('the separate practice round of the playtest guide resumes with a count-in and gives no verdict', async ({ page }) => {
@@ -200,6 +222,23 @@ test.describe('switching setup', () => {
     await expect(caption(page)).toContainText('Check Timing to score a rhythm.')
     expect((await saved(page)).rhythm!.trials).toHaveLength(1)
   })
+})
+
+test('an unfinished Calibrate after a silent switch leaves no old timing behind', async ({ page }) => {
+  await returning(page, keyboardPlayer, 'Stage 3')
+  await reportDelay(page, .02)
+  await calibrate(page, keyboardPlayer, { delay: 20 })
+  await reportDelay(page, .2)
+  await keyboardPlayer.press(page.locator('#calibrate'))
+  await run(page, 1000)
+  await expect(caption(page)).toHaveText('Listen for four clicks.')
+  await keyboardPlayer.press(page.locator('#guide'))
+  await page.keyboard.press('Escape')
+  await keyboardPlayer.press(named(page, 'Stage 3'))
+  await echoRound(page, keyboardPlayer, { delay: 200 })
+  await run(page, 9000)
+  await expect(caption(page)).toContainText('Check Timing to score a rhythm.')
+  expect((await saved(page)).rhythm!.trials).toEqual([])
 })
 
 test('the mix returns whole after an interruption', async ({ page }) => {

@@ -198,6 +198,8 @@ function changeRoute() {
 input.onchange = output.onchange = changeRoute
 
 function startCalibration() {
+  // The output may have changed in silence without a device event.
+  if (audio.synchronize()) calibration.change(calibration.input, calibration.output)
   setup.close()
   garden.activity('Listen for four clicks.')
   interruption.startActivity(startCalibration)
