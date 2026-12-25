@@ -11,6 +11,8 @@ import { pitchStages, Reviews } from '../src/review'
 import { BlendLesson, type BlendProgress } from '../src/lessons/blend'
 import { IntervalsLesson, type LeapProgress } from '../src/lessons/intervals'
 import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
+import { BuildLesson, ChangesLesson, MajorMinorLesson } from '../src/lessons/chords'
+import { ScalesLesson } from '../src/lessons/scales'
 import { SettleLesson } from '../src/lessons/settle'
 import { keysOpen } from './lesson'
 
@@ -252,6 +254,39 @@ it('loads a save from before Blend or clash unchanged and starts both new games 
   expect(rest).toEqual(beforeBlend)
   expect(one).toMatchObject({ trials: [], mastered: false, listened: 0 })
   expect(two).toMatchObject({ trials: [], mastered: false })
+})
+
+// Written by the version before Scales.
+const beforeScales = {
+  ...beforeBlend,
+  blend: { used: ['blend-60-67', 'blend-61-62'], trials: [answered('blend-60-67'), answered('blend-61-62')], mastered: false, taught: 0, listened: 1 },
+  settle: { used: ['settle-60-61'], trials: [answered('settle-60-61')], mastered: false, taught: 0 },
+  reviews: { ...beforeBlend.reviews, 'Settle the clash': { completed: '2026-03-01', due: ['2026-03-04', '2026-03-08'], last: '2026-03-02', step: 0, missed: false } },
+  place: 'Settle the clash',
+}
+
+it('loads a save from before Scales unchanged and starts all four new levels at zero', () => {
+  const storage = memory()
+  storage.items.set(key, JSON.stringify(beforeScales))
+  const store = new Store(() => storage)
+  for (const [name, value] of Object.entries(beforeScales)) expect(store.get(name as 'birds')).toEqual(value)
+  for (const [name, right] of [['blend', 2], ['settle', 1]] as const) {
+    expect(cardText(new Assessment(6, 5, store.get(name)).count)).toBe(`${right} right in this set, 5 of 6 needed`)
+  }
+  expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
+  const added = {
+    scales: [ScalesLesson, '3 of 4'], chords: [MajorMinorLesson, '5 of 6'], build: [BuildLesson, '5 of 6'], changes: [ChangesLesson, '5 of 6'],
+  } as const
+  for (const [name, [Lesson, goal]] of Object.entries(added) as [keyof typeof added, typeof added[keyof typeof added]][]) {
+    expect(store.get(name)).toBeUndefined()
+    const { lesson } = keysOpen<KeyProgress>((garden, play, interruption, _save, host) =>
+      new Lesson(garden, play, interruption, saved => store.set(name, saved), host, store.get(name)))
+    expect(lesson.card).toBe(`0 right in this set, ${goal} needed`)
+    lesson.stage()
+  }
+  const { scales, chords, build, changes, ...rest } = JSON.parse(storage.items.get(key)!)
+  expect(rest).toEqual(beforeScales)
+  for (const level of [scales, chords, build, changes]) expect(level).toMatchObject({ trials: [], mastered: false, taught: 0 })
 })
 
 it('counts a set the same way for the result and the map', () => {

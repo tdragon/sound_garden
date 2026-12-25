@@ -5,7 +5,7 @@ import type { Exercise } from '../review'
 import { callLength } from '../sounds'
 import { beat } from '../calibration'
 import { Assessment, type Trial } from './assessment'
-import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, reviewLeap, type Distance, type KeyExample, type Leap } from './examples'
+import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, reviewLeap, scales, type Distance, type KeyExample, type Leap, type Quality } from './examples'
 import { KeyLesson, listed, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 export interface LeapProgress extends KeyProgress {
@@ -34,6 +34,32 @@ export function spell(first: number, leap: Distance): readonly [string, string] 
   })
   const marks = (pair: readonly string[]) => pair.join('').length
   return pairs.reduce((best, pair) => marks(pair) < marks(best) ? pair : best)
+}
+
+// The first note of every scale, by the spelling with the fewest sharps or flats. F♯ major and G♭ major
+// have six each. F♯ shares its name with F♯ minor.
+const tonics: Record<Quality, readonly string[]> = {
+  major: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'],
+  minor: ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'],
+}
+
+// The eight names of a scale, with a new letter for each step.
+export function spellScale(first: number, quality: Quality): readonly string[] {
+  const letter = alphabet.indexOf(tonics[quality][first % 12]![0]!)
+  return scales[quality].map((step, i) => {
+    const natural = naturals[(letter + i) % 7]! + 12 * Math.floor((letter + i) / 7)
+    return alphabet[(letter + i) % 7]! + signs[first % 12 + step - natural]!
+  })
+}
+
+// The name of any key in a round from this first note: from its scale, else from the other scale
+// on the same note, else both names of the key.
+export function nameIn(first: number, quality: Quality, pitch: number) {
+  for (const scale of [quality, quality === 'major' ? 'minor' : 'major'] as const) {
+    const step = scales[scale].findIndex(step => (first + step - pitch) % 12 === 0)
+    if (step >= 0) return spellScale(first, scale)[step]!
+  }
+  return namesOf(pitch).join(' ')
 }
 
 // How long the first note of an easier retry lasts under the second.

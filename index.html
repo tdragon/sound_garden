@@ -303,6 +303,20 @@
           <h3></h3>
           <div id="names" role="group" aria-label="Name"></div>
         </div>
+        <div id="several">
+          <div id="chords" role="group" aria-label="Chords">
+            <button value="1" data-place="1" aria-keyshortcuts="1"><kbd>1</kbd> Home</button>
+            <button value="4" data-place="4" aria-keyshortcuts="4" aria-label="4"><kbd>4</kbd></button>
+            <button value="5" data-place="5" aria-keyshortcuts="5" aria-label="5"><kbd>5</kbd></button>
+          </div>
+          <div class="so-far"><span id="filled" aria-hidden="true"></span><span id="progress" role="status"></span></div>
+          <div class="tools" role="group" aria-label="Your answer">
+            <button id="undo">Take back</button>
+            <button id="clear">Clear</button>
+            <button id="recite">Hear it</button>
+          </div>
+        </div>
+        <button id="middle">Change the middle note</button>
         <div id="placed">
           <h3>Place on the staff</h3>
           <div id="spots" role="group" aria-label="Places on the staff, from low to high"></div>
@@ -424,6 +438,8 @@
       <p>Named notes, Intervals and Play the keys use a piano. Tap a key or press its letter, and hold it as long as you like. Several fingers hold several keys. Left and Right move along the keys, and Space holds the one in focus. In both levels trying keys is free: the last key you play is your answer, and Confirm sends it. After your answer the notes you heard and your own play again, and both are marked on the keys with their names.</p>
       <p>In Named notes hear middle C and two more notes, then find the key, the name and the staff place of each. It needs 8 right notes in a set of 10, two in each round. In Intervals two notes go up and the first key is marked. Find the second one and name the leap. Part 1 has the major second and the perfect fifth and needs 5 right answers in a set of 6 rounds. Part 2 adds the minor and the major third and needs 7 of 8. The first rounds of each level, Again, Slower, Play with me and Easier retry are practice. Both levels come back for a review after 1, 3 and 7 days. In Play the keys nothing is asked: choose the sound and the octave, and turn the note names on or off.</p>
       <p>In Blend or clash two notes sound together, twice. Tap Blend or Clash, then Choose. Two right answers in a row lead one step up and a miss leads one step down, and after each set one listening round has no score. In Settle the clash two notes clash and their keys say Stays and Moves. Try other keys in place of the moving note, then Choose: the last key you play is your answer. Each game needs 5 right answers in a set of 6 rounds, and both come back for a review after 1, 3 and 7 days. Again, Slower, Play with me and Easier retry are practice.</p>
+      <p>In Scales a scale goes up from the marked key. Say if it is Major or Minor and press Choose, then play the same notes in order. Both answers must be right, and the result speaks about each. Scales of three and five notes are a warm-up: one right answer without help opens the next length. Only scales of eight notes count, and you need 3 right answers in a set of 4 rounds. In Build the chord the lowest key is marked and already in your answer. Add the middle and the top note in any order. After your answer Change the middle note turns major into minor and back, without a score. In both games every key you press sounds and joins your answer. Take back removes the last one, Clear removes all of them and Hear it plays them. Only Choose sends your answer.</p>
+      <p>In Major or minor hear three notes, one at a time and together or only together, then tap Major or Minor and press Choose. In Chord changes hear the chord called Home, then two to four chords. Tap 1 Home, 4 and 5 in the order you heard, then Choose. Major or minor, Build the chord and Chord changes each need 5 right answers in a set of 6 rounds. Two right answers in a row lead one step up and a miss leads one step down. Again, Slower, Play with me and Easier retry are practice in all four games, and each comes back for a review after 1, 3 and 7 days.</p>
       <p>Slide two tones and Hidden notes are experiments without a score. In the first one move the slider, or press − and +, and stay where the sound changes. In the second one play each hidden note, then two pairs of notes, and tap a mark to hear just its two notes.</p>
       <p>In the concert, Mute silences one creature. In Mix, pick a creature, try its next pattern for one bar and press Swap to keep it. Solo plays one creature alone. Restore brings back everyone's first pattern.</p>
       <p>Your progress, reviews and mix stay in this browser. Clearing this site's data resets the garden.</p>
@@ -432,8 +448,10 @@
         <dt>Enter</dt><dd>Activate button</dd>
         <dt>1 / 2</dt><dd>Left / right nest</dd>
         <dt>1 / 2 in Blend or clash</dt><dd>Blend / Clash, or first / second in the easier retry</dd>
+        <dt>1 / 2 in Scales and Major or minor</dt><dd>Major / Minor</dd>
+        <dt>1 / 4 / 5 in Chord changes</dt><dd>Play the chord Home, 4 or 5 and put it in the next place</dd>
         <dt>1 to 4</dt><dd>Hear and select the bird at that place in Order the notes</dd>
-        <dt>Tab, then Enter</dt><dd>Move left, Move right, Up, Same, Down, Confirm, Choose and every button of Hidden notes</dd>
+        <dt>Tab, then Enter</dt><dd>Move left, Move right, Up, Same, Down, Confirm, Choose, Take back, Clear, Hear it, Change the middle note and every button of Hidden notes</dd>
         <dt>Space</dt><dd>Tap focused stump</dd>
         <dt>R / S</dt><dd>Again or Hear it again / Slower or Try slower</dd>
         <dt>A W S E D F T G Y H U J K</dt><dd>Play and hold the piano keys, from left to right</dd>

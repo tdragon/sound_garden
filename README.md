@@ -37,6 +37,10 @@ Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Liste
 | Slide two tones | Hearing two tones move apart | Experiment, no score |
 | Hidden notes | Hearing the quiet notes in a note | Experiment, no score |
 | Settle the clash | Leading a clash to a calm sound | Right answers in this set, 5 of 6 needed |
+| Scales | Hearing and playing major and minor scales | Right answers in this set, 3 of 4 needed |
+| Major or minor | Hearing if a chord is major or minor | Right answers in this set, 5 of 6 needed |
+| Build the chord | Finding the notes of a chord by ear | Right answers in this set, 5 of 6 needed |
+| Chord changes | Hearing chords leave home and return | Right answers in this set, 5 of 6 needed |
 | Mix | Arranging the parts | Free play |
 | Play the keys | Playing any note you like | Free play |
 
@@ -52,9 +56,11 @@ On the piano, touch or click a key, or press A W S E D F T G Y H U J K for the k
 
 In Blend or clash, tap **Blend** or **Clash** or press 1 or 2, then **Choose**. In Settle the clash, try keys and press **Choose**. In Slide two tones, move the slider, tap **−** or **+**, or use the arrow keys. In Hidden notes every sound has its own button.
 
+In Scales and Major or minor, tap **Major** or **Minor** or press 1 or 2, then **Choose**. In Scales and Build the chord the keyboard starts at the marked first key, and the letters still play its 13 keys from left to right. Each key you press joins your answer. In Chord changes, tap **1 Home**, **4** or **5** or press 1, 4 or 5. **Take back** removes the last note or chord, **Clear** removes all of them and **Hear it** plays them. Only **Choose** sends the answer.
+
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the ten counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
+A result says **Right** or **Not quite** first, then what differed. In the fourteen counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash, Scales, Major or minor, Build the chord, Chord changes) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
@@ -95,6 +101,20 @@ In both games the pair plays again after the answer, together and then one note 
 **Slide two tones:** an experiment without a score. Move the second of two steady tones from 440 to 600 Hz, listen, and watch the wave of both. A short text appears after about two seconds in each range.
 
 **Hidden notes:** an experiment without a score. Find the five quiet notes inside a low note. Then play two pairs of notes and tap the marks to hear which hidden notes match and which rub.
+
+## Scales and chords
+
+In these four games one instrument plays every note of a round, equally long and equally loud. The first or lowest note is marked on the keys before the answer. After it the right version plays, then yours, and both are shown on the keys with their names. Again, Slower, Play with me and the easier retry are practice, and pressing keys to listen is free.
+
+**Scales:** a scale goes up. Say if it is major or minor, then play the same notes in order. Both must be right. Scales of three and five notes are a warm-up without a score, and one right answer without help opens the next length. You need 3 right answers in a set of 4 rounds of eight notes. The easier retry builds the same scale in parts.
+
+**Major or minor:** hear three notes and say if the chord is major or minor. Step 1 plays one note at a time, then all together, from C, F or G. Step 2 plays them only together, from the other nine notes. The easier retry names both chords first.
+
+**Build the chord:** the lowest note is there. Add the middle and the top note by ear, in either order. It has the same two steps. After the answer **Change the middle note** turns major into minor and back, without a score. In the easier retry only the middle note is missing.
+
+**Chord changes:** hear the chord called Home, then two, three or four chords on steps 1, 4 and 5 of the same key. Put them in order. The easier retry has one chord fewer, or the first of two is already there.
+
+The three chord games each need 5 right answers in a set of 6 rounds. Two counted right answers in a row move up one step, and a counted miss moves the next new round one step down.
 
 ## Pulse and rhythm
 
@@ -143,6 +163,8 @@ npm test -- tests/notes.test.ts tests/intervals.test.ts
 npm run e2e -- tests/e2e/keys.spec.ts
 npm test -- tests/blend.test.ts
 npm run e2e -- tests/e2e/blend.spec.ts
+npm test -- tests/scales.test.ts tests/chords.test.ts
+npm run e2e -- tests/e2e/chords.spec.ts
 npm run e2e -- tests/e2e/try-again.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts

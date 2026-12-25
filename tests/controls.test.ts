@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BirdRow, Choices, pianoShortcut, shortcut } from '../src/controls'
+import { BirdRow, chordShortcut, Choices, pianoShortcut, shortcut } from '../src/controls'
 
 describe('garden controls', () => {
   it('auditions without committing and confirms only the latest position once', () => {
@@ -37,6 +37,14 @@ describe('garden controls', () => {
     }
     for (const key of ['S', 'Ы']) expect(press(key, 'KeyS', true)).toBe('slow')
     expect([press('r', 'KeyR'), press('m', 'KeyM'), press('Escape', 'Escape')]).toEqual(['again', 'mute', 'pause-toggle'])
+  })
+
+  it('gives 1, 4 and 5 to the chords of Chord changes only', () => {
+    const press = (key: string, code = `Digit${key}`, shiftKey = false) => chordShortcut({ key, code, shiftKey })
+    expect(['1', '2', '3', '4', '5', '6'].map(key => press(key))).toEqual([1, undefined, undefined, 4, 5, undefined])
+    expect([press('s', 'KeyS'), press('S', 'KeyS', true), press('r', 'KeyR'), press('m', 'KeyM')]).toEqual([undefined, 'slow', 'again', 'mute'])
+    expect(shortcut('5')).toBeUndefined()
+    expect(pianoShortcut({ key: '5', code: 'Digit5', shiftKey: false })).toBeUndefined()
   })
 
   it('moves the selected bird one place at a time and keeps it selected', () => {

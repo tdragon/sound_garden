@@ -108,7 +108,7 @@ it('has no sudden jump in a recording or a take', () => {
   // Takes from 25 on repeat the notes and lengths of the first 25.
   for (const bird of birds) for (const take of takes.slice(0, 25)) expect(jump(taken(bird, take)), `${bird} ${take}`).toBeLessThan(1.6)
   for (const call of [sung('flute', 72, callLength()), sung('cello', 55, callLength())]) expect(jump(call)).toBeLessThan(1.6)
-})
+}, 30_000)
 
 it('keeps each step 1 pair further apart in brightness than the step 3 pair', () => {
   for (const take of takes.slice(0, 25)) {

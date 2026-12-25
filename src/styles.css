@@ -733,8 +733,9 @@ figcaption:empty { display: none }
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.white { left: calc(var(--left) * 12.5%); width: 12.5%; height: 100%; border-radius: 0 0 9px 9px; background: linear-gradient(#eef0e4, #fffef8 30%) }
-.black { left: calc(var(--left) * 12.5% - 4.2%); width: 8.4%; height: 55%; z-index: 1; border-radius: 0 0 6px 6px; color: white; background: linear-gradient(#1d2824, #3a4943) }
+/* --white is the width of a white key. */
+.white { left: calc(var(--left) * var(--white)); width: var(--white); height: 100%; border-radius: 0 0 9px 9px; background: linear-gradient(#eef0e4, #fffef8 30%) }
+.black { left: calc((var(--left) - .336) * var(--white)); width: calc(.672 * var(--white)); height: 55%; z-index: 1; border-radius: 0 0 6px 6px; color: white; background: linear-gradient(#1d2824, #3a4943) }
 .key b { font-size: 17px; line-height: 1.1; white-space: pre-line }
 .black b { font-size: 12px; width: min-content }
 .white.off { background: #dfe3d4 }
@@ -837,6 +838,11 @@ i.yours { background: #b3205f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 5
   .replies { grid-template-columns: 1fr }
   #settle { grid-area: auto }
   #score { width: 100% }
+  /* The text of a result needs the width that one row of buttons would take. */
+  .on-keys.at-result .actions { flex-wrap: wrap; justify-content: center; max-width: 250px }
+  .on-keys.at-result #caption { font-size: 15px }
+  .at-result #piano { top: 228px }
+  .at-result #claviature { height: 98px }
 }
 /* At the piano a sideways phone has Timing and Shortcuts in the header row, not below the fold. */
 @media (min-width: 740px) and (max-height: 500px) {
@@ -865,6 +871,29 @@ i.yours { background: #b3205f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 5
 .black:is(.stays, .moves) b { padding: 0 3px; border-radius: 6px; font-size: 10.5px; background: inherit }
 i.fits { border-radius: 4px; background: #1b5fae; box-shadow: 0 0 0 1.5px white }
 #key-legend { flex-wrap: wrap; gap: 2px 18px }
+
+/* The answers of several notes or chords in Scales, Build the chord and Chord changes. */
+/* The marked first note keeps its colour inside the answer. */
+.white.given[aria-pressed=true] { background: #ffe5b8 }
+.black.given[aria-pressed=true] { background: #8a5200 }
+#several { display: grid; gap: 8px }
+#several .tools, #chords { display: flex; flex-direction: row; gap: 6px }
+#several button { flex: 1; min-height: 44px; min-width: 0; padding: 0 8px; background: #e4efd7; white-space: nowrap }
+#several button:disabled { background: #e5edd8; color: #516652 }
+#chords kbd { color: #173f33 }
+#chords [value='1'] { flex: 1.6 }
+#chords button { gap: 6px }
+.so-far { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px }
+#filled { display: flex; gap: 4px }
+#filled i { display: grid; place-content: center; width: 22px; height: 22px; border: 2px dashed #64766a; border-radius: 50%; font: 900 13px/1 Nunito, sans-serif }
+#filled .filled { border: 0; color: white; background: #5021b0 }
+#filled .fixed { background: #8a5200 }
+
+#middle { background: #e4efd7 }
+@media (max-height: 500px) {
+  #several button { padding: 0 3px; font-size: 15px }
+  #middle { grid-column: 1 / -1 }
+}
 
 /* An experiment takes the place of the piano. */
 .experiment {

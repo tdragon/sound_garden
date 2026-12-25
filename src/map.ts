@@ -1,5 +1,5 @@
 import type { GardenAction, Place } from './garden'
-import { blendStages, keyStages, pitchStages, type Exercise, type Stage } from './review'
+import { blendStages, chordStages, keyStages, pitchStages, type Exercise, type Stage } from './review'
 
 export type Activity = Place | 'Birds'
 export type Opening = 'Birds' | 'Walk' | 'Woodpecker' | 'Concert'
@@ -21,6 +21,10 @@ const cards = [
   ['Slide two tones', 'Slide two tones', 'Hearing two tones move apart'],
   ['Hidden notes', 'Hidden notes', 'Hearing the quiet notes in a note'],
   ['Settle the clash', 'Settle the clash', 'Leading a clash to a calm sound'],
+  ['Scales', 'Scales', 'Hearing and playing major and minor scales'],
+  ['Major or minor', 'Major or minor', 'Hearing if a chord is major or minor'],
+  ['Build the chord', 'Build the chord', 'Finding the notes of a chord by ear'],
+  ['Chord changes', 'Chord changes', 'Hearing chords leave home and return'],
   ['Mix', 'Mix', 'Arranging the parts'],
   ['Play the keys', 'Play the keys', 'Playing any note you like'],
   ['Review', 'Review', 'Remembering an earlier level'],
@@ -43,6 +47,11 @@ const answers = `${piano}. Tap a name and a place, then Confirm`
 const leap = `${piano}. Tap the name of the leap, then Confirm`
 const effect = 'Tap Blend or Clash or press 1 / 2, then Choose'
 const settling = `${piano}. Then Choose`
+const kind = 'Tap Major or Minor or press 1 / 2, then Choose'
+const keep = 'Take back, Clear and Hear it change or play your answer. Then Choose'
+const building = `${piano}. ${keep}`
+const scale = `First tap Major or Minor or press 1 / 2, then Choose. After that tap keys or press A W S E D F T G Y H U J K, from left to right. ${keep}`
+const order = 'Tap 1 Home, 4 or 5 or press these numbers. ' + keep
 const moves = 'Up, Same or Down for each move, then Confirm'
 
 const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
@@ -77,6 +86,14 @@ const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
     'You get to know the inside of a note'],
   'Settle the clash': ['An example, then two notes that clash', 'Keep one note and find a new key for the other, until the pair sounds calm', settling,
     'You learn to lead a tense sound to a calm one'],
+  Scales: ['Notes going up, one after the other', 'Say if the scale is major or minor. Then play the same notes in order, from the marked key', scale,
+    'You learn to hear and to play major and minor'],
+  'Major or minor': ['Three notes, one at a time and together, or only together', 'Say if the chord is major or minor', kind,
+    'You learn to hear the two most common kinds of chords'],
+  'Build the chord': ['A chord of three notes. Its lowest key is marked', 'Add the middle and the top note by ear, in any order', building,
+    'You learn what a chord is made of'],
+  'Chord changes': ['A chord called Home, then a few chords in the same key', 'Put the chords in the order you heard', order,
+    'You learn to hear when music leaves home and comes back'],
   Mix: ['Your garden in a loop', 'Change, mute or solo a creature', 'The buttons beside each creature',
     'You hear how parts fit together'],
   'Play the keys': ['Only the keys you play', 'Play and hold any keys. Choose the sound and the octave', piano,
@@ -158,6 +175,31 @@ const reviews: Record<Stage, Record<Exercise['day'], Lines>> = {
     7: ['Two notes with one more clash', 'Keep one note and find a new key for the other, until the pair sounds calm', settling,
       'You check that you still settle any clash'],
   },
+  Scales: {
+    1: ['The first three notes of a scale', 'Say if the scale is major or minor', kind, 'You check that you still hear the third note'],
+    3: ['A whole scale of eight notes', 'Add steps 6 and 7 on the keys. The other notes are already there', building,
+      'You check that you still hear the end of a scale'],
+    7: ['A whole scale from another first note', 'Say if the scale is major or minor. Then play all eight notes in order, from the marked key', scale,
+      'You check that you know a scale from any key'],
+  },
+  'Major or minor': {
+    1: ['Three notes, one at a time, then together', 'Say if the chord is major or minor', kind, 'You check that you still hear the middle note'],
+    3: ['Three notes together, twice', 'Say if the chord is major or minor', kind, 'You check that you still know a chord by its sound'],
+    7: ['Three notes together, twice, from another lowest note', 'Say if the chord is major or minor', kind, 'You check that you know the sound from any key'],
+  },
+  'Build the chord': {
+    1: ['A chord of three notes. Its lowest and its top note are already there', 'Add the middle note by ear', building,
+      'You check that you still find the middle note'],
+    3: ['A chord of three notes. Its lowest key is marked', 'Add the middle and the top note by ear, in any order', building,
+      'You check that you still find both notes'],
+    7: ['A chord of three notes from another lowest key', 'Add the middle and the top note by ear, in any order', building,
+      'You check that you build a chord from any key'],
+  },
+  'Chord changes': {
+    1: ['A chord called Home, then two chords in the same key', 'Put the two chords in the order you heard', order, 'You check that you still hear a change'],
+    3: ['A chord called Home, then three chords in the same key', 'Put the three chords in the order you heard', order, 'You check that you still follow three chords'],
+    7: ['A chord called Home, then four chords in the same key', 'Put the four chords in the order you heard', order, 'You check that you still follow four chords'],
+  },
 }
 
 const goals: Partial<Record<Activity, string>> = {
@@ -171,6 +213,10 @@ const goals: Partial<Record<Activity, string>> = {
   Intervals: 'Part 1 needs 5 right answers in a set of 6 rounds, part 2 needs 7 right answers in a set of 8.',
   'Blend or clash': 'You need 5 right answers in a set of 6 rounds.',
   'Settle the clash': 'You need 5 right answers in a set of 6 rounds.',
+  Scales: 'You need 3 right answers in a set of 4 rounds. Only scales of eight notes count.',
+  'Major or minor': 'You need 5 right answers in a set of 6 rounds.',
+  'Build the chord': 'You need 5 right answers in a set of 6 rounds.',
+  'Chord changes': 'You need 5 right answers in a set of 6 rounds.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
@@ -182,6 +228,9 @@ const lessons = {
   'Named notes': 'Your very first two rounds are practice too.',
   Intervals: 'The first three leaps, and the first two of part 2, are practice too.',
 }
+const lengths = 'Scales of three and five notes are a warm-up without a score. One right answer without help opens the next length.'
+const collecting = 'Pressing keys to listen is free. Only Choose sends your answer.'
+const comparing = 'Change the middle note, after your answer, has no score.'
 const listening = 'After each set one listening round has no score.'
 const experiment = 'An experiment has no score and no review.'
 const timing = 'Taps are scored only after Timing is set up.'
@@ -189,14 +238,16 @@ const timing = 'Taps are scored only after Timing is set up.'
 const tapped = (to: Activity) => to === 'Stage 2' || to === 'Stage 3'
 const sung = (to: Activity) => pitchStages.some(stage => stage === to)
 const keyed = (to: Activity) => keyStages.find(stage => stage === to)
-const mixed = (to: Activity) => blendStages.some(stage => stage === to)
+const mixed = (to: Activity) => [...blendStages, ...chordStages].some(stage => stage === to)
+const built = (to: Activity) => to === 'Scales' || to === 'Build the chord'
 
 export function instruction(to: Activity, review?: Exercise & { stage: Stage }) {
   if (to === 'Review' && review) {
     return {
       title: `Review: ${names[review.stage]}`, lines: reviews[review.stage][review.day],
       notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : [],
-        ...keyed(review.stage) || review.stage === 'Settle the clash' ? [trying] : []],
+        ...keyed(review.stage) || review.stage === 'Settle the clash' ? [trying] : [],
+        ...built(review.stage) && (review.stage !== 'Scales' || review.day !== 1) ? [collecting] : []],
     }
   }
   const goal = goals[to]
@@ -207,6 +258,7 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
       ...tapped(to) ? [timing] : [], ...sung(to) ? [retries] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
       ...keys ? [lessons[keys], easier, trying] : [], ...mixed(to) ? [easier] : [],
       ...to === 'Blend or clash' ? [listening] : [], ...to === 'Settle the clash' ? [trying] : [],
+      ...to === 'Scales' ? [lengths] : [], ...built(to) ? [collecting] : [], ...to === 'Build the chord' ? [comparing] : [],
       ...to === 'Slide two tones' || to === 'Hidden notes' ? [experiment] : []],
   }
 }

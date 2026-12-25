@@ -20,6 +20,11 @@ export interface Saved {
   intervals?: LeapProgress
   blend?: BlendProgress
   settle?: KeyProgress
+  scales?: KeyProgress
+  // Major or minor, Build the chord and Chord changes.
+  chords?: KeyProgress
+  build?: KeyProgress
+  changes?: KeyProgress
   reviews?: Schedules
   mix?: MixChoices
   vibration?: boolean

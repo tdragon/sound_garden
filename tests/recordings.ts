@@ -54,12 +54,12 @@ function fundamental(data: Float32Array) {
     for (let i = lag; i < data.length; i++) sum += data[i]! * data[i - lag]!
     return sum / (data.length - lag)
   }
-  // 160 to 20 samples are 150 to 1200 Hz.
-  const scores = Array.from({ length: 141 }, (_, i) => correlation(20 + i))
+  // 160 to 16 samples are 150 to 1500 Hz. The first one is never picked, so D6 at 20.4 samples is well inside.
+  const scores = Array.from({ length: 145 }, (_, i) => correlation(16 + i))
   const best = Math.max(...scores)
   const first = scores.findIndex((score, i) => i > 0 && score > .9 * best && score >= scores[i - 1]! && score >= scores[i + 1]!)
   const [left, top, right] = [scores[first - 1]!, scores[first]!, scores[first + 1]!]
-  return rate / (20 + first + .5 * (right - left) / (2 * top - left - right))
+  return rate / (16 + first + .5 * (right - left) / (2 * top - left - right))
 }
 export const cents = (data: Float32Array, pitch: number) => 1200 * Math.log2(fundamental(data) / hertz(pitch))
 

@@ -1,7 +1,7 @@
 // Each recording by its note, as a MIDI number: C4 is 60. The file name is the voice and the note.
 export const recordings = {
   flute: { c4: 60, e4: 64, a4: 69, c5: 72, e5: 76, a5: 81, c6: 84 },
-  clarinet: { d4: 62, f4: 65, bb4: 70, d5: 74, f5: 77, bb5: 82 },
+  clarinet: { d4: 62, f4: 65, bb4: 70, d5: 74, f5: 77, bb5: 82, d6: 86 },
   violin: { c4: 60, e4: 64, g4: 67, a4: 69, c5: 72, e5: 76, g5: 79, a5: 81, c6: 84 },
   trumpet: { c4: 60, eb4: 63, g4: 67, bb4: 70, d5: 74, f5: 77, a5: 81, c6: 84 },
   cello: { a3: 57 },
@@ -38,16 +38,17 @@ export type Pitch = typeof pitches[number]
 export const pitchNames: Record<Pitch, string> = { 60: 'low C', 62: 'D', 64: 'E', 67: 'G', 69: 'A', 72: 'high C' }
 export const singers = ['flute', 'violin', 'trumpet'] as const
 export type Singer = typeof singers[number]
-// The instruments of the piano keys, on every note from C4 to C6.
+// The instruments of the piano keys, on every note from C4 to C♯6.
 export const players = ['flute', 'clarinet', 'violin', 'trumpet'] as const
 export type Player = typeof players[number]
-// `beside` is the pitch of the other note when two sound as a pair.
-export interface Note { voice: Player, pitch: number, beside?: number }
+// `beside` is the pitch of the other note when two sound as a pair, or of both others in a chord of three.
+export interface Note { voice: Player, pitch: number, beside?: number | readonly number[] }
 
 // Between two equally near recordings it takes the higher one. Notes up to C5 keep to the
 // recordings up to C5, so the new D5 does not take C5 from the Bb4 of the clarinet and trumpet.
+// In the same way the D6 of the clarinet only serves notes above C6.
 export function nearest(instrument: Instrument, pitch: number) {
-  return files.filter(file => file.instrument === instrument && (pitch > 72 || file.pitch <= 72))
+  return files.filter(file => file.instrument === instrument && [72, 84].every(top => pitch > top || file.pitch <= top))
     .reduce((best, file) => Math.abs(file.pitch - pitch) <= Math.abs(best.pitch - pitch) ? file : best)
 }
 
@@ -147,10 +148,10 @@ export function sustainLoop(data: Float32Array, rate: number) {
   return best
 }
 
-// The shared overtones of two notes add up or cancel out. This factor on both notes evens that,
-// so every pair is as loud as two notes without shared overtones.
-export function balance(one: Float32Array, two: Float32Array, rate: number) {
-  return Math.SQRT2 * .08 / loudness(one.map((value, i) => value + two[i]!), aWeighting(rate))
+// The shared overtones of notes add up or cancel out. This factor on all notes of a pair or a chord
+// evens that, so each one is as loud as the same number of notes without shared overtones.
+export function balance(one: Float32Array, two: Float32Array, rate: number, three?: Float32Array) {
+  return Math.sqrt(three ? 3 : 2) * .08 / loudness(one.map((value, i) => value + two[i]! + (three?.[i] ?? 0)), aWeighting(rate))
 }
 
 export function generate({ waves, ms }: Waves, rate: number) {
@@ -188,12 +189,12 @@ export async function loadSounds(context: AudioContext) {
     balance(sound: Sound): number {
       if (typeof sound === 'string' || !('beside' in sound) || sound.beside === undefined) return 1
       const { voice, pitch, beside } = sound
-      const [low, high] = pitch < beside ? [pitch, beside] : [beside, pitch]
-      const name = [voice, low, high].join()
+      const pitches = [pitch, beside].flat().sort((a, b) => a - b)
+      const name = [voice, ...pitches].join()
       let factor = balances.get(name)
       if (!factor) {
-        const [one, two] = [low, high].map(pitch => this.get({ voice, pitch })) as [AudioBuffer, AudioBuffer]
-        balances.set(name, factor = balance(one.getChannelData(0), two.getChannelData(0), one.sampleRate))
+        const [one, two, three] = pitches.map(pitch => this.get({ voice, pitch })) as [AudioBuffer, AudioBuffer, AudioBuffer?]
+        balances.set(name, factor = balance(one.getChannelData(0), two.getChannelData(0), one.sampleRate, three?.getChannelData(0)))
       }
       return factor
     },

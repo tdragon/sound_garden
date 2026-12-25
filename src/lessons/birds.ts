@@ -73,13 +73,13 @@ export function mistake(example: BirdExample, voice: boolean, window: boolean) {
 
 // The saved answers decide how close the next voices are. Two counted right answers
 // in a row move up, one counted miss moves down.
-export function stepOf(trials: readonly Trial[]) {
+export function stepOf(trials: readonly Trial[], top: BirdStep = 3) {
   let step: BirdStep = 1
   let streak = 0
   for (const { correct } of trials.filter(trial => trial.independent)) {
     streak = correct ? streak + 1 : 0
     if (!correct && step > 1) step = step === 3 ? 2 : 1
-    else if (streak === 2 && step < 3) {
+    else if (streak === 2 && step < top) {
       step = step === 1 ? 2 : 3
       streak = 0
     }

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GardenAudio, keyGain } from '../src/audio'
-import { bindPiano, Holds, keys, letters } from '../src/keyboard'
+import { bindPiano, Holds, isBlack, keys, keysFrom, letters } from '../src/keyboard'
 import { callLength, nearest, players, type Player } from '../src/sounds'
 import { cents, jump, level, peak, rate, recording, sung } from './recordings'
 
-const pitches = Array.from({ length: 25 }, (_, i) => 60 + i)
+const pitches = Array.from({ length: 26 }, (_, i) => 60 + i)
 const all = players.flatMap(voice => pitches.map(pitch => ({ voice, pitch })))
 const note = (voice: Player, pitch: number) => sung(voice, pitch, callLength(), true)
 
@@ -89,7 +89,7 @@ async function desk() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the notes', () => {
-  it('plays each key from C4 to C6 in tune, from a recording at most 2 semitones away', () => {
+  it('plays each key from C4 to C♯6 in tune, from a recording at most 2 semitones away', () => {
     for (const { voice, pitch } of all) {
       expect(Math.abs(nearest(voice, pitch).pitch - pitch), `${voice} ${pitch}`).toBeLessThanOrEqual(2)
       const data = note(voice, pitch)
@@ -99,7 +99,7 @@ describe('the notes', () => {
   }, 30_000)
 
   it('measures a high note as well as a low one', () => {
-    for (const pitch of [60, 72, 79, 84]) {
+    for (const pitch of [60, 72, 79, 84, 86]) {
       const wave = (off: number) => Float32Array.from({ length: 14_400 }, (_, i) => {
         const turn = 2 * Math.PI * 440 * 2 ** ((pitch - 69 + off / 100) / 12) * i / rate
         return Math.sin(turn) + .5 * Math.sin(2 * turn)
@@ -126,6 +126,11 @@ describe('the notes', () => {
       for (const [pitch, name] of Object.entries(before[voice])) expect(nearest(voice, Number(pitch)).name).toBe(`${voice}-${name}`)
     }
     expect(nearest('cello', 55).name).toBe('cello-a3')
+  })
+
+  it('uses the D6 of the clarinet only above C6', () => {
+    expect([80, 81, 82, 83, 84].map(pitch => nearest('clarinet', pitch).name)).toEqual(Array(5).fill('clarinet-bb5'))
+    expect(players.map(voice => nearest(voice, 85).name)).toEqual(['flute-c6', 'clarinet-d6', 'violin-c6', 'trumpet-c6'])
   })
 })
 
@@ -251,6 +256,23 @@ describe('the piano on the page', () => {
       key('keyup', code)
       expect(sounding.size).toBe(0)
     })
+  })
+
+  it('can start on any note, white or black, with the letters still from left to right', () => {
+    for (let low = 60; low < 72; low++) {
+      const { keys: all, width } = keysFrom(low)
+      expect(all.map(({ code }) => code)).toEqual(letters)
+      expect(all.map(({ black }) => black)).toEqual(letters.map((_, i) => isBlack(low + i)))
+      // Every key lies on the board. A black key is about .67 white keys wide.
+      for (const { black, left } of all) {
+        expect(left - (black ? .336 : 0)).toBeGreaterThanOrEqual(0)
+        expect(left + (black ? .336 : 1)).toBeLessThanOrEqual(width + 1e-9)
+      }
+      const more = keysFrom(low, 15).keys
+      expect(more).toHaveLength(15)
+      expect(more.slice(13).map(({ code }) => code)).toEqual([undefined, undefined])
+    }
+    expect(keysFrom(60)).toEqual({ keys, width: 8 })
   })
 
   it('sounds a key held by touch and by a letter once, until both let go', () => {

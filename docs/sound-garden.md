@@ -38,7 +38,7 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 ## Map, instructions and answers
 
-**Map** is always on screen and lists 18 activities with a name, what each trains, its progress and a start button. Nothing is locked.
+**Map** is always on screen and lists 22 activities with a name, what each trains, its progress and a start button. Nothing is locked.
 
 - **Meet the birds**, **Walk with the beetle**, **Echo the woodpecker** and **Concert** are the opening. They show Played or Not played yet. Played means that the activity reached its end with an answer or with Play with me.
 - **Find the bird**, **Keep the beat** and **Echo the rhythm** are stages 1 to 3 below. They show the right answers in the open set and how many the set needs, or Mastered.
@@ -46,6 +46,7 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 - **Named notes** and **Intervals** are stages 5 and 6. Named notes counts right notes instead of rounds. Intervals shows its open part and the count of that part.
 - **Blend or clash** and **Settle the clash** are the two games of stage 7. They show the right answers in the open set and how many the set needs, or Mastered.
 - **Slide two tones** and **Hidden notes** are the two experiments of stage 7. They show “Experiment, no score”.
+- **Scales** is stage 8. **Major or minor**, **Build the chord** and **Chord changes** are the three games of stage 9. They show the same count. In Scales only scales of eight notes count.
 - **Mix** and **Play the keys** are free play.
 - **Review** joins them while a review is due and leaves after one finished review in a visit.
 
@@ -296,17 +297,77 @@ An experiment without a score. Its generated tone is a base note with five quiet
 
 ### Stage 8. Major and natural minor scales
 
-**Mini-game:** Hear C–D–E–F–G–A–B–C and C–D–E♭–F–G–A♭–B♭–C. Copy the beginnings, then name major and natural minor. Listen for changes at steps 3, 6 and 7 and rebuild each octave from the supplied root.
+On the map Scales stands after Settle the clash. It is one game with one goal.
 
-**Feedback:** Alternate the two versions of a changed degree over the root, then replay the learner's scale.
+**Mini-game:** A scale goes up from the marked first key, major or natural minor. Say which, then play the same notes in order, the marked first note included. The first note is any of the twelve notes from C4 to B4. The name is not judged until the scale is built, and nothing says before that whether it was right. Both parts must be right.
 
-**Easier retry:** Build only the first three notes from the same root before extending to five and eight.
+**Lengths:** First three notes, then five, then all eight. One right answer without help opens the next length, and an open length survives a reload. Scales of three and five notes are a warm-up without a score, and the screen says so.
 
-**Mastery:** Independently identify the scale and play all eight notes in order for 3 of 4 unfamiliar examples, two of each kind on new roots. Require at least one correct of each kind.
+**Answer:** Each key sounds when pressed and joins the answer. Take back removes the last key, Clear removes all, and Hear it plays them. Only Choose sends the answer, and only with the full number of notes. Speed and rhythm are never judged.
 
-**Review:** Day 1, compare thirds. Day 3, restore degrees 6 and 7. Day 7, rebuild a scale in a fresh key.
+**Feedback:** The right scale plays, then the player's, and both stand on the keys with note names. A scale uses each letter once, so C minor has E♭. One sentence speaks about the name and the notes. Then each differing step (3, 6 and 7, as far as the round goes) sounds in both versions over the first note.
 
-### Stage 9. A familiar phrase by ear
+**Easier retry:** The same scale from the same first note in parts of three, five and eight notes, up to the length of the missed round.
+
+**Mastery:** 3 of 4 right in one set of eight-note scales. Every counted set holds two major and two minor scales, also with practice between, and the screen never says so.
+
+**Review:** Day 1, hear the first three notes and say major or minor. Day 3, hear a scale and add steps 6 and 7, the others are placed. Day 7, a full round from a new first note.
+
+### Stage 9. Major and minor chords
+
+Three counted games follow Scales on the map in this order: Major or minor, Build the chord, Chord changes. The last one leads on to Mix.
+
+**Sound:** One piano instrument plays every note of a round with one length and one level. A factor on all three notes makes the chords of an instrument equally loud within 1 dB (A-weighted), so only the notes can give the answer. A chord takes its note names from its scale.
+
+**Before the answer:** The lowest note, or Home in Chord changes, is marked on the keys. No other lit key, name, colour, movement or text hints at the answer, also not in the text for screen readers.
+
+**Practice and new rounds:** Again, Slower, Play with me and the easier retry do not count. A round is new when its mix of kind and notes is new. A used one returns only after the whole pool, with a new id. A round that was heard but not answered is replaced.
+
+**Moving between steps:** Two counted right answers in a row move up one step. A counted miss moves the next new round down one step. Practice and reviews move nothing. The result says when the step changes.
+
+#### Major or minor
+
+**Mini-game:** A chord of three notes plays. Pick Major or Minor, then Choose.
+
+**Steps:** 1. One note at a time, then together, with C, F or G as the lowest note. 2. Only together, with one of the other nine notes as the lowest.
+
+**Feedback:** The chord plays, then the player's: after a miss the chord of the chosen kind from the same lowest note. Both are shown on the keys, and the text names the middle note that differs.
+
+**Easier retry:** A major and a minor chord from the same lowest note, both named. Then the missed chord again, one note at a time and together, with the same question.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, one note at a time, then together. Day 3, only together, from C, F or G. Day 7, only together, from another note.
+
+#### Build the chord
+
+**Mini-game:** A chord plays, and its lowest note is marked and already in the answer. Add the middle and the top note in either order. A key that is already in the answer adds nothing. The words major and minor come only with the result.
+
+**Steps:** The same two as in Major or minor.
+
+**Feedback:** The chord plays, then the player's, and the text names the notes that differ. **Change the middle note** then moves the middle note one key down or up, so major turns into minor and back while the two other notes stay. It has no score.
+
+**Easier retry:** The same chord with its top note already placed. Only the middle note is missing.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, add only the middle note. Day 3, add both, from C, F or G. Day 7, add both, from another note.
+
+#### Chord changes
+
+**Mini-game:** Each round is in one major key. The chord on step 1 plays first and is called Home. Then chords on steps 1, 4 and 5 follow, never the same one twice in a row. The buttons 1 Home, 4 and 5 each play their chord and put it in the next place. The last one can be taken back, and Choose confirms. The whole order must be right.
+
+**Steps:** 1. Two chords. 2. Three chords. 3. Four chords.
+
+**Feedback:** The chords play again, then the player's, and each is on the keys while it sounds. The text names them by letter, points to the first chord that differed and says that step 1 feels like home, the place where the music comes to rest.
+
+**Easier retry:** The same key with one chord fewer. With two chords the first one is already placed.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, two chords. Day 3, three chords. Day 7, four chords.
+
+### Stage 10. A familiar phrase by ear
 
 **Mini-game:** Play the opening of “Twinkle, Twinkle, Little Star” without its title or notation. Invite a hum or a keyboard echo from C4. After the attempt reveal the title and C C G G | A A G held for two beats. Ask where the big leap happened.
 
@@ -336,6 +397,12 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Answer in Named notes and Intervals | Tap a name or a staff place, then Confirm | Tab to a choice, then Enter |
 | Answer in Blend or clash | Tap Blend or Clash, then Choose | 1 for Blend or 2 for Clash, then Tab to Choose and Enter |
 | Try a key and answer in Settle the clash | Press a key, then Choose | The letters of the piano or Left, Right and Space, then Tab to Choose and Enter |
+| Answer in Scales | Tap Major or Minor, then Choose. Then press the keys in order and Choose | 1 for Major or 2 for Minor, then Choose. Then the letters of the piano, which start at the marked first key, and Choose |
+| Answer in Major or minor | Tap Major or Minor, then Choose | 1 for Major or 2 for Minor, then Tab to Choose and Enter |
+| Add notes in Build the chord | Press the keys, then Choose | The letters of the piano or Left, Right and Space, then Tab to Choose and Enter |
+| Put chords in order in Chord changes | Tap 1 Home, 4 or 5, then Choose | 1, 4 or 5, then Tab to Choose and Enter |
+| Change an unfinished answer in Scales, Build the chord and Chord changes | Tap Take back, Clear or Hear it | Tab to the button, then Enter |
+| Turn major into minor and back after an answer in Build the chord | Tap Change the middle note | Tab to the button, then Enter |
 | Move the second tone in Slide two tones | Drag the slider, or tap − or + | Arrow keys on the slider, or Tab to − or +, then Enter |
 | Play a hidden note, a pair or a mark in Hidden notes | Tap its button | Tab to the button, then Enter |
 | Choose the sound, the octave and the note names in Play the keys | Tap the button | Tab to the button, then Enter |
@@ -362,7 +429,7 @@ Use visible focus, large separated targets and text alongside icons. Offer capti
 
 ## First release
 
-Ship stages 1–7, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments. Keep only stages 8 and 9 for later, with scales and phrase assessment. The first release needs no account or microphone.
+Ship stages 1–9, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments, stage 8 with Scales and stage 9 with its three chord games. Keep only stage 10 for later, with phrase assessment. The first release needs no account or microphone.
 
 ## Six-beginner playtest
 

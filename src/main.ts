@@ -9,11 +9,13 @@ import { Take, type WalkRecord } from './scoring'
 import { audioTime, captureEnd, type Input } from './timing'
 import { BirdLesson } from './lessons/birds'
 import { BlendLesson } from './lessons/blend'
+import { BuildLesson, ChangesLesson, MajorMinorLesson } from './lessons/chords'
 import { IntervalsLesson } from './lessons/intervals'
 import { KeyLesson, NotesLesson, type KeyHost } from './lessons/notes'
 import { PitchLesson } from './lessons/pitch'
 import { PulseLesson } from './lessons/pulse'
 import { RhythmLesson } from './lessons/rhythm'
+import { ScalesLesson } from './lessons/scales'
 import { SettleLesson } from './lessons/settle'
 import { Concert } from './concert'
 import { cardText } from './lessons/assessment'
@@ -43,7 +45,7 @@ let returnToLesson = false
 const publish = (name: string) => (detail: object) => {
   document.dispatchEvent(new CustomEvent(name, { detail }))
 }
-function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'notes' | 'intervals' | 'blend' | 'settle' | 'mix'>(name: Name) {
+function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'notes' | 'intervals' | 'blend' | 'settle' | 'scales' | 'chords' | 'build' | 'changes' | 'mix'>(name: Name) {
   return (value: NonNullable<Saved[Name]>) => {
     store.set(name, value)
     publish('garden-' + name)(value)
@@ -84,12 +86,16 @@ const pitch = (stage: PitchStage, name: 'higher' | 'order' | 'tune') =>
   new PitchLesson(stage, garden, playBirds, interruption, save(name), host, store.get(name))
 const keyHost: KeyHost = {
   go: host.go, completed: host.completed, recalled: host.recalled,
-  prepare(voice, low) { audio.prepare(Array.from({ length: 13 }, (_, i) => ({ voice, pitch: low + i }))) },
+  prepare(voice, low, size = 13) { audio.prepare(Array.from({ length: size }, (_, i) => ({ voice, pitch: low + i }))) },
 }
 const notes = new NotesLesson(garden, playBirds, interruption, save('notes'), keyHost, store.get('notes'))
 const intervals = new IntervalsLesson(garden, playBirds, interruption, save('intervals'), keyHost, store.get('intervals'))
 const blend = new BlendLesson(garden, playBirds, interruption, save('blend'), keyHost, store.get('blend'))
 const settle = new SettleLesson(garden, playBirds, interruption, save('settle'), keyHost, store.get('settle'))
+const scales = new ScalesLesson(garden, playBirds, interruption, save('scales'), keyHost, store.get('scales'))
+const majorMinor = new MajorMinorLesson(garden, playBirds, interruption, save('chords'), keyHost, store.get('chords'))
+const build = new BuildLesson(garden, playBirds, interruption, save('build'), keyHost, store.get('build'))
+const changes = new ChangesLesson(garden, playBirds, interruption, save('changes'), keyHost, store.get('changes'))
 const slideTones = new SlideTones(garden, audio, interruption)
 const hiddenNotes = new HiddenNotes(garden, cues => { host.play(cues) }, interruption)
 const freeKeys = new KeyPlay(garden, () => audio.cancel(), interruption, keyHost.prepare)
@@ -98,6 +104,7 @@ const stages = {
   'Higher or lower': pitch('Higher or lower', 'higher'), 'Order the notes': pitch('Order the notes', 'order'),
   'Follow the tune': pitch('Follow the tune', 'tune'), 'Named notes': notes, Intervals: intervals,
   'Blend or clash': blend, 'Settle the clash': settle,
+  Scales: scales, 'Major or minor': majorMinor, 'Build the chord': build, 'Chord changes': changes,
 }
 const invitations: Record<Stage, string> = {
   'Stage 1': 'The birds have a new call. Try Review.',
@@ -110,6 +117,10 @@ const invitations: Record<Stage, string> = {
   Intervals: 'The keys have a new leap. Try Review.',
   'Blend or clash': 'Two notes wait together. Try Review.',
   'Settle the clash': 'The keys have a new clash. Try Review.',
+  Scales: 'The keys have a new scale. Try Review.',
+  'Major or minor': 'Three notes wait together. Try Review.',
+  'Build the chord': 'The keys have a new chord. Try Review.',
+  'Chord changes': 'The chords have a new order. Try Review.',
 }
 const conductor: Conductor = {
   play(cues) {
@@ -140,6 +151,8 @@ let place: Place | undefined
 let heading: { to: Activity, start: boolean } | undefined
 // A visit offers one review.
 let reviewed = false
+// The player hears their own answer. The next key they press cuts it short.
+let reciting = false
 let pulseFrame: number | undefined
 let pulseStart = 0
 let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' | 'lesson' } | undefined
@@ -202,7 +215,8 @@ function openMap() {
     'Stage 1': level('Stage 1'), 'Stage 2': level('Stage 2'), 'Stage 3': level('Stage 3'),
     'Higher or lower': level('Higher or lower'), 'Order the notes': level('Order the notes'), 'Follow the tune': level('Follow the tune'),
     'Named notes': notes.card, Intervals: intervals.card,
-    'Blend or clash': blend.card, 'Slide two tones': 'Experiment, no score', 'Hidden notes': 'Experiment, no score', 'Settle the clash': settle.card, Mix: 'Free play', 'Play the keys': 'Free play', ...dueReview() && { Review: 'A review is due' },
+    'Blend or clash': blend.card, 'Slide two tones': 'Experiment, no score', 'Hidden notes': 'Experiment, no score', 'Settle the clash': settle.card,
+    Scales: scales.card, 'Major or minor': majorMinor.card, 'Build the chord': build.card, 'Chord changes': changes.card, Mix: 'Free play', 'Play the keys': 'Free play', ...dueReview() && { Review: 'A review is due' },
   }, garden.muted)
 }
 
@@ -241,6 +255,10 @@ function go(to: Activity, count = false) {
     case 'Intervals':
     case 'Blend or clash':
     case 'Settle the clash':
+    case 'Scales':
+    case 'Major or minor':
+    case 'Build the chord':
+    case 'Chord changes':
       lesson = stages[to]
       stages[to].stage(count)
       break
@@ -631,11 +649,19 @@ function handle(action: GardenAction) {
     case 'hear': if (lesson instanceof PitchLesson) lesson.hear(action.bird); break
     case 'press':
       if (lesson instanceof KeyLesson || lesson instanceof KeyPlay) {
+        if (reciting) audio.cancel()
+        reciting = false
         audio.hold({ voice: lesson.voice, pitch: action.pitch }, lesson instanceof KeyLesson ? lesson.beside : undefined)
       }
       break
     case 'release': audio.release(action.pitch); break
     case 'settle': if (lesson instanceof KeyLesson) lesson.confirm(action.answer); break
+    case 'recite':
+      if (!(lesson instanceof KeyLesson)) break
+      lesson.hear(action.keys)
+      reciting = true
+      break
+    case 'middle': if (lesson instanceof KeyLesson) lesson.turn(); break
     case 'adjust': if (lesson instanceof KeyPlay) lesson.adjust(action.change); break
     case 'slide': if (lesson === slideTones) slideTones.slide(action.hz); break
     case 'explore':

@@ -24,6 +24,7 @@ The game then changes pitch, length and loudness while it runs (`src/sounds.ts`)
 | `clarinet-d5.wav` | Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v2_rr1_sum.wav | CC0 1.0 | Note edits. Starts at 34 ms, tuned by -3.5 cents |
 | `clarinet-f5.wav` | Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v2_rr1_sum.wav | CC0 1.0 | Note edits. Starts at 197 ms, tuned by -5.6 cents |
 | `clarinet-bb5.wav` | Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v2_rr1_sum.wav | CC0 1.0 | Note edits. Starts at 68 ms, tuned by -3.9 cents |
+| `clarinet-d6.wav` | Woodwinds/Clarinet/susLong/DCClar_susLong_D5_v2_rr1_sum.wav | CC0 1.0 | Note edits. Starts at 101 ms, tuned by -5.8 cents |
 | `violin-c4.wav` | Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C4_f.wav | CC0 1.0 | Note edits. Starts at 1 ms, tuned by +2.8 cents |
 | `violin-e4.wav` | Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E4_f.wav | CC0 1.0 | Note edits. Starts at 0 ms, tuned by -2.3 cents |
 | `violin-g4.wav` | Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_f.wav | CC0 1.0 | Note edits. Starts at 0 ms, tuned by +0.7 cents |

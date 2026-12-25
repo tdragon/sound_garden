@@ -10,16 +10,25 @@ const scale = [['C'], ['C♯', 'D♭'], ['D'], ['D♯', 'E♭'], ['E'], ['F'], [
 export const namesOf = (pitch: number): readonly string[] => scale[pitch % 12]!
 export const isBlack = (pitch: number) => namesOf(pitch).length > 1
 
-// The keys from C to C. A place says nothing about a note.
-export const keys = (() => {
+// Half the width of a black key, in white keys.
+const half = .336
+
+// The keys from `low` up, 13 of them or more. A place says nothing about a note.
+export function keysFrom(low: number, size: number = letters.length) {
   const counts = { white: 0, black: 0 }
-  return letters.map((code, step) => {
-    const black = isBlack(step)
+  // A black key at an end needs room for its outer half.
+  const edge = isBlack(low) ? half : 0
+  const keys = Array.from({ length: size }, (_, step) => {
+    const black = isBlack(low + step)
     const place = black ? `Black key ${++counts.black}` : `White key ${++counts.white}`
     // The white keys left of this one place it.
-    return { code, step, black, place, left: counts.white - (black ? 0 : 1) }
+    return { code: letters[step], step, black, place, left: edge + counts.white - (black ? 0 : 1) }
   })
-})()
+  return { keys, width: edge + counts.white + (isBlack(low + size - 1) ? half : 0) }
+}
+
+// The keys from C to C.
+export const { keys } = keysFrom(60)
 
 // The five notes of Named notes, C4 to G4, and their places on the treble staff in words.
 export const staffPitches = [60, 62, 64, 65, 67] as const
@@ -85,7 +94,7 @@ export class Holds {
 // How long a key sounds that a screen reader activates without a press and a release.
 const touched = 600
 
-// Plays the 13 key buttons by touch, mouse and the computer keyboard. `start` and `stop` get the
+// Plays the key buttons by touch, mouse and the computer keyboard. `start` and `stop` get the
 // number of a key from the left. A disabled button plays nothing.
 export function bindPiano(buttons: readonly HTMLButtonElement[], start: (key: number) => void, stop: (key: number) => void) {
   const holds = new Holds(start, stop)
@@ -118,7 +127,7 @@ export function bindPiano(buttons: readonly HTMLButtonElement[], start: (key: nu
     if (event.key === 'Meta') holds.clear()
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
     const focused = buttons.indexOf(event.target as HTMLButtonElement)
-    const letter = keys.findIndex(({ code }) => code === event.code)
+    const letter = letters.findIndex(code => code === event.code)
     const arrow = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
     if (letter >= 0 && !(event.shiftKey && event.code === 'KeyS')) {
       if (!event.repeat) down(event.code, letter)

@@ -1,11 +1,11 @@
 import type { Voice } from './sounds'
 import type { Mark } from './comparison'
-import { bindInputs, BirdRow, Choices, type BirdMark, type Pair, type Position } from './controls'
+import { bindInputs, BirdRow, Choices, chordShortcut, pianoShortcut, shortcut, type BirdMark, type Pair, type Position } from './controls'
 import { mountExperiments, type ExperimentView } from './experiments'
-import { bindPiano, keys, namesOf, staff, staffPitches, staffPlaces, type FreeKeys, type StaffNote } from './keyboard'
+import { bindPiano, keysFrom, namesOf, staff, staffPitches, staffPlaces, type FreeKeys, type StaffNote } from './keyboard'
 import { label, type Activity } from './map'
 import { parts, shown, type Mix, type PartAction } from './mixer'
-import type { BlendStage, KeyStage, PitchStage } from './review'
+import type { BlendStage, ChordStage, KeyStage, PitchStage } from './review'
 
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector)
@@ -70,7 +70,7 @@ function paintGarden() {
 }
 
 type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed' | 'playing' | 'waiting' | 'instruction'
-export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Review' | 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | BlendStage |
+export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Review' | 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | BlendStage | ChordStage |
   'Play the keys' | 'Slide two tones' | 'Hidden notes'
 // What the large sign of a beat activity says.
 type Sign = 'listen' | 4 | 3 | 2 | 1 | 'turn' | 'guide'
@@ -95,6 +95,9 @@ export type GardenAction =
   // A piano key goes down or up, and the answer about one note.
   | { type: 'press' | 'release', pitch: number }
   | { type: 'settle', answer: KeyAnswer }
+  // The player hears their unfinished answer or one chord, or changes the middle note of a result.
+  | { type: 'recite', keys: readonly number[] }
+  | { type: 'middle' }
   | { type: 'adjust', change: Partial<FreeKeys> }
   // The second tone of Slide two tones, and what the player opens or hears in Hidden notes.
   | { type: 'slide', hz: number }
@@ -152,16 +155,21 @@ function sketch({ heading, points, labels }: Panel) {
 }
 
 // What the player gives for one note before Confirm. A place on the staff counts as its pitch.
-export interface KeyAnswer { key?: number, name?: string, place?: number }
+// `keys` are the notes or the chords of a longer answer, in order.
+export interface KeyAnswer { key?: number, name?: string, place?: number, keys?: readonly number[] }
 
 // What the piano shows and asks for. Every note is a MIDI number.
 export interface KeysView {
-  // The lowest of the 13 keys.
+  // The lowest key, and how many there are if not 13.
   low: number
+  size?: number
   // The keys that play, or all of them. Without any, the question asks for no key.
   active?: readonly number[]
   // The first key of a leap, marked before the answer.
   given?: number
+  // An answer of several keys, or of the chords on steps 1, 4 and 5. The given ones have their place,
+  // the player fills the others from the left. With `once` a key in the answer is not added again.
+  several?: { places: readonly (number | undefined)[], once?: boolean, chords?: boolean }
   // The two keys of a clash, marked before the answer.
   roles?: { stays: number, moves: number }
   // Numbered choices also answer to 1 and 2.
@@ -173,6 +181,8 @@ export interface KeysView {
   shown?: number
   free?: FreeKeys
   marks?: Marks
+  // Once the result stands, a button moves the middle note of its chord.
+  turning?: boolean
   // An experiment takes the place of the piano.
   experiment?: ExperimentView
 }
@@ -238,14 +248,43 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   // The piano of Named notes, Intervals and Play the keys.
   const piano = element('#piano')
   const claviature = element('#claviature')
-  claviature.innerHTML = keys.map(({ black, left }) =>
-    `<button class="key ${black ? 'black' : 'white'}" style="--left:${left}"><span class="marks"></span><b></b></button>`).join('')
+  // The result of Chord changes needs 15 keys, every other keyboard has 13.
+  claviature.innerHTML = '<button><span class="marks"></span><b></b></button>'.repeat(15)
   const pianoKeys = [...claviature.querySelectorAll('button')]
+  let keys = keysFrom(60).keys
+  let range = ''
+  function lay(low: number, size?: number) {
+    const next = [low % 12, size].join()
+    if (next === range) return
+    range = next
+    const { keys: laid, width } = keysFrom(low, size)
+    keys = laid
+    claviature.style.setProperty('--white', 100 / width + '%')
+    keys.forEach(({ black, left }, i) => {
+      pianoKeys[i]!.className = `key ${black ? 'black' : 'white'}`
+      pianoKeys[i]!.style.setProperty('--left', String(left))
+    })
+    claviature.replaceChildren(...pianoKeys.slice(0, keys.length))
+    for (const key of pianoKeys.slice(keys.length)) key.disabled = true
+  }
+  lay(60)
   const names = element('#names')
   const places = element('#spots')
   places.innerHTML = staff() + staffPitches.map((pitch, i) => `<button value="${pitch}" aria-label="Place ${i + 1}"></button>`).join('')
   let view: KeysView | undefined
   let given: KeyAnswer = {}
+  // The places of an answer of several notes or chords. The ones from the player keep their order.
+  let several: (number | undefined)[] = []
+  let added: number[] = []
+  const chords = [...element('#chords').querySelectorAll('button')]
+  // Puts a note or chord in the next free place, if there is one.
+  function add(value: number) {
+    const place = several.indexOf(undefined)
+    if (place < 0 || view!.several!.once && several.includes(value)) return
+    several[place] = value
+    added.push(place)
+  }
+  const joined = () => several.flatMap(value => value === undefined ? [] : [value])
   const sounding = new Map<number, number>()
   const playing = bindPiano(pianoKeys, key => {
     const pitch = view!.low + key
@@ -253,7 +292,8 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     pianoKeys[key]!.classList.add('down')
     emit({ type: 'press', pitch })
     if (view!.free) return
-    given.key = pitch
+    if (view!.several) add(pitch)
+    else given.key = pitch
     render()
   }, key => {
     pianoKeys[key]!.classList.remove('down')
@@ -447,10 +487,12 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     experiments.render(experiment, !paused && phase === 'playing')
     piano.hidden = !view || !!view.experiment || !!activity || muted
     if (!view || view.experiment) return playing.clear()
-    const { low, active, free, marks, shown, roles } = view
+    const { low, size, active, free, marks, shown, roles } = view
+    lay(low, size)
     const usable = !paused && !muted && !activity && (phase === 'question' || phase === 'playing')
     if (!usable) playing.clear()
-    pianoKeys.forEach((key, i) => {
+    keys.forEach(({ place }, i) => {
+      const key = pianoKeys[i]!
       const pitch = low + i
       const off = active !== undefined && !active.includes(pitch)
       const marked = marks?.keys.filter(mark => mark.pitch === pitch) ?? []
@@ -464,11 +506,11 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       key.querySelector('b')!.textContent = name ?? role ?? ''
       key.querySelector('.marks')!.innerHTML = marked.map(({ kind, order }) => `<i class="${kind}">${order ?? ''}</i>`).join('')
       key.setAttribute('aria-label', [
-        name?.replace(' ', ' or ') ?? keys[i]!.place, ...view!.given === pitch ? ['first note'] : [], ...role ? [role.toLowerCase()] : [],
+        name?.replace(' ', ' or ') ?? place, ...view!.given === pitch ? ['first note'] : [], ...role ? [role.toLowerCase()] : [],
         ...marked.map(({ kind, order }) => spoken[kind] + (order ? ` ${order}` : '')),
       ].join(', '))
       if (free || marks) key.removeAttribute('aria-pressed')
-      else key.setAttribute('aria-pressed', String(given.key === pitch))
+      else key.setAttribute('aria-pressed', String(view!.several && !view!.several.chords ? several.includes(pitch) : given.key === pitch))
     })
     if (usable && pianoKeys[playing.current()]?.disabled !== false) playing.focusable(pianoKeys.findIndex(key => !key.disabled))
     const answering = !free && !marks
@@ -483,10 +525,13 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       places.querySelector(`[data-place="${choice.value}"]`)!.classList.toggle('picked', picked)
     }
     element('#named').hidden = !answering || !view.names
+    renderSeveral(ready && answering)
+    button('middle').hidden = !view.turning
+    button('middle').disabled = paused || phase !== 'confirmed'
     element('#placed').hidden = !answering || !view.places
     element('#settle').hidden = !answering
     button('settle').textContent = view.confirm ?? 'Confirm'
-    button('settle').disabled = !ready || (active?.length !== 0 && given.key === undefined) ||
+    button('settle').disabled = !ready || (view.several ? several.includes(undefined) : active?.length !== 0 && given.key === undefined) ||
       (!!view.names && given.name === undefined) || (!!view.places && given.place === undefined)
     const score = marks?.staff ?? (shown && { notes: [{ pitch: shown, kind: 'asked', column: 0 }], text: `The note ${staffPlaces[shown]}` })
     element('#score').hidden = !score
@@ -506,6 +551,21 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     button('octave').disabled = button('key-names').disabled = !usable
     button('octave').textContent = free.low === 60 ? 'Higher octave' : 'Lower octave'
     button('key-names').setAttribute('aria-pressed', String(free.names))
+  }
+
+  // The answer so far. A place only says that it is filled, or which chord button filled it.
+  function renderSeveral(ready: boolean) {
+    const asked = view!.marks ? undefined : view!.several
+    element('#several').hidden = !asked
+    if (!asked) return
+    const what = asked.chords ? 'chords' : 'notes'
+    element('#chords').hidden = !asked.chords
+    for (const choice of chords) choice.disabled = !ready
+    element('#filled').innerHTML = several.map((value, i) => value === undefined ? '<i></i>' :
+      `<i class="${asked.places[i] === undefined ? 'filled' : 'filled fixed'}">${asked.chords ? value : i + 1}</i>`).join('')
+    element('#progress').textContent = `${joined().length} of ${several.length} ${what}${asked.chords && joined().length ? `: ${joined().join(', ')}` : ''}`
+    button('undo').disabled = button('clear').disabled = !ready || !added.length
+    button('recite').disabled = !ready || !joined().length
   }
 
   function resetChoice() {
@@ -565,6 +625,8 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     playing.clear()
     view = shown
     given = {}
+    several = [...shown.several?.places ?? []]
+    added = []
     if (shown.names) {
       element('#named h3').textContent = shown.names.heading
       const { choices, numbered } = shown.names
@@ -575,6 +637,13 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     render()
     if (entering && shown.experiment) experiments.focus()
     else if (entering) (shown.free ? pianoKeys[playing.current()]! : button('again')).focus({ preventScroll: true })
+  }
+
+  // Changes what the keys show after an answer, and nothing else.
+  function mark(marks: Marks, message?: string) {
+    view = { ...view!, marks }
+    if (message !== undefined) notice = message
+    render()
   }
 
   function showStump(message: string, next: 'echo' | 'feedback' = 'echo') {
@@ -720,7 +789,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   bindInputs(stump, (time, input) => {
     flash()
     emit({ type: 'tap', time, input })
-  }, () => !piano.hidden)
+  }, event => piano.hidden ? shortcut(event.key) : view?.several?.chords ? chordShortcut(event) : pianoShortcut(event))
   perches.forEach((perch, place) => {
     perch.onclick = () => {
       const bird = perched!.birds.select(place)
@@ -762,8 +831,27 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     given.place = Number(choice.value)
     render()
   }
+  // Taking back the last note can switch off the button that has the focus.
+  function change(id: 'undo' | 'clear', next: () => void) {
+    button(id).onclick = () => {
+      next()
+      render()
+      if (button(id).disabled) (view!.several!.chords ? chords[0]! : pianoKeys[playing.current()]!).focus({ preventScroll: true })
+    }
+  }
+  change('undo', () => { several[added.pop()!] = undefined })
+  change('clear', () => { for (const place of added.splice(0)) several[place] = undefined })
+  button('recite').onclick = () => emit({ type: 'recite', keys: joined() })
+  button('middle').onclick = () => emit({ type: 'middle' })
+  for (const choice of chords) {
+    choice.onclick = () => {
+      add(Number(choice.value))
+      render()
+      emit({ type: 'recite', keys: [Number(choice.value)] })
+    }
+  }
   button('settle').onclick = () => {
-    const answer = given
+    const answer = view!.several ? { ...given, keys: joined() } : given
     emit({ type: 'settle', answer })
     // A second note asks for its own key. After the last one the answer plays.
     if (phase === 'question') pianoKeys[playing.current()]!.focus({ preventScroll: true })
@@ -863,7 +951,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   render()
   return {
     wave: experiments.wave,
-    showPair, showBoard, showKeys, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned, step, taps,
+    showPair, showBoard, showKeys, mark, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned, step, taps,
     sign(next: Sign) {
       sign = next
       render()

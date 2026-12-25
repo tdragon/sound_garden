@@ -272,6 +272,7 @@ export interface KeyExample {
   id: string
   voice: Player
   // In Named notes what follows middle C. In Intervals a leap, or two leaps in an easier retry.
+  // In Chord changes the first note of the key, then the steps of the chords.
   notes: readonly number[]
 }
 
@@ -377,8 +378,8 @@ const notesIn = (id: string) => nameOf(id).split('-').slice(1).map(Number)
 // The instrument changes with every used round, and it is no part of what makes a round new.
 // Easier retries of Settle the clash keep the instrument of their round, so they do not count here.
 // The lowest note changes while an unused round allows it.
-function drawPair(names: readonly string[], used: readonly string[], random: () => number): KeyExample {
-  const lowest = (id: string) => Math.min(...notesIn(id).slice(0, 2))
+function drawPair(names: readonly string[], used: readonly string[], random: () => number,
+  lowest = (id: string) => Math.min(...notesIn(id).slice(0, 2))): KeyExample {
   const before = used.length ? lowest(used.at(-1)!) : undefined
   const { id } = unheard(names, used, random, name => lowest(name) !== before)
   const rounds = used.filter(id => !id.startsWith('settles-')).length
@@ -440,4 +441,93 @@ export function easierSettle({ voice, notes: [stays, moves] }: KeyExample, used:
 export function exampleSettle(question: readonly number[], random = Math.random) {
   const all = clashes.map(notesIn).map(([stays, moves]) => [stays!, moves!, closest(settling(stays!), moves!)] as const)
   return pick(all.filter(notes => !notes.some(note => question.includes(note))), random)
+}
+
+export type Quality = 'major' | 'minor'
+export const qualities = ['major', 'minor'] as const
+// The steps of a scale in semitones above its first note. Minor is natural minor.
+export const scales: Record<Quality, readonly number[]> = { major: [0, 2, 4, 5, 7, 9, 11, 12], minor: [0, 2, 3, 5, 7, 8, 10, 12] }
+export const scaleOf = (first: number, quality: Quality, length = 8) => scales[quality].slice(0, length).map(step => first + step)
+export const triadOf = (lowest: number, quality: Quality) => [0, 2, 4].map(i => lowest + scales[quality][i]!)
+// Whether a chord or the start of a scale has the major third.
+export const qualityOf = (notes: readonly number[]): Quality => notes.some(note => note - notes[0]! === 4) ? 'major' : 'minor'
+
+const firsts = Array.from({ length: 12 }, (_, i) => 60 + i)
+const firstOf = (id: string) => notesIn(id)[0]!
+const drawFrom = (names: readonly string[], used: readonly string[], random: () => number) => drawPair(names, used, random, firstOf)
+// Easier retries of Scales and the chord games keep the instrument of their round, and their ids look
+// like those of rounds. So the next round takes another instrument than the last one heard.
+export const revoiced = (example: KeyExample, last?: Player): KeyExample =>
+  example.voice === last ? { ...example, voice: players[(players.indexOf(last) + 1) % players.length]! } : example
+// The same round once more, under a new id.
+export const repeated = (example: KeyExample, used: readonly string[]): KeyExample =>
+  ({ ...example, id: unheard([nameOf(example.id)], used, () => 0).id })
+
+export const scaleLengths = [3, 5, 8] as const
+export type ScaleLength = typeof scaleLengths[number]
+const scaleName = (first: number, quality: Quality, length: number) => ['scale', ...scaleOf(first, quality, length)].join('-')
+const scalesIn = (length: ScaleLength) => ({
+  major: firsts.map(first => scaleName(first, 'major', length)), minor: firsts.map(first => scaleName(first, 'minor', length)),
+})
+export const scaleRounds: Record<ScaleLength, Record<Quality, readonly string[]>> = { 3: scalesIn(3), 5: scalesIn(5), 8: scalesIn(8) }
+
+// `counted` are the counted rounds of the open set. Every full set holds two major and two minor scales.
+// While the set allows both, a kind with unused rounds comes before one that would repeat.
+export function freshScale(length: ScaleLength, counted: readonly Trial[], used: readonly string[], random = Math.random) {
+  const rounds = scaleRounds[length]
+  const heard = counted.map(({ id }) => qualityOf(notesIn(id)))
+  const names = used.map(nameOf)
+  const left = (quality: Quality) => 2 - heard.filter(other => other === quality).length
+  const times = (quality: Quality) => Math.min(...rounds[quality].map(name => names.filter(other => other === name).length))
+  const open = qualities.filter(left)
+  const least = Math.min(...open.map(times))
+  const kinds = open.filter(quality => times(quality) === least)
+  const all = kinds.reduce((sum, quality) => sum + left(quality), 0)
+  return drawFrom(rounds[random() * all < left(kinds[0]!) ? kinds[0]! : kinds[1]!], used, random)
+}
+
+// Day 1 has three notes, day 3 all eight. Day 7 starts from a first note that no round had, while there is one.
+export function reviewScale(day: ReviewDay, used: readonly string[], random = Math.random) {
+  const { major, minor } = scaleRounds[day === 1 ? 3 : 8]
+  const all = [...major, ...minor]
+  const known = new Set(used.map(firstOf))
+  const other = day === 7 ? all.filter(name => !known.has(firstOf(name))) : []
+  return drawFrom(other.length ? other : all, used, random)
+}
+
+// The first notes of the same scale, for a retry in parts.
+export const partOf = ({ voice, notes }: KeyExample, length: ScaleLength, used: readonly string[]) => {
+  const part = notes.slice(0, length)
+  return repeated({ id: ['scale', ...part].join('-'), voice, notes: part }, used)
+}
+
+// The lowest notes of step 1. Step 2 has the other nine.
+const plain = [60, 65, 67]
+const triads = (lowest: readonly number[]) => lowest.flatMap(note => qualities.map(quality => ['chord', ...triadOf(note, quality)].join('-')))
+export const triadRounds: Record<1 | 2, readonly string[]> = { 1: triads(plain), 2: triads(firsts.filter(note => !plain.includes(note))) }
+export const triadStep = ([lowest]: readonly number[]) => plain.includes(lowest!) ? 1 : 2
+export const freshTriad = (step: 1 | 2, used: readonly string[], random = Math.random) => drawFrom(triadRounds[step], used, random)
+export const reviewTriad = (day: ReviewDay, used: readonly string[], random = Math.random) => freshTriad(day === 7 ? 2 : 1, used, random)
+export const triadExample = (lowest: number, quality: Quality, voice: Player): KeyExample => {
+  const notes = triadOf(lowest, quality)
+  return { id: ['chord', ...notes].join('-'), voice, notes }
+}
+
+// The chords of a major key by their step. All three are major.
+export const chordSteps = [1, 4, 5] as const
+export const chordOn = (home: number, step: number) => triadOf(home + scales.major[step - 1]!, 'major')
+const orderings = (length: number): number[][] => length ? orderings(length - 1).flatMap(before =>
+  chordSteps.filter(step => step !== before.at(-1)).map(step => [...before, step])) : [[]]
+const changesOf = (length: number) => firsts.flatMap(home => orderings(length).map(steps => ['changes', home, ...steps].join('-')))
+// Two, three and four chords.
+export const changeRounds: Record<BirdStep, readonly string[]> = { 1: changesOf(2), 2: changesOf(3), 3: changesOf(4) }
+export const freshChanges = (step: BirdStep, used: readonly string[], random = Math.random) => drawFrom(changeRounds[step], used, random)
+export const reviewChanges = (day: ReviewDay, used: readonly string[], random = Math.random) =>
+  freshChanges(day === 1 ? 1 : day === 3 ? 2 : 3, used, random)
+// One chord fewer in the same key. Two chords come again as they are.
+export function easierChanges(example: KeyExample, used: readonly string[], random = Math.random): KeyExample {
+  const { voice, notes } = example
+  if (notes.length < 4) return repeated(example, used)
+  const names = changeRounds[notes.length - 3 as BirdStep].filter(name => firstOf(name) === notes[0])
+  return { ...drawFrom(names, used, random), voice }
 }

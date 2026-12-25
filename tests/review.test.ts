@@ -7,10 +7,12 @@ import { closest, distanceOf, effectOf, freshPattern, leapOf, patterns, settling
 import { onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
 import { PitchLesson, solution, type PitchProgress } from '../src/lessons/pitch'
 import { PulseLesson } from '../src/lessons/pulse'
-import { blendStages, keyStages, pitchStages, Reviews, type BlendStage, type KeyStage, type PitchStage, type Schedules, type Stage } from '../src/review'
+import { blendStages, chordStages, keyStages, pitchStages, Reviews, type BlendStage, type ChordStage, type KeyStage, type PitchStage, type Schedules, type Stage } from '../src/review'
 import { BlendLesson } from '../src/lessons/blend'
 import { IntervalsLesson } from '../src/lessons/intervals'
-import { NotesLesson } from '../src/lessons/notes'
+import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
+import { BuildLesson, ChangesLesson, MajorMinorLesson } from '../src/lessons/chords'
+import { ScalesLesson } from '../src/lessons/scales'
 import { SettleLesson } from '../src/lessons/settle'
 import { at, keysOpen, setup } from './lesson'
 
@@ -756,6 +758,120 @@ describe('reviews of Blend or clash and Settle the clash', () => {
   })
 
   it.each(blendStages)('%s brings a review back the next day after a miss or help', stage => {
+    const garden = calendar()
+    visit(garden, 0, stage, 'right')
+    for (const [day, how] of [[1, 'wrong'], [2, 'guided'], [3, 'again']] as const) {
+      expect(visit(garden, day, stage, how).review).toEqual([stage, 1])
+      expect(garden.visit(day, 22).due).toBeUndefined()
+      expect(garden.saved[stage]!.due).toHaveLength(3)
+    }
+    expect(visit(garden, 4, stage, 'right').review).toEqual([stage, 1])
+    expect(due(garden.visit(5))).toEqual([stage, 3])
+  })
+})
+
+describe('reviews of Scales and the chord games', () => {
+  const games = { Scales: ScalesLesson, 'Major or minor': MajorMinorLesson, 'Build the chord': BuildLesson, 'Chord changes': ChangesLesson }
+
+  // Opens what is due, or a round of the game, and answers it.
+  function visit(garden: ReturnType<typeof calendar>, day: number, stage: ChordStage, how: 'right' | 'wrong' | 'guided' | 'again', used: string[] = []) {
+    const reviews = garden.visit(day)
+    const review = reviews.due
+    const { lesson, state, listen } = keysOpen<KeyProgress>((view, play, interruption, save, host) =>
+      new games[stage](view, play, interruption, save, host, { used, trials: [], mastered: false, taught: 2 }), reviews)
+    if (review) lesson.recall(review)
+    else lesson.stage()
+    const heard = listen()
+    const times = new Set(state.cues.filter(cue => cue.sound).map(cue => cue.at)).size
+    const [first, ...rest] = state.saved!.used.at(-1)!.split('/')[0]!.split('-').slice(1).map(Number) as [number, ...number[]]
+    const asked = []
+    if (how === 'guided') {
+      lesson.assist()
+      listen()
+    } else {
+      if (how === 'again') {
+        lesson.again()
+        listen()
+      }
+      const wrong = how === 'wrong'
+      while (!state.verdict) {
+        const { names, several } = state.view!
+        asked.push(names ? 'name' : several!.places.map(place => place === undefined ? '?' : '-').join(''))
+        const major = [first, ...rest].some(note => note - first === 4)
+        const keys = stage === 'Chord changes' ? rest : [first, ...rest]
+        lesson.confirm(names ? { name: major !== wrong ? 'Major' : 'Minor' } : { keys: wrong ? keys.map((key, i) => i === 1 ? key + 1 : key) : keys })
+      }
+      expect(state.verdict).toBe(wrong ? 'Not quite' : 'Right')
+      listen()
+    }
+    // A review adds no answer to the game and opens no length.
+    if (review) expect([lesson.count.right, state.saved!.trials, state.result.count]).toEqual([0, [], "Review: this does not change the level's count."])
+    return { review: review && [review.stage, review.day], first, rest, asked, times, heard: heard.length }
+  }
+
+  // What each review plays and asks. The number of moments with sound tells single notes from chords.
+  const expected: Record<ChordStage, Record<1 | 3 | 7, { heard: number, times: number, asked: string[] }>> = {
+    Scales: { 1: { heard: 3, times: 3, asked: ['name'] }, 3: { heard: 8, times: 8, asked: ['-----??-'] }, 7: { heard: 8, times: 8, asked: ['name', '????????'] } },
+    'Major or minor': { 1: { heard: 6, times: 4, asked: ['name'] }, 3: { heard: 6, times: 2, asked: ['name'] }, 7: { heard: 6, times: 2, asked: ['name'] } },
+    'Build the chord': { 1: { heard: 6, times: 4, asked: ['-?-'] }, 3: { heard: 6, times: 4, asked: ['-??'] }, 7: { heard: 6, times: 2, asked: ['-??'] } },
+    'Chord changes': { 1: { heard: 9, times: 3, asked: ['??'] }, 3: { heard: 12, times: 4, asked: ['???'] }, 7: { heard: 15, times: 5, asked: ['????'] } },
+  }
+
+  it.each(chordStages)('%s sets its dates after the first round that is not a miss and asks the right exercises', stage => {
+    for (let round = 0; round < 20; round++) {
+      const garden = calendar()
+      visit(garden, 0, stage, 'wrong')
+      expect(garden.saved[stage]).toBeUndefined()
+      visit(garden, 0, stage, round % 2 ? 'guided' : 'right')
+      expect(garden.saved[stage]).toMatchObject({ completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'] })
+      for (const day of [1, 3, 7] as const) {
+        const { review, first, asked, times, heard } = visit(garden, day, stage, 'right')
+        expect(review).toEqual([stage, day])
+        expect({ heard, times, asked }).toEqual(expected[stage][day])
+        if (stage === 'Major or minor' || stage === 'Build the chord') expect([60, 65, 67].includes(first)).toBe(day !== 7)
+      }
+      expect(garden.visit(60).due).toBeUndefined()
+    }
+  })
+
+  it.each(chordStages)('%s sets its dates after a right easier retry, and Scales after a warm-up round too', stage => {
+    for (const taught of stage === 'Scales' ? [0, 2] : [2]) for (const retry of [false, true]) {
+      if (!retry && taught) continue
+      const garden = calendar()
+      const { lesson, state, listen } = keysOpen<KeyProgress>((view, play, interruption, save, host) =>
+        new games[stage](view, play, interruption, save, host, { used: [], trials: [], mastered: false, taught }), garden.visit(0))
+      const answer = (right: boolean) => {
+        listen()
+        const [first, ...rest] = state.saved!.used.at(-1)!.split('/')[0]!.split('-').slice(1).map(Number) as [number, ...number[]]
+        const keys = stage === 'Chord changes' ? rest : [first, ...rest]
+        while (!state.verdict) {
+          lesson.confirm(state.view!.names ? { name: rest.includes(first + 4) === right ? 'Major' : 'Minor' } : { keys: right ? keys : keys.map((key, i) => i === 1 ? key + 1 : key) })
+        }
+        listen()
+      }
+      lesson.stage()
+      if (retry) {
+        answer(false)
+        expect(garden.saved[stage]).toBeUndefined()
+        lesson.next()
+      }
+      answer(true)
+      expect(state.verdict).toBe('Right')
+      expect(garden.saved[stage]).toMatchObject({ completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'] })
+    }
+  })
+
+  it('Scales starts its last review on a first note that no round had', () => {
+    const used = Array.from({ length: 12 }, (_, i) => `scale-${60 + i}`).filter(id => id !== 'scale-66')
+    for (let round = 0; round < 5; round++) {
+      const garden = calendar()
+      garden.visit(0).completed('Scales')
+      for (const day of [1, 3]) garden.visit(day).recalled('Scales', true)
+      expect(visit(garden, 7, 'Scales', 'right', used).first).toBe(66)
+    }
+  })
+
+  it.each(chordStages)('%s brings a review back the next day after a miss or help', stage => {
     const garden = calendar()
     visit(garden, 0, stage, 'right')
     for (const [day, how] of [[1, 'wrong'], [2, 'guided'], [3, 'again']] as const) {

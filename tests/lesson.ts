@@ -1,7 +1,7 @@
 import type { Cue } from '../src/audio'
 import type { GardenAudio } from '../src/audio'
 import { Interruption } from '../src/interruption'
-import type { Graph, KeyAnswer, KeysView, Row } from '../src/garden'
+import type { Graph, KeyAnswer, KeysView, Marks, Row } from '../src/garden'
 import type { KeyGarden, KeyHost, KeyLesson, KeyProgress } from '../src/lessons/notes'
 import type { Host, TapGarden, TapProgress } from '../src/lessons/taps'
 import type { Reviews } from '../src/review'
@@ -115,11 +115,17 @@ export function keysOpen<Saved extends KeyProgress>(
   const state = {
     cues: [] as Cue[], phase: '', caption: '', view: undefined as KeysView | undefined, verdict: '', slow: false, more: false,
     result: { text: '', next: '', count: '' }, saved: undefined as Saved | undefined, completed: 0, recalled: [] as boolean[], places: [] as string[],
+    marked: [] as Marks[],
   }
   const garden: KeyGarden = {
     showKeys(phase, caption, view) {
       Object.assign(state, { phase, caption, view })
       if (phase !== 'feedback') state.verdict = ''
+    },
+    mark(marks, message) {
+      state.view = { ...state.view!, marks }
+      if (message !== undefined) state.caption = message
+      state.marked.push(marks)
     },
     caption(text) { state.caption = text },
     verdict(text) { state.verdict = text },

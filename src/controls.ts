@@ -83,8 +83,14 @@ export function pianoShortcut({ key, code, shiftKey }: Pick<KeyboardEvent, 'key'
   return s || letters.some(letter => letter === code) ? undefined : shortcut(key)
 }
 
+// The three buttons of Chord changes carry the numbers 1, 4 and 5. Its piano is on screen too.
+export function chordShortcut(event: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey'>) {
+  const { key } = event
+  return key === '1' ? 1 : key === '4' ? 4 : key === '5' ? 5 : key === '2' || key === '3' ? undefined : pianoShortcut(event)
+}
+
 export function bindInputs(
-  stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void, piano: () => boolean,
+  stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void, read: (event: KeyboardEvent) => ReturnType<typeof chordShortcut>,
 ) {
   // A physical tap may also send a zero-detail click. Only filter its immediate echo.
   let lastPhysicalTap = -Infinity
@@ -105,7 +111,7 @@ export function bindInputs(
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
         document.querySelector('dialog[open]')) return
-    const id = piano() ? pianoShortcut(event) : shortcut(event.key)
+    const id = read(event)
     const onStump = event.target === stump && (event.key === ' ' || event.key === 'Enter')
     if (!id && !onStump && !(event.repeat && event.key === 'Enter')) return
     event.preventDefault()

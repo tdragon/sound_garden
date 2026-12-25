@@ -51,10 +51,12 @@ export class Schedule {
   }
 }
 
-function fade(param: AudioParam, now: number, value: number, seconds = .008) {
+export function fade(param: AudioParam, now: number, value: number, seconds = .008) {
   const current = param.value
   param.cancelScheduledValues(now)
-  param.setValueAtTime(current, now).linearRampToValueAtTime(value, now + seconds)
+  // A value set at `now` can come one sample late. Until then the value from before an unfinished
+  // change sounds, and that is a click. A ramp up to `now` leaves no such gap.
+  param.linearRampToValueAtTime(current, now).linearRampToValueAtTime(value, now + seconds)
 }
 
 // The level of every note of the piano activities. The four loudest notes of an instrument add up
@@ -62,6 +64,8 @@ function fade(param: AudioParam, now: number, value: number, seconds = .008) {
 export const keyGain = .4
 // The level of both notes of a pair. The staying note and any four keys together stay below .9 too.
 export const pairGain = .32
+// The level of the three notes of a chord. With its factor a chord sounds as loud as a pair.
+export const chordGain = .26
 // The level of each steady tone.
 const toneGain = .08
 // How strongly the ear hears a pitch: the A curve of IEC 61672.
@@ -280,13 +284,14 @@ export class GardenAudio {
     const scope = this.scope = ctx.createAnalyser()
     scope.fftSize = 32768
     scope.connect(this.mix!)
-    const now = ctx.currentTime
+    // Both tones are set before this time, so they start in the same sample.
+    const start = ctx.currentTime + .05
     const [, two] = [first, second].map(hz => {
       const tone = ctx.createOscillator()
       const envelope = ctx.createGain()
       tone.frequency.value = hz
       envelope.gain.value = 0
-      envelope.gain.setValueAtTime(0, now).linearRampToValueAtTime(this.loud(hz), now + .03)
+      envelope.gain.setValueAtTime(0, start).linearRampToValueAtTime(this.loud(hz), start + .03)
       tone.connect(envelope).connect(scope)
       tone.onended = () => {
         this.sources.delete(tone)
@@ -295,7 +300,7 @@ export class GardenAudio {
         scope.disconnect()
       }
       this.sources.set(tone, envelope)
-      tone.start(now)
+      tone.start(start)
       return { tone, envelope }
     })
     this.second = two

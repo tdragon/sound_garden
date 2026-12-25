@@ -10,6 +10,8 @@ declare global {
     // The steady tones that have started and have no end yet, and what shows their sum.
     steady: Set<OscillatorNode>
     scope: AnalyserNode
+    // The start time of every steady tone, and how far ahead it was set, in seconds.
+    starts: { at: number, ahead: number }[]
   }
 }
 
@@ -22,9 +24,11 @@ const clashes = settleRounds(1, 2, 6, 11)
 async function tones(page: Page) {
   await page.addInitScript(() => {
     window.steady = new Set()
+    window.starts = []
     const { start, stop } = OscillatorNode.prototype
-    OscillatorNode.prototype.start = function(at) {
+    OscillatorNode.prototype.start = function(at = 0) {
       window.steady.add(this)
+      window.starts.push({ at, ahead: at - this.context.currentTime })
       start.call(this, at)
     }
     OscillatorNode.prototype.stop = function(at) {
@@ -352,6 +356,10 @@ test('the steady tones have the shown pitch, one loudness and no click, and the 
   await page.locator('#other').click()
   await named(page, 'Start Slide two tones').click()
   await page.locator('#start').click()
+  // Both tones start in the same sample: the shared time is still ahead when the second one is set.
+  const starts = await page.evaluate(() => window.starts)
+  expect(starts.map(({ at }) => at)).toEqual([starts[0]!.at, starts[0]!.at])
+  expect(starts[1]!.ahead).toBeGreaterThan(0)
   // The sound of one tone over its last samples: pitch between its rising zeros, and peak.
   const measure = (which: number) => page.evaluate(async i => {
     const tone = [...window.steady][i]!
@@ -417,6 +425,32 @@ test('the steady tones have the shown pitch, one loudness and no click, and the 
       expect((await outline()).url).not.toBe(url)
     }
   }
+})
+
+test('a change of level makes no click while an earlier one still runs', async ({ page }) => {
+  await page.goto('/')
+  const steps = await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path)
+    const { fade } = await load('/src/audio.ts') as typeof import('../../src/audio')
+    return Promise.all([44100, 48000].map(async rate => {
+      const context = new OfflineAudioContext(1, rate, rate)
+      const source = new ConstantSourceNode(context)
+      const level = new GainNode(context, { gain: 0 })
+      source.connect(level).connect(context.destination)
+      source.start()
+      // Up and down in turn. Each change of 30 ms is replaced after 512 samples, less than half of it.
+      for (let i = 1; i < 80; i++) {
+        void context.suspend(i * 512 / rate).then(() => {
+          fade(level.gain, context.currentTime, i % 2, .03)
+          return context.resume()
+        })
+      }
+      const data = (await context.startRendering()).getChannelData(0)
+      return data.reduce((most, value, i) => Math.max(most, Math.abs(value - (data[i - 1] ?? 0))), 0)
+    }))
+  })
+  // The whole way from 0 to 1 in 30 ms takes less than .0008 per sample.
+  for (const step of steps) expect(step).toBeLessThan(.001)
 })
 
 test('pause, mute, the map, an open window and a tab switch stop the steady tones', async ({ page }) => {
