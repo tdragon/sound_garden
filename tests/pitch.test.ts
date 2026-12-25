@@ -513,6 +513,55 @@ describe('help', () => {
     }
   })
 
+  it.each([higher, order] as const)('%s tells a step down once when Try again cuts the replay', stage => {
+    const { lesson, state, listen, play } = open(stage)
+    const message = 'The next new round goes back to step 1: '
+    const miss = () => lesson.confirm(stage === order ?
+      [...solution(stage, readPitch(state.saved!.used.at(-1)!))].reverse() : [1 - solution(stage, readPitch(state.saved!.used.at(-1)!))[0]!])
+    // Two right answers lead to step 2, and the counted miss leads back.
+    const missed = () => {
+      lesson.stage()
+      play()
+      lesson.stage()
+      play()
+      expect(state.result.count).toContain('Up to step 2')
+      lesson.stage()
+      listen()
+      miss()
+    }
+    for (const right of [true, false]) {
+      missed()
+      const { trials } = state.saved!
+      const before = state.result
+      lesson.tryAgain()
+      listen()
+      // A second early Try again keeps the message too.
+      miss()
+      lesson.tryAgain()
+      expect(state.result).toBe(before)
+      play(right)
+      expect(state.result.count).toContain('Practice: this round does not count.')
+      expect(state.result.count).toContain(message + (stage === higher ? 'two notes far apart.' : 'three notes far apart.'))
+      expect(state.saved!.trials.filter(trial => trial.independent)).toEqual(trials.filter(trial => trial.independent))
+      if (!right) {
+        lesson.tryAgain()
+        play()
+        expect(state.result.count).not.toContain('step')
+      }
+      lesson.stage()
+      play(false)
+      expect(state.result.count).not.toContain('step')
+    }
+    // A result shown in full has told it, also when its replay is cut later.
+    missed()
+    listen()
+    expect(state.result.count).toContain(message)
+    lesson.again()
+    lesson.tryAgain()
+    play()
+    expect(state.result.count).not.toContain('step')
+  })
+
   it('never counts Again, Slower, Play with me or an easier retry, and lets a tap on one bird count', () => {
     for (const stage of pitchStages) {
       const { lesson, state, listen, answer, play } = open(stage)

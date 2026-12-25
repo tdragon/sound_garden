@@ -124,7 +124,9 @@ export class PitchLesson {
   // An easier retry or another attempt at a missed round.
   private practice = false
   private response?: { answer?: Answer, correct: boolean }
+  // The step that the next result compares with, and whether this round has shown its result.
   private step: BirdStep = 1
+  private shown = false
   private round?: Round
 
   constructor(
@@ -170,7 +172,9 @@ export class PitchLesson {
     this.practice = practice
     this.guided = false
     this.response = undefined
-    this.step = stepOf(this.assessment.snapshot().trials)
+    // A Try again before the result keeps the old step, so its own result still tells the change.
+    if (this.shown || !practice) this.step = stepOf(this.assessment.snapshot().trials)
+    this.shown = false
     // The marks never depend on the notes.
     const left = [...birdMarks]
     this.marks = example.notes.map(() => left.splice(Math.floor(Math.random() * left.length), 1)[0]!)
@@ -286,6 +290,7 @@ export class PitchLesson {
     garden.result(explain(stageName, example, answer),
       !correct ? 'Easier retry' : round ? label(stageName) : assessment.mastered ? 'Mastered · Play again' : 'Next round',
       onward[stageName], { count: round ? reviewNote : assessment.summary + this.change })
+    this.shown = true
   }
 
   private get change() {
