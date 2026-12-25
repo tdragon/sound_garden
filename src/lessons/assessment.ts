@@ -25,6 +25,9 @@ export class Assessment {
     this.used.add(id)
   }
 
+  // An example heard in a review is never new to this set.
+  use(id: string) { this.used.add(id) }
+
   help() {
     if (this.current) this.current.independent = false
   }

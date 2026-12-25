@@ -67,6 +67,10 @@ export async function open(page: Page) {
     Math.random = () => 0
   })
   await page.goto('/')
+  await listen(page)
+}
+
+export async function listen(page: Page) {
   await page.click('#listen')
   await expect.poll(async () => {
     await run(page, 50)

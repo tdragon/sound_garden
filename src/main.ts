@@ -11,6 +11,8 @@ import { RhythmLesson } from './lessons/rhythm'
 import { Concert } from './concert'
 import { Mixer, type Conductor, type PartAction } from './mixer'
 import type { Host } from './lessons/taps'
+import { Store, type Saved } from './progress'
+import { Reviews, type Stage } from './review'
 
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const status = document.querySelector('#timing-status')!
@@ -18,7 +20,8 @@ const input = document.querySelector<HTMLSelectElement>('#input-route')!
 const output = document.querySelector<HTMLSelectElement>('#output-route')!
 const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
 const calibration = new Calibration('pointer', 'speakers')
-const garden = mountGarden(handle)
+const store = new Store()
+const garden = mountGarden(handle, store.get('vibration'))
 const audio = new GardenAudio(interrupt)
 const interruption = new Interruption(audio)
 const varied = "The timing varied. Let's listen together. Try a practice walk, then compare speakers and Bluetooth with the same input. Tapping or playback can vary."
@@ -27,10 +30,16 @@ let needsCount = false
 let counting: { remaining: number, last?: number, next: number } | undefined
 let routeChanged = false
 let returnToLesson = false
-const save = (name: string) => (progress: object) => {
-  document.dispatchEvent(new CustomEvent(name, { detail: progress }))
+const publish = (name: string) => (detail: object) => {
+  document.dispatchEvent(new CustomEvent(name, { detail }))
 }
-const birds = new BirdLesson(garden, playBirds, interruption, save('garden-birds'), go)
+function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'mix'>(name: Name) {
+  return (value: NonNullable<Saved[Name]>) => {
+    store.set(name, value)
+    publish('garden-' + name)(value)
+  }
+}
+const reviews = new Reviews(schedules => store.set('reviews', schedules), store.get('reviews'))
 const host: Host = {
   play(cues, record, start) {
     stopPulse()
@@ -46,9 +55,23 @@ const host: Host = {
   get now() { return audio.reading().audio },
   get correction() { return calibration.correction },
   enterSteps, practice: savePractice, go,
+  completed(stage) { reviews.completed(stage) },
+  recalled(stage, success) {
+    const more = reviews.recalled(stage, success)
+    // One round a visit. From here a master mute returns to the stage itself.
+    if (!more) place = stage
+    return more
+  },
 }
-const pulse = new PulseLesson(garden, host, interruption, save('garden-pulse'))
-const rhythm = new RhythmLesson(garden, host, interruption, save('garden-rhythm'))
+const birds = new BirdLesson(garden, playBirds, interruption, save('birds'), host, store.get('birds'))
+const pulse = new PulseLesson(garden, host, interruption, save('pulse'), store.get('pulse'))
+const rhythm = new RhythmLesson(garden, host, interruption, save('rhythm'), store.get('rhythm'))
+const stages = { 'Stage 1': birds, 'Stage 2': pulse, 'Stage 3': rhythm }
+const invitations: Record<Stage, string> = {
+  'Stage 1': 'The birds have a new call. Try Review.',
+  'Stage 2': 'The beetle has a new walk. Try Review.',
+  'Stage 3': 'The woodpecker has a new knock. Try Review.',
+}
 const conductor: Conductor = {
   play(cues) {
     stopPulse()
@@ -58,8 +81,8 @@ const conductor: Conductor = {
   },
   open(parts, at) { audio.open(parts, at) },
 }
-const concert = new Concert(garden, conductor, interruption, save('garden-concert'), go)
-const mixer = new Mixer(garden, conductor, interruption)
+const concert = new Concert(garden, conductor, interruption, publish('garden-concert'), go)
+const mixer = new Mixer(garden, conductor, interruption, save('mix'), store.get('mix'))
 
 interface Lesson {
   again(changedSpeed?: boolean): void
@@ -84,15 +107,31 @@ function steps(count: number, countingIn = false, interval = beat): Cue[] {
 
 function go(to: Place, start?: number, count = false) {
   place = to
+  if (to !== 'Review') store.set('place', to)
   switch (to) {
     case 'Walk': lesson = pulse; pulse.open(); break
     case 'Woodpecker': lesson = rhythm; rhythm.open(start, count); break
     case 'Concert': lesson = concert; concert.open(); break
     case 'Mix': lesson = mixer; mixer.again(); break
+    case 'Review': {
+      const { due } = reviews
+      if (!due) break
+      const stage = stages[due.stage]
+      lesson = stage
+      stage.recall(due, count)
+      break
+    }
     case 'Stage 1': lesson = birds; birds.stage(count); break
     case 'Stage 2': lesson = pulse; pulse.stage(); break
     case 'Stage 3': lesson = rhythm; rhythm.stage(count); break
   }
+}
+
+// Entry offers one due review, then the latest activity. A master mute returns to the open one.
+function welcome() {
+  const { due } = reviews
+  if (due && (!place || place === 'Review')) garden.previewReady('Review', invitations[due.stage])
+  else garden.previewReady(place ?? store.get('place'))
 }
 
 function clearTake() {
@@ -360,7 +399,7 @@ function activate(preview: boolean) {
       audio.play([{ at: 0, sound: 'preview' }, {
         at: audio.duration('preview') + 2000,
         draw() {
-          garden.previewReady(place)
+          welcome()
           if (routeChanged) openSetup()
         },
       }])
@@ -395,6 +434,9 @@ function handle(action: GardenAction) {
         }
       } else if (action.type === 'mute') audio.level(volume, false)
       else if (!garden.muted && garden.phase !== 'entry') activate(false)
+      break
+    case 'vibration':
+      store.set('vibration', action.value)
       break
     case 'timing':
       openSetup()

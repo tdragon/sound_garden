@@ -2,17 +2,19 @@ import type { Cue } from '../audio'
 import { beat } from '../calibration'
 import { firstSlip, overlay, type Attempt } from '../comparison'
 import type { Interruption } from '../interruption'
+import type { Exercise } from '../review'
 import { beatMs } from '../timing'
 import type { Progress } from './assessment'
-import { easierWalk, freshWalk, openingWalk, type Walk } from './examples'
+import { easierWalk, freshWalk, openingWalk, reviewWalk, type Walk } from './examples'
 import { TapLesson, type Host, type Phrase, type TapGarden, type TapProgress } from './taps'
 
 export const fading = [.6, .35, .15, 0]
+const silence = [0, 0, 0, 0]
 
 // Four lead-in steps, then the response. Only fading steps go without the pulse light.
 export function walkCues(walk: Walk, interval: number, light: (countingIn: boolean) => void, guided = false): Cue[] {
   return Array.from({ length: 4 + walk.beats }, (_, i) => {
-    const gain = walk.beats === 8 && !guided ? fading[i - 8] : undefined
+    const gain = walk.beats === 8 && !guided ? (walk.silent ? silence : fading)[i - 8] : undefined
     const at = i * interval
     if (gain !== undefined) return gain ? { at, sound: 'step', gain } : { at }
     return { at, sound: 'step', draw: () => light(i < 4) }
@@ -37,6 +39,7 @@ export function walkText(attempt: Attempt) {
 }
 
 export class PulseLesson extends TapLesson<Walk> {
+  protected readonly stageName = 'Stage 2'
   private named = false
 
   constructor(garden: TapGarden, host: Host, interruption: Interruption,
@@ -45,6 +48,8 @@ export class PulseLesson extends TapLesson<Walk> {
   }
 
   protected fresh() { return freshWalk(this.assessment.snapshot().used) }
+
+  protected reviewed(exercise: Exercise) { return reviewWalk(exercise, this.assessment.snapshot().used) }
 
   protected passes([attempt]: Attempt[]) { return walkPasses(attempt!) }
 
@@ -57,6 +62,7 @@ export class PulseLesson extends TapLesson<Walk> {
     cues.push(
       { at: 0, draw: () => garden.caption(guided ? 'Listen with me.' : 'Can you walk with the beetle?') },
       { at: 3 * interval, draw: () => garden.caption(guided ? 'I tap with each step.' :
+        item.silent ? 'Tap along. Keep going when the steps stop.' :
         item.beats === 8 ? 'Tap along. Keep going as the steps fade.' : 'Tap the next four steps.') },
     )
     const end = (4 + item.beats) * interval
@@ -107,13 +113,12 @@ export class PulseLesson extends TapLesson<Walk> {
       'Did your taps stay with the steps? Check Timing to score a walk.'
     const name = this.named ? '' : ' That steady spacing is the pulse.'
     this.named = true
-    garden.result(text + name, outcome === 'missed' ? 'Easier walk' :
-      this.assessment.mastered ? 'Mastered · Walk again' : 'Next walk', 'Stage 3')
+    garden.result(text + name, this.following('Easier walk', 'Next walk', 'Walk again'), 'Stage 3')
   }
 
   next() {
     if (this.item === this.opening) this.retry()
     else if (this.outcome === 'missed') this.start(easierWalk(this.item))
-    else this.stage()
+    else this.proceed()
   }
 }

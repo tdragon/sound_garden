@@ -149,7 +149,7 @@ test('real output stays under the preview ceiling, mutes to silence and returns 
     const mixer = new Mixer(garden, {
       play(cues) { start = audio.play(cues) },
       open(parts, at) { audio.open(parts, at) },
-    }, new Interruption(audio))
+    }, new Interruption(audio), () => {})
     mixer.again()
     const samples = new Float32Array(output.fftSize)
     async function peak(from: number, to: number) {

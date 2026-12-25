@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Schedule, timeline, type Cue, type GardenAudio } from '../src/audio'
 import { Concert, type ConcertFinish } from '../src/concert'
 import { Interruption } from '../src/interruption'
-import { Mix, Mixer, partGain, parts, patterns, type ConcertGarden, type Conductor, type Part } from '../src/mixer'
+import { Mix, Mixer, partGain, parts, patterns, type ConcertGarden, type Conductor, type MixChoices, type Part } from '../src/mixer'
 import { lowBuzz } from '../src/sounds'
 
 const names = { whistle: 'whistle', buzz: 'low buzz', woodpecker: 'knock' } as const
@@ -66,11 +66,12 @@ function stage() {
 
 const everyone = { whistle: [0,3], buzz: [1,3], woodpecker: [0,1,3] }
 
-function mixing() {
+function mixing(choices?: MixChoices) {
   const run = stage()
-  const mixer = new Mixer(run.garden, run.conductor, run.interruption)
+  const saves: MixChoices[] = []
+  const mixer = new Mixer(run.garden, run.conductor, run.interruption, choices => saves.push(choices), choices)
   mixer.again()
-  return Object.assign(run, { mixer })
+  return Object.assign(run, { mixer, saves })
 }
 
 describe('patterns and sound', () => {
@@ -351,5 +352,27 @@ describe('opening concert', () => {
     expect(run.steps.slice(4)).toEqual([12_000,12_750,13_500,14_250])
     expect(run.bar(15_000)).toEqual({ ...everyone, woodpecker: [] })
     expect(run.state.caption).toContain('Bring it back.')
+  })
+})
+
+describe('saved mix', () => {
+  it('returns with its mutes, solo, selection and committed swaps, and drops a swap that never started', () => {
+    const first = mixing()
+    const { mixer } = first
+    mixer.conduct({ type: 'part-mute', part: 'woodpecker' })
+    mixer.conduct({ type: 'part-select', part: 'buzz' })
+    mixer.conduct({ type: 'swap' })
+    first.run(6100)
+    mixer.conduct({ type: 'part-select', part: 'whistle' })
+    mixer.conduct({ type: 'swap' })
+    const saved = first.saves.at(-1)!
+    expect(saved).toEqual({ muted: ['woodpecker'], solo: undefined, selected: 'whistle', swapped: ['buzz'] })
+
+    const second = mixing(JSON.parse(JSON.stringify(saved)))
+    second.run(6100)
+    expect(second.bar(3000)).toEqual({ whistle: [0,3], buzz: [0,2], woodpecker: [] })
+    second.mixer.conduct({ type: 'restore' })
+    second.run(3000)
+    expect(second.saves.at(-1)).toEqual({ muted: [], solo: undefined, selected: 'whistle', swapped: [] })
   })
 })

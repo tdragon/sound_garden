@@ -10,9 +10,11 @@ export function setup(correction = 0) {
   const lights: number[] = []
   const captions: string[] = []
   const saved: Cue[][] = []
+  const completed: string[] = []
+  const recalled: { stage: string, success: boolean }[] = []
   const places: { place: string, start?: number }[] = []
   const state = {
-    slow: false, phase: 'confirmed' as TapGarden['phase'], correction: correction as number | undefined, now: 1000,
+    slow: false, more: false, phase: 'confirmed' as TapGarden['phase'], correction: correction as number | undefined, now: 1000,
     result: { text: '', next: '', onward: undefined as string | undefined, hop: false },
     progress: undefined as TapProgress | undefined,
     enter: undefined as ((hits: boolean[]) => void) | undefined,
@@ -39,6 +41,11 @@ export function setup(correction = 0) {
     enterSteps(done) { state.enter = done },
     practice(cues) { saved.push(cues) },
     go(place, start) { places.push({ place, start }) },
+    completed(stage) { completed.push(stage) },
+    recalled(stage, success) {
+      recalled.push({ stage, success })
+      return state.more
+    },
   }
   const audio: Pick<GardenAudio, 'pause'> = { pause() { phrase = undefined } }
   const interruption = new Interruption(audio as GardenAudio)
@@ -61,7 +68,7 @@ export function setup(correction = 0) {
     return heard.slice(from)
   }
   return {
-    garden, host, interruption, state, lights, captions, saved, places, play,
+    garden, host, interruption, state, lights, captions, saved, places, completed, recalled, play,
     save: (progress: TapProgress) => { state.progress = progress },
   }
 }

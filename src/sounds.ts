@@ -1,7 +1,7 @@
 export const names = ['preview', 'whistle', 'buzz', 'rattle', 'flute', 'step', 'knock', 'click'] as const
-export type Voice = 'whistle' | 'buzz' | 'rattle' | 'flute'
+export type Voice = 'whistle' | 'buzz' | 'rattle' | 'flute' | 'husky'
 type Sample = typeof names[number]
-export type Sound = Sample | 'low buzz' | { voice: Voice, take: number }
+export type Sound = Sample | Voice | 'low buzz' | { voice: Voice, take: number }
 
 export function callLength(take = 0) { return 600 - 25 * (take % 5) }
 
@@ -14,6 +14,11 @@ export function birdSamples(source: Float32Array, rate: number, take: number) {
 // The concert buzz sits a fourth below the whistle.
 export function lowBuzz(source: Float32Array, rate: number) {
   return retuned(source, rate, 2 ** (-5 / 12), callLength())
+}
+
+// A whistle with a little of the buzz's overtones, for telling two similar voices apart.
+export function husky(whistle: Float32Array, buzz: Float32Array) {
+  return Float32Array.from(whistle, (sample, i) => .6 * sample + .4 * buzz[i]!)
 }
 
 function retuned(source: Float32Array, rate: number, ratio: number, ms: number) {
@@ -36,7 +41,7 @@ function retuned(source: Float32Array, rate: number, ratio: number, ms: number) 
 }
 
 export async function loadSounds(context: AudioContext) {
-  const buffers = new Map<Sample | 'low buzz', AudioBuffer>()
+  const buffers = new Map<Sample | Voice | 'low buzz', AudioBuffer>()
   await Promise.all(names.map(async name => {
     const response = await fetch(`${import.meta.env.BASE_URL}audio/${name}.wav`)
     if (!response.ok) throw new Error(`Missing sound: ${name}`)
@@ -49,6 +54,7 @@ export async function loadSounds(context: AudioContext) {
   }
   const buzz = buffers.get('buzz')!
   buffers.set('low buzz', build(lowBuzz(buzz.getChannelData(0), buzz.sampleRate), buzz.sampleRate))
+  buffers.set('husky', build(husky(buffers.get('whistle')!.getChannelData(0), buzz.getChannelData(0)), buzz.sampleRate))
   const edited = new Map<Voice, AudioBuffer>()
   let current: number | undefined
   return {

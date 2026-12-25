@@ -3,6 +3,7 @@ import { beat } from '../calibration'
 import { overlay, softSteps, type Attempt } from '../comparison'
 import type { mountGarden, Place } from '../garden'
 import type { Interruption } from '../interruption'
+import type { Exercise, Round, Stage } from '../review'
 import { Take } from '../scoring'
 import { Assessment, type Progress } from './assessment'
 
@@ -18,6 +19,10 @@ export interface Host {
   enterSteps(done: (hits: boolean[]) => void): void
   practice(cues: Cue[]): void
   go(place: Place, start?: number): void
+  // The first completion of a stage starts its reviews.
+  completed(stage: Stage): void
+  // Saves the first response to a review exercise. Returns whether another one follows.
+  recalled(stage: Stage, success: boolean): boolean
 }
 
 // Times are relative to the phrase. Onsets are step numbers within the bar.
@@ -42,6 +47,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected outcome?: Outcome
   protected guided = false
   protected began = 0
+  protected round?: Round
 
   constructor(
     protected garden: TapGarden, protected host: Host, protected interruption: Interruption,
@@ -52,7 +58,9 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     this.assessment = new Assessment(size, required, progress)
   }
 
+  protected abstract readonly stageName: Stage
   protected abstract fresh(): Item
+  protected abstract reviewed(exercise: Exercise): Item
   protected abstract phrase(): Phrase
   protected abstract passes(attempts: Attempt[]): boolean
   protected abstract review(): { cues: Cue[], end: number }
@@ -67,9 +75,20 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     return softSteps(4, interval, at, () => this.garden.beat(true))
   }
 
-  open(start?: number, count = false) { this.start(this.opening, count, start) }
+  open(start?: number, count = false) {
+    this.round = undefined
+    this.start(this.opening, count, start)
+  }
 
-  stage(count = false) { this.start(this.fresh(), count) }
+  stage(count = false) {
+    this.round = undefined
+    this.start(this.fresh(), count)
+  }
+
+  recall(exercise: Exercise, count = false) {
+    this.round = { exercise, answered: false, more: false }
+    this.start(this.reviewed(exercise), count)
+  }
 
   protected start(item: Item, count = false, at?: number) {
     this.item = item
@@ -85,8 +104,11 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     this.outcome = undefined
     this.guided = false
     if (!this.item.id) return
-    this.assessment.begin(this.item.id)
-    if (this.garden.slow || this.item.practice) this.assessment.help()
+    if (this.round) this.assessment.use(this.item.id)
+    else {
+      this.assessment.begin(this.item.id)
+      if (this.garden.slow || this.item.practice) this.assessment.help()
+    }
     this.publish()
   }
 
@@ -109,8 +131,10 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
 
   restart(fresh: boolean) {
     if (this.outcome) this.feedback(true)
-    else if (fresh && this.item.id && !this.item.practice) this.stage(true)
-    else this.present({ count: true })
+    else if (fresh && this.item.id && !this.item.practice && !this.round?.answered) {
+      if (this.round) this.recall(this.round.exercise, true)
+      else this.stage(true)
+    } else this.present({ count: true })
   }
 
   protected present({ count = false, footsteps = false, at }: { count?: boolean, footsteps?: boolean, at?: number }) {
@@ -156,18 +180,46 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     if (this.guided) this.outcome = 'guided'
     else if (attempts.every(attempt => attempt.score)) this.outcome = this.passes(attempts) ? 'passed' : 'missed'
     else this.outcome = 'unscored'
-    if (this.outcome === 'unscored') {
-      // Without trusted timing, keep the practice but record neither a pass nor a miss.
-      this.savePractice()
-    } else if (this.item.id) {
-      this.assessment.finish(this.outcome !== 'missed', this.guided)
-      this.publish()
-    }
+    this.record()
     if (this.outcome === 'passed' || this.outcome === 'guided') this.finish()
     else this.feedback()
   }
 
-  protected savePractice() {
+  protected record() {
+    const { outcome, round } = this
+    if (outcome === 'unscored') {
+      // Without trusted timing, keep the practice but record neither a pass nor a miss.
+      this.savePractice()
+      if (!this.attempts.some(attempt => attempt.taps.length)) return
+    } else if (this.item.id && !round) {
+      this.assessment.finish(outcome !== 'missed', this.guided)
+      this.publish()
+    }
+    if (!this.item.id) return
+    if (!round) {
+      if (outcome !== 'missed') this.host.completed(this.stageName)
+    } else if (!round.answered) {
+      round.answered = true
+      round.more = this.host.recalled(this.stageName, outcome === 'passed' || outcome === 'unscored')
+    }
+  }
+
+  // The label of the button that follows a result.
+  protected following(easier: string, next: string, again: string) {
+    const { outcome, round } = this
+    if (outcome === 'missed') return easier
+    if (round) return !round.answered ? 'Try again' : round.more ? next : this.stageName
+    return this.assessment.mastered ? `Mastered · ${again}` : next
+  }
+
+  protected proceed() {
+    const { round } = this
+    if (!round) this.stage()
+    else if (!round.answered) this.recall(round.exercise)
+    else this.host.go(round.more ? 'Review' : this.stageName)
+  }
+
+  private savePractice() {
     const attempt = this.attempts.at(-1)!
     this.host.practice(overlay(attempt, beat, this.light).cues.map(cue => ({ ...cue, at: cue.at - beat })))
   }

@@ -65,7 +65,9 @@ function paintGarden() {
 }
 
 type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed' | 'playing' | 'waiting'
-export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Stage 1' | 'Stage 2' | 'Stage 3'
+export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Review' | 'Stage 1' | 'Stage 2' | 'Stage 3'
+// What a bird question asks for.
+type Asking = 'nest' | 'window' | 'both'
 export type GardenAction =
   | { type: 'listen' | 'wake' | 'again' | 'assist' | 'next' | 'footsteps' }
   | { type: 'onward', to: Place }
@@ -75,13 +77,14 @@ export type GardenAction =
   | { type: 'volume', value: number }
   | { type: 'pause' | 'mute' | 'slow' | 'vibration', value: boolean }
   | { type: 'audition', position: Position, voice: Voice }
-  | { type: 'choose', position: Position, voice: Voice, window?: Position }
+  | { type: 'choose', position?: Position, voice?: Voice, window?: Position }
 
-export function mountGarden(emit: (action: GardenAction) => void) {
+export function mountGarden(emit: (action: GardenAction) => void, vibrate = false) {
   paintGarden()
   const button = (id: string) => element<HTMLButtonElement>('#' + id)
   const slider = element<HTMLInputElement>('[type=range]')
   const vibration = element<HTMLInputElement>('#vibrate')
+  vibration.checked = vibrate
   const help = element<HTMLDialogElement>('[aria-labelledby=help-title]')
   const nests = [element<HTMLButtonElement>('.left'), element<HTMLButtonElement>('.right')] as const
   const stump = button('stump')
@@ -90,7 +93,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   const voices = new Choices<Voice>(['whistle', 'buzz'])
   const windows = [button('first'), button('second')] as const
   const woodpecker = element('.woodpecker')
-  let hasWindows = false
+  let asking: Asking = 'nest'
   let onStump = false
   const mixer = element('#mixer')
   const cards = parts.map(part => {
@@ -179,13 +182,13 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('onward').textContent = onward ?? ''
     choose.hidden = !question || paused || muted
     const ready = phase === 'question' && !activity && !paused && !muted
-    element('#windows').hidden = !question || !hasWindows || paused || muted
+    element('#windows').hidden = !question || asking === 'nest' || paused || muted
     windows.forEach((control, index) => {
       control.disabled = !ready
       control.setAttribute('aria-pressed', String(index === selected))
     })
-    choose.disabled = !ready || !heardNest || (hasWindows && selected === undefined)
-    for (const nest of nests) nest.disabled = paused || !!activity || (phase !== 'question' && !muted)
+    choose.disabled = !ready || (asking !== 'window' && !heardNest) || (asking !== 'nest' && selected === undefined)
+    for (const nest of nests) nest.disabled = paused || !!activity || (!muted && (phase !== 'question' || asking === 'window'))
     stump.disabled = paused || ((phase === 'entry' || phase === 'listening') && !muted)
     button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening'
     button('guide').disabled = paused || phase === 'listening'
@@ -202,14 +205,14 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     woodpecker.classList.remove('hopped')
   }
 
-  function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, windows = false) {
+  function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, question: Asking = 'nest') {
     const entering = phase === 'preview' || phase === 'confirmed' || !!conducting
     resetChoice()
     voices.setPair(pair)
     onStump = false
     conducting = undefined
     phase = next
-    hasWindows = windows
+    asking = question
     notice = message
     render()
     if (entering) button('again').focus({ preventScroll: true })
@@ -219,7 +222,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     resetChoice()
     onStump = true
     conducting = undefined
-    hasWindows = false
+    asking = 'nest'
     phase = next
     notice = message
     render()
@@ -229,7 +232,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   function showConcert(message: string, next: 'playing' | 'waiting', controls: NonNullable<typeof conducting>) {
     resetChoice()
     onStump = false
-    hasWindows = false
+    asking = 'nest'
     conducting = controls
     phase = next
     notice = message
@@ -260,7 +263,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
 
   function ask() {
     phase = 'question'
-    caption(hasWindows ? 'Pick a window and a nest.' : 'Which bird sang it back?')
+    caption({ nest: 'Which bird sang it back?', window: 'Which window had the call?', both: 'Pick a window and a nest.' }[asking])
   }
 
   function reveal(position: Position, voice: Voice) {
@@ -330,7 +333,6 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   choose.onclick = () => {
     if (choose.disabled) return
     const answer = voices.confirm()
-    if (!answer) return
     phase = 'feedback'
     render()
     button('again').focus({ preventScroll: true })
@@ -414,10 +416,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
       if (!paused) button('pause-toggle').click()
     },
     // After a master mute the learner can return to the place that was open.
-    previewReady(place?: Place) {
+    previewReady(place?: Place, message = '') {
       firstPreview = false
       onward = place
       phase = 'preview'
+      notice = message
       render()
       button('again').focus({ preventScroll: true })
     },

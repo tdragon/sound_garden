@@ -2,10 +2,11 @@ import type { Cue } from '../audio'
 import { beat } from '../calibration'
 import { firstSlip, sideBySide, softSteps, type Attempt } from '../comparison'
 import type { Interruption } from '../interruption'
+import type { Exercise } from '../review'
 import { scoreTaps } from '../scoring'
 import { beatMs } from '../timing'
 import type { Progress } from './assessment'
-import { firstPattern, freshPattern, halves, openingPattern, type Pattern } from './examples'
+import { firstPattern, freshPattern, halves, openingPattern, reviewPattern, type Pattern } from './examples'
 import { TapLesson, type Bar, type Host, type Phrase, type TapGarden, type TapProgress } from './taps'
 
 export const faster = beatMs(100)
@@ -36,6 +37,7 @@ export function barText(attempt: Attempt) {
 }
 
 export class RhythmLesson extends TapLesson<Pattern> {
+  protected readonly stageName = 'Stage 3'
   private untimed = false
 
   constructor(garden: TapGarden, host: Host, interruption: Interruption,
@@ -45,6 +47,8 @@ export class RhythmLesson extends TapLesson<Pattern> {
 
   protected fresh() { return freshPattern(this.assessment.snapshot().used) }
 
+  protected reviewed({ day }: Exercise) { return reviewPattern(day, this.assessment.snapshot().used) }
+
   protected passes(attempts: Attempt[]) { return attempts.every(barPasses) }
 
   override open(start?: number, count = false) {
@@ -52,10 +56,10 @@ export class RhythmLesson extends TapLesson<Pattern> {
     super.open(start, count)
   }
 
-  override stage(count = false) {
+  protected override start(item: Pattern, count = false, at?: number) {
     // Keep stepwise entry only while timing is unavailable.
     if (!count) this.untimed &&= this.host.correction === undefined
-    super.stage(count)
+    super.start(item, count, at)
   }
 
   override footsteps() {
@@ -108,7 +112,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     cues.push(...this.countIn(interval, 4 * interval), caption(4 * interval, 'Get ready to echo.'))
     respond(8 * interval, interval)
     let end = 12 * interval
-    if (item === this.opening) return { cues, bars, end }
+    if (item === this.opening || item.single) return { cues, bars, end }
 
     // A delayed device still delivers the last echo tap before the faster count-in.
     end += Math.max(0, this.host.correction ?? 0)
@@ -137,7 +141,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
       score: scoreTaps(onsets.map(step => step * beat), taps, beat, 0),
     }]
     this.outcome = 'unscored'
-    this.savePractice()
+    this.record()
     this.feedback()
   }
 
@@ -172,11 +176,11 @@ export class RhythmLesson extends TapLesson<Pattern> {
         garden.result(message, 'Try again', 'Concert')
     }
     const message = text ?? (outcome === 'passed' ? item.halves ? 'You joined both halves.' :
+      item.single ? 'You kept the rhythm and its rests.' :
       'You kept the rhythm and its rests at both speeds.' :
       outcome === 'guided' ? 'We kept the same rhythm and rests.' :
       this.untimed ? 'Your knocks and rests match.' : 'Did we leave the same steps empty? Check Timing to score a rhythm.')
-    garden.result(message, outcome === 'missed' ? 'Two steps at a time' :
-      this.assessment.mastered ? 'Mastered · Play again' : 'Next rhythm', 'Mix', outcome === 'passed')
+    garden.result(message, this.following('Two steps at a time', 'Next rhythm', 'Play again'), 'Mix', outcome === 'passed')
   }
 
   next() {
@@ -184,6 +188,6 @@ export class RhythmLesson extends TapLesson<Pattern> {
       if (this.outcome === 'passed' || this.outcome === 'guided') this.host.go('Concert')
       else this.retry()
     } else if (this.outcome === 'missed') this.start(halves(this.item))
-    else this.stage()
+    else this.proceed()
   }
 }

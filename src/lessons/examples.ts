@@ -1,4 +1,5 @@
 import type { Pair, Position } from '../controls'
+import type { Exercise, ReviewDay } from '../review'
 import type { Voice } from '../sounds'
 
 export interface BirdExample {
@@ -7,6 +8,8 @@ export interface BirdExample {
   target: Voice
   nests: Pair<Voice>
   window?: Position
+  // Only asks which window held a brief call.
+  windowOnly?: boolean
   easier: boolean
 }
 
@@ -36,12 +39,21 @@ export function freshBird(used: readonly string[], random = Math.random): BirdEx
   }
 }
 
+export function reviewBird(day: ReviewDay, used: readonly string[], random = Math.random): BirdExample {
+  const example = freshBird(used, random)
+  if (day === 1) return { ...example, windowOnly: true }
+  const [target, other] = shuffled('whistle', 'husky', random)
+  const pair = { target, nests: shuffled(target, other, random) }
+  return day === 3 ? { ...example, ...pair, window: undefined } : { ...example, ...pair }
+}
+
 export function easierBird(example: BirdExample, random = Math.random): BirdExample {
   const stage = example.window !== undefined
-  const target = stage ? 'whistle' : example.target
+  const target = stage || example.target === 'husky' ? 'whistle' : example.target
   return {
     id: example.id, take: example.take, target, easier: true,
     window: stage ? position(random) : undefined,
+    windowOnly: example.windowOnly,
     nests: shuffled(target, target === 'buzz' ? 'flute' : 'rattle', random),
   }
 }
@@ -51,6 +63,8 @@ export interface Walk {
   bpm: number
   beats: 4 | 8
   practice: boolean
+  // The last four steps are silent instead of fading.
+  silent?: boolean
 }
 
 export interface Pattern {
@@ -58,23 +72,25 @@ export interface Pattern {
   hits: readonly boolean[]
   practice: boolean
   halves: boolean
+  // Echo at 80 bpm only.
+  single?: boolean
 }
 
-// Names repeat only after every one was used, never within the last half of the list.
+// The least heard name comes next, never one from the last half of the list.
 // A repeated name gets a new id: 'walk-72', then 'walk-72/2'.
 function unheard(names: readonly string[], used: readonly string[], random: () => number,
   varied: (name: string, last: string) => boolean = () => true) {
   const heard = used.map(id => id.split('/')[0]!).filter(name => names.includes(name))
-  const round = Math.floor(heard.length / names.length)
-  const avoid = new Set([
-    ...heard.slice(round * names.length), ...round ? heard.slice(-names.length / 2) : [],
-  ])
-  const left = names.filter(name => !avoid.has(name))
+  const times = (name: string) => heard.filter(other => other === name).length
+  const recent = heard.slice(-Math.floor(names.length / 2))
+  const rested = names.filter(name => !recent.includes(name))
+  const least = Math.min(...rested.map(times))
+  const left = rested.filter(name => times(name) === least)
   const last = heard.at(-1)
   const preferred = last === undefined ? left : left.filter(name => varied(name, last))
   const choices = preferred.length ? preferred : left
   const name = choices[Math.floor(random() * choices.length)]!
-  return { name, id: round ? `${name}/${round + 1}` : name }
+  return { name, id: least ? `${name}/${least + 1}` : name }
 }
 
 export const openingWalk: Walk = { bpm: 80, beats: 4, practice: true }
@@ -83,6 +99,14 @@ const walks = Array.from({ length: 25 }, (_, i) => 'walk-' + (72 + i)).filter(na
 
 export function freshWalk(used: readonly string[], random = Math.random): Walk {
   const { name, id } = unheard(walks, used, random, (a, b) => Math.abs(tempo(a) - tempo(b)) >= 6)
+  return { id, bpm: tempo(name), beats: 8, practice: false }
+}
+
+const contrasts = [walks.filter(name => tempo(name) <= 78), walks.filter(name => tempo(name) >= 90)]
+
+export function reviewWalk({ day, step }: Exercise, used: readonly string[], random = Math.random): Walk {
+  if (day !== 7) return { ...freshWalk(used, random), silent: day === 3 }
+  const { name, id } = unheard(contrasts[step]!, used, random)
   return { id, bpm: tempo(name), beats: 8, practice: false }
 }
 
@@ -101,6 +125,15 @@ export function freshPattern(used: readonly string[], random = Math.random): Pat
   if (!used.includes(firstPattern.id!)) return firstPattern
   const { name, id } = unheard(patterns, used, random)
   return { id, hits: hits(name), practice: false, halves: false }
+}
+
+const bars = (...names: string[]) => names.map(bar => 'rhythm-' + bar)
+// The rest moves to a step the first lessons did not use, then two rests sit side by side.
+const reviewBars = { 1: bars('0111', '1110'), 3: bars('0011', '1001', '1100'), 7: patterns }
+
+export function reviewPattern(day: ReviewDay, used: readonly string[], random = Math.random): Pattern {
+  const { name, id } = unheard(reviewBars[day], used, random)
+  return { id, hits: hits(name), practice: false, halves: false, single: day !== 7 }
 }
 
 export function halves(pattern: Pattern): Pattern {

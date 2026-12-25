@@ -22,13 +22,32 @@ export type PartAction =
   | { type: 'part-mute' | 'part-solo' | 'part-select', part: Part }
   | { type: 'try' | 'swap' | 'restore' }
 
-export class Mix {
-  readonly muted = new Set<Part>()
+export interface MixChoices {
+  muted: Part[]
   solo?: Part
-  selected: Part = 'whistle'
-  private swapped = new Set<Part>()
+  selected: Part
+  swapped: Part[]
+}
+
+export class Mix {
+  readonly muted: Set<Part>
+  solo?: Part
+  selected: Part
+  private swapped: Set<Part>
   private trying?: Part
   private next: { swaps: Set<Part>, trying?: Part, restore: boolean } = { swaps: new Set(), restore: false }
+
+  constructor(choices?: MixChoices) {
+    this.muted = new Set(choices?.muted)
+    this.solo = choices?.solo
+    this.selected = choices?.selected ?? 'whistle'
+    this.swapped = new Set(choices?.swapped)
+  }
+
+  // Changes still waiting for a downbeat are left out.
+  snapshot(): MixChoices {
+    return { muted: [...this.muted], solo: this.solo, selected: this.selected, swapped: [...this.swapped] }
+  }
 
   get open() {
     return Object.fromEntries(parts.map(part => [part,
@@ -108,9 +127,12 @@ export function lights(garden: Pick<ConcertGarden, 'beat'>): Cue[] {
 const prompt = 'Pick a creature to conduct.'
 
 export class Mixer {
-  private mix = new Mix()
+  private mix: Mix
 
-  constructor(private garden: ConcertGarden, private conductor: Conductor, private interruption: Interruption) {}
+  constructor(private garden: ConcertGarden, private conductor: Conductor, private interruption: Interruption,
+    private save: (choices: MixChoices) => void, choices?: MixChoices) {
+    this.mix = new Mix(choices)
+  }
 
   // Starts the current mix from beat one. Its choices survive interruptions and other lessons.
   again() {
@@ -125,6 +147,7 @@ export class Mixer {
   private bar(at: number): Cue[] {
     const { garden, conductor, mix } = this
     const { swaps, trying, restore } = mix.advance()
+    if (swaps.size || restore) this.save(mix.snapshot())
     conductor.open(mix.open, at)
     const text = trying ? `Hear the ${trying} try its next pattern. Swap keeps it.` :
       swaps.size ? `New pattern for the ${[...swaps].join(' and ')}.` :
@@ -158,6 +181,7 @@ export class Mixer {
         break
     }
     if (action.type === 'part-mute' || action.type === 'part-solo') conductor.open(mix.open)
+    if (action.type.startsWith('part-')) this.save(mix.snapshot())
     garden.parts(mix)
   }
 }

@@ -1,0 +1,371 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import type { Cue, GardenAudio } from '../src/audio'
+import type { mountGarden } from '../src/garden'
+import { Interruption } from '../src/interruption'
+import { BirdLesson, type BirdProgress } from '../src/lessons/birds'
+import { freshPattern, patterns, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
+import { onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
+import { PulseLesson } from '../src/lessons/pulse'
+import { Reviews, type Schedules, type Stage } from '../src/review'
+import { birdSamples, husky } from '../src/sounds'
+import { at, setup } from './lesson'
+
+// A visit reads the saved schedules on a controlled local date.
+function calendar() {
+  let saved: Schedules = {}
+  let today = new Date(2026, 2, 1, 21, 30)
+  return {
+    get saved() { return saved },
+    visit(day: number, hour = 9) {
+      today = new Date(2026, 2, 1 + day, hour)
+      return new Reviews(schedules => { saved = JSON.parse(JSON.stringify(schedules)) }, saved, () => today)
+    },
+  }
+}
+const due = (reviews: Reviews) => reviews.due && [reviews.due.stage, reviews.due.day]
+
+describe('review dates', () => {
+  it('sets days 1, 3 and 7 from the first completion only, across months and daylight saving', () => {
+    const garden = calendar()
+    garden.visit(27, 23).completed('Stage 1')
+    expect(garden.saved['Stage 1']).toMatchObject({ completed: '2026-03-28', due: ['2026-03-29', '2026-03-31', '2026-04-04'] })
+    garden.visit(28, 0).completed('Stage 1')
+    expect(garden.saved['Stage 1']!.completed).toBe('2026-03-28')
+    expect(due(garden.visit(27, 23))).toBeUndefined()
+    // Minutes after midnight already count as the next day.
+    expect(due(garden.visit(28, 0))).toEqual(['Stage 1', 1])
+  })
+
+  it('passes each round on its day and then has nothing left', () => {
+    const garden = calendar()
+    garden.visit(0).completed('Stage 1')
+    for (const [day, round] of [[1,1], [3,3], [7,7]] as const) {
+      expect(due(garden.visit(day - 1, 23))).toBeUndefined()
+      expect(due(garden.visit(day))).toEqual(['Stage 1', round])
+      expect(garden.visit(day).recalled('Stage 1', true)).toBe(false)
+      expect(due(garden.visit(day, 20))).toBeUndefined()
+    }
+    expect(due(garden.visit(60))).toBeUndefined()
+  })
+
+  it('gives an overdue visit one round and keeps the others for later days', () => {
+    const garden = calendar()
+    garden.visit(0).completed('Stage 3')
+    const rounds = [20, 21, 22].map(day => {
+      const reviews = garden.visit(day)
+      const round = due(reviews)
+      reviews.recalled('Stage 3', true)
+      expect(due(garden.visit(day, 22))).toBeUndefined()
+      return round
+    })
+    expect(rounds).toEqual([['Stage 3',1], ['Stage 3',3], ['Stage 3',7]])
+    expect(due(garden.visit(23))).toBeUndefined()
+  })
+
+  it('brings a missed round back next session and preserves the remaining dates', () => {
+    const garden = calendar()
+    garden.visit(0).completed('Stage 1')
+    garden.visit(1).recalled('Stage 1', false)
+    expect(garden.saved['Stage 1']!.due).toEqual(['2026-03-02', '2026-03-04', '2026-03-08'])
+    expect(due(garden.visit(1, 22))).toBeUndefined()
+    expect(due(garden.visit(2))).toEqual(['Stage 1', 1])
+    garden.visit(2).recalled('Stage 1', true)
+    expect(garden.saved['Stage 1']!.due).toEqual(['2026-03-04', '2026-03-08'])
+    expect(due(garden.visit(3))).toEqual(['Stage 1', 3])
+  })
+
+  it('schedules each stage from its own completion, oldest first', () => {
+    const garden = calendar()
+    garden.visit(0).completed('Stage 1')
+    garden.visit(2).completed('Stage 2')
+    expect(due(garden.visit(4))).toEqual(['Stage 1', 1])
+    garden.visit(4).recalled('Stage 1', true)
+    expect(due(garden.visit(4))).toEqual(['Stage 2', 1])
+  })
+
+  it('continues the second speed after a reload and remembers a miss on the first', () => {
+    const garden = calendar()
+    garden.visit(0).completed('Stage 2')
+    garden.visit(1).recalled('Stage 2', true)
+    garden.visit(3).recalled('Stage 2', true)
+    expect(garden.visit(7).recalled('Stage 2', false)).toBe(true)
+    expect(garden.visit(7, 20).due).toEqual({ stage: 'Stage 2', day: 7, step: 1 })
+    expect(garden.visit(7, 20).recalled('Stage 2', true)).toBe(false)
+    expect(garden.visit(8).due).toEqual({ stage: 'Stage 2', day: 7, step: 0 })
+  })
+})
+
+describe('review examples', () => {
+  it('asks for a brief call, two similar whistles, then both, always with an unheard take', () => {
+    const used = ['bird-0', 'bird-1']
+    const [one, three, seven] = ([1, 3, 7] as const).map(day => reviewBird(day, used, () => 0))
+    expect(one).toMatchObject({ id: 'bird-2', window: 0, windowOnly: true })
+    expect(three!.window).toBeUndefined()
+    expect(seven!.window).toBe(0)
+    for (const example of [three!, seven!]) {
+      expect(example.id).toBe('bird-2')
+      expect([...example.nests].sort()).toEqual(['husky', 'whistle'])
+      expect(example.nests).toContain(example.target)
+    }
+  })
+
+  it('gives the second whistle the same pitch, length and level with only some overtones', () => {
+    const [whistle, buzz] = ['whistle', 'buzz'].map(name => {
+      const file = readFileSync('public/audio/' + name + '.wav')
+      return Float32Array.from(new Int16Array(file.buffer, file.byteOffset + 44, 14400), n => n / 32768)
+    }) as [Float32Array, Float32Array]
+    const tone = (data: Float32Array, hz: number) => {
+      let [x, y] = [0, 0]
+      data.forEach((v, i) => {
+        x += v * Math.cos(2 * Math.PI * hz * i / 24000)
+        y += v * Math.sin(2 * Math.PI * hz * i / 24000)
+      })
+      return Math.hypot(x, y)
+    }
+    const overtones = (data: Float32Array) => Math.hypot(...[2,3,4,5].map(n => tone(data, 523.25 * n))) / tone(data, 523.25)
+    const mixed = husky(whistle, buzz)
+    expect(overtones(mixed)).toBeGreaterThan(5 * overtones(whistle))
+    expect(overtones(mixed)).toBeLessThan(.6 * overtones(buzz))
+    const [a, b] = [whistle, mixed].map(data => birdSamples(data, 24000, 3)) as [Float32Array, Float32Array]
+    expect(a.length).toBe(b.length)
+    const level = (data: Float32Array) => Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length)
+    expect(level(a)).toBeCloseTo(level(b), 4)
+  })
+
+  it('walks at new tempos, through silence, then at two contrasting speeds', () => {
+    const used = ['walk-72', 'walk-90']
+    for (const random of [0, .5, .99]) {
+      const walk = (day: 1 | 3 | 7, step = 0) => reviewWalk({ day, step }, used, () => random)
+      for (const example of [walk(1), walk(3), walk(7), walk(7, 1)]) {
+        expect(used).not.toContain(example.id)
+        expect(example.beats).toBe(8)
+      }
+      expect([walk(1).silent, walk(3).silent]).toEqual([false, true])
+      expect(walk(7, 1).bpm - walk(7).bpm).toBeGreaterThanOrEqual(12)
+    }
+  })
+
+  it('moves the rest, joins two rests, then transfers any new bar', () => {
+    const rests = (hits: readonly boolean[]) => hits.flatMap((hit, i) => hit ? [] : [i])
+    for (const random of [0, .5, .99]) {
+      const used = ['rhythm-1011']
+      const [one, three, seven] = ([1, 3, 7] as const).map(day => reviewPattern(day, used, () => random))
+      expect([[0], [3]]).toContainEqual(rests(one!.hits))
+      const [first, second] = rests(three!.hits)
+      expect(second! - first!).toBe(1)
+      expect([one!.single, three!.single, seven!.single]).toEqual([true, true, false])
+      expect(used).not.toContain(seven!.id)
+    }
+  })
+
+  it('gives every repeated name an id that neither a review nor a stage has used', () => {
+    const used = ['rhythm-1011']
+    for (let i = 0; i < 60; i++) {
+      const random = () => (i * .37) % 1
+      const { id } = i % 3 ? freshPattern(used, random) : reviewPattern(([1, 3, 7] as const)[i / 3 % 3]!, used, random)
+      expect(used).not.toContain(id)
+      used.push(id!)
+    }
+    const early = ['rhythm-1011']
+    early.push(reviewPattern(1, early, () => 0).id!)
+    for (let i = 0; i < 7; i++) early.push(freshPattern(early, () => 0).id!)
+    expect(new Set(early.slice(1))).toEqual(new Set(patterns))
+  })
+})
+
+function birds() {
+  let cues: Cue[] = []
+  const state = { asking: '', result: { text: '', next: '' }, progress: undefined as BirdProgress | undefined }
+  const garden = {
+    showPair(_phase: string, _pair: unknown, _text: string, asking = 'nest') { state.asking = asking },
+    ask() {}, reveal() {}, caption() {},
+    result(text: string, next: string) { state.result = { text, next } },
+    slow: false,
+  } as unknown as ReturnType<typeof mountGarden>
+  const run = setup()
+  const lesson = new BirdLesson(garden, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio),
+    progress => { state.progress = progress }, run.host)
+  function play() {
+    const now = cues
+    for (const cue of now) cue.draw?.()
+    return now.filter(cue => cue.sound)
+  }
+  return { lesson, state, play, recalled: run.recalled, completed: run.completed, places: run.places }
+}
+
+describe('bird reviews', () => {
+  it('starts Stage 1 reviews when the opening pair ends, also with the guide', () => {
+    const run = birds()
+    run.lesson.wake(false)
+    run.lesson.assist()
+    run.play()
+    expect(run.completed).toEqual([])
+    run.lesson.next()
+    run.lesson.assist()
+    run.play()
+    expect(run.completed).toEqual(['Stage 1'])
+  })
+
+  it('finds a brief call by its window alone and saves no mastery trial', () => {
+    const run = birds()
+    run.lesson.recall({ day: 1, step: 0 })
+    expect(run.state.asking).toBe('window')
+    const [call] = run.play()
+    expect(call!.sustain).toBe(250)
+    run.lesson.choose(undefined, call!.at ? 1 : 0)
+    run.play()
+    expect(run.recalled).toEqual([{ stage: 'Stage 1', success: true }])
+    expect(run.state.progress).toMatchObject({ trials: [], used: [expect.stringMatching(/^bird-/)] })
+    expect(run.state.result).toMatchObject({ text: expect.stringMatching(/held silence\.$/), next: 'Stage 1' })
+    run.lesson.next()
+    expect(run.places.at(-1)!.place).toBe('Stage 1')
+  })
+
+  it.each([1, 3, 7] as const)('compares a day %i miss, offers an easier retry and records only the miss', day => {
+    const run = birds()
+    run.lesson.recall({ day, step: 0 })
+    const heard = run.play()
+    const window = day === 3 ? undefined : heard[0]!.at ? 1 : 0
+    // Wrong on purpose: the other window, or neither nest.
+    run.lesson.choose(undefined, window === undefined ? undefined : window ? 0 : 1)
+    expect(run.play().length).toBeGreaterThan(0)
+    expect(run.state.result.next).toBe('Easier retry')
+    run.lesson.next()
+    run.play()
+    run.lesson.assist()
+    run.play()
+    expect(run.state.result.next).toBe('Stage 1')
+    expect(run.recalled).toEqual([{ stage: 'Stage 1', success: false }])
+    expect(run.state.progress!.trials).toEqual([])
+  })
+
+  it('leaves a guided review open and replaces a heard example after an interruption', () => {
+    const run = birds()
+    run.lesson.recall({ day: 7, step: 0 })
+    run.play()
+    run.lesson.restart(true)
+    expect(new Set(run.state.progress!.used).size).toBe(2)
+    expect(run.recalled).toEqual([])
+    run.lesson.assist()
+    run.play()
+    expect(run.recalled).toEqual([{ stage: 'Stage 1', success: false }])
+  })
+})
+
+function walking(correction?: number) {
+  const run = setup(correction)
+  if (correction === undefined) run.state.correction = undefined
+  const lesson = new PulseLesson(run.garden, run.host, run.interruption, run.save)
+  function answer(skip = 0) {
+    const beat = 60000 / Number(run.state.progress!.used.at(-1)!.slice(5, 7))
+    return run.play(Array.from({ length: 8 - skip }, (_, i) => (4 + i) * beat))
+  }
+  return { ...run, lesson, answer }
+}
+
+describe('pulse reviews', () => {
+  it('starts Stage 2 reviews after a completed walk, a guided walk or an unscored one, not after a miss', () => {
+    const scored = walking(0)
+    scored.lesson.open()
+    scored.play([3000, 3750, 4500, 5250])
+    expect(scored.completed).toEqual([])
+    scored.lesson.stage()
+    scored.answer(4)
+    expect(scored.completed).toEqual([])
+    scored.play()
+    scored.lesson.stage()
+    scored.answer()
+    expect(scored.completed as Stage[]).toEqual(['Stage 2'])
+
+    const guided = walking(0)
+    guided.lesson.stage()
+    guided.lesson.assist()
+    guided.play()
+    expect(guided.completed).toEqual(['Stage 2'])
+
+    const unscored = walking()
+    unscored.lesson.stage()
+    unscored.play()
+    expect(unscored.completed).toEqual([])
+    unscored.play()
+    unscored.lesson.stage()
+    unscored.answer()
+    expect(unscored.completed).toEqual(['Stage 2'])
+  })
+
+  it('keeps going through four silent steps on day 3', () => {
+    const run = walking(0)
+    run.lesson.recall({ day: 3, step: 0 })
+    expect(run.answer().filter(cue => cue.sound === 'step')).toHaveLength(8)
+    expect(run.recalled).toEqual([{ stage: 'Stage 2', success: true }])
+    expect(run.state.progress!.trials).toEqual([])
+  })
+
+  it('goes from the first speed to the second and from a miss to the easier walk', () => {
+    const run = walking(0)
+    run.state.more = true
+    run.lesson.recall({ day: 7, step: 0 })
+    run.answer(3)
+    run.play()
+    expect(run.state.result.next).toBe('Easier walk')
+    run.lesson.next()
+    run.play([4, 5, 6, 7].map(step => step * 60000 / 70))
+    expect(run.recalled).toEqual([{ stage: 'Stage 2', success: false }])
+    expect(run.state.result.next).toBe('Next walk')
+    run.lesson.next()
+    expect(run.places.at(-1)!.place).toBe('Review')
+  })
+
+  it('does not finish a round nobody tapped when timing is unavailable, and records no miss when somebody did', () => {
+    const run = walking()
+    run.lesson.recall({ day: 1, step: 0 })
+    run.play()
+    run.play()
+    expect(run.recalled).toEqual([])
+    expect(run.state.result.next).toBe('Try again')
+    run.lesson.next()
+    expect(new Set(run.state.progress!.used).size).toBe(2)
+    run.answer()
+    expect(run.recalled).toEqual([{ stage: 'Stage 2', success: true }])
+  })
+})
+
+describe('rhythm reviews', () => {
+  const steps = (id: string) => onsetsOf([...id.slice(7, 11)].map(step => step === '1'))
+
+  it('echoes the moved rest once at 80 bpm and carries the day 7 bar to 100 bpm without a new model', () => {
+    const run = setup(0)
+    const lesson = new RhythmLesson(run.garden, run.host, run.interruption, run.save)
+    lesson.recall({ day: 1, step: 0 })
+    const one = steps(run.state.progress!.used[0]!)
+    const heard = run.play(one.map(step => 6000 + step * 750))
+    expect(at(heard, 'step')).toHaveLength(12)
+    expect(run.state.result).toMatchObject({ text: 'You kept the rhythm and its rests.', next: 'Stage 3' })
+
+    lesson.recall({ day: 7, step: 0 })
+    const seven = steps(run.state.progress!.used[1]!)
+    const both = run.play([...seven.map(step => 6000 + step * 750), ...seven.map(step => 11400 + step * 600)])
+    expect(at(both, 'knock')).toEqual(seven.map(step => step * 750))
+    expect(run.recalled).toEqual([{ stage: 'Stage 3', success: true }, { stage: 'Stage 3', success: true }])
+    expect(run.state.progress!.trials).toEqual([])
+    expect(run.completed).toEqual([])
+  })
+
+  it('offers two steps at a time after a miss and accepts stepwise entry without timing', () => {
+    const run = setup(0)
+    const lesson = new RhythmLesson(run.garden, run.host, run.interruption, run.save)
+    lesson.recall({ day: 3, step: 0 })
+    run.play()
+    run.play()
+    expect(run.state.result.next).toBe('Two steps at a time')
+    expect(run.recalled).toEqual([{ stage: 'Stage 3', success: false }])
+
+    run.state.correction = undefined
+    lesson.recall({ day: 3, step: 0 })
+    lesson.stepwise()
+    run.play()
+    run.state.enter!([true, false, false, true])
+    expect(run.recalled.at(-1)).toEqual({ stage: 'Stage 3', success: true })
+  })
+})
