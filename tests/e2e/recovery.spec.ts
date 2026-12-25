@@ -160,6 +160,38 @@ for (const player of players) {
       expect((await saved(page)).rhythm!.trials).toEqual(rhythm!.trials)
     })
 
+    test('the unstable delay of the playtest guide neither pauses nor scores while timing is unavailable', async ({ page }) => {
+      await returning(page, player, 'Stage 3')
+      // A pass without taps leaves timing uncertain.
+      await player.press(page.locator('#timing'))
+      await page.selectOption('#input-route', player.input)
+      await player.press(page.locator('#calibrate'))
+      await run(page, 18_400)
+      await expect(page.locator('#timing-status')).toHaveText(/^The timing varied\..*or play untimed\.$/)
+      await leaveTiming(page, player)
+
+      await page.evaluate(guideScript('Variable delay'))
+      const reported = () => page.evaluate(() => AudioContext.prototype.outputLatency)
+      expect(await reported()).toBe(.03)
+      await run(page, 2000)
+      expect(await reported()).toBe(.18)
+
+      const before = (await saved(page)).rhythm!
+      await player.press(named(page, 'Stage 3'))
+      await run(page, 2100)
+      await expect(caption(page)).not.toHaveText('Garden paused')
+      await echoRound(page, player, { lead: -2100 })
+      await expect(caption(page)).not.toHaveText('Garden paused')
+      await run(page, 9000)
+      await expect(caption(page)).toHaveText('Did we leave the same steps empty? Check Timing to score a rhythm.')
+      await expect(page.locator('#next')).toHaveText('Next rhythm')
+      const after = (await saved(page)).rhythm!
+      expect(after.used).toHaveLength(before.used.length + 1)
+      expect(after.trials).toEqual(before.trials)
+      await player.press(page.locator('#timing'))
+      await expect(page.locator('#timing-status')).toHaveText(/Two consistent checks are needed\.$/)
+    })
+
     test('an unstable clock stops scoring and leaves untimed entry without a verdict', async ({ page }) => {
       await returning(page, player, 'Stage 3')
       await calibrate(page, player)

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { freshPattern, patterns } from '../src/lessons/examples'
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const section = (text: string, heading: string) => text.split(`\n${heading}\n`)[1]?.split(/^#{2,3} /m)[0] ?? ''
@@ -104,6 +105,31 @@ describe('playtest materials', () => {
     const diagnostics = tables(section(results, '## Timing diagnostics'))[0]!
     expect(diagnostics.slice(1).map(row => row[0])).toEqual(
       ['touch / speakers', 'touch / Bluetooth', 'keyboard / speakers', 'keyboard / Bluetooth'])
+  })
+
+  it('covers unavailable timing, a pause after the switch and reused patterns', () => {
+    const [available, unavailable] = section(guide, '### Separate practice round')
+      .split('\nWhen timing is available:\n')[1]!.split('\nWhen timing is unavailable:\n') as [string, string]
+    expect(available).toContain('Expect “Garden paused”')
+    expect(unavailable).toContain('Expect no pause')
+    expect(unavailable).toContain('without a pass or a miss')
+    expect(unavailable).toContain('“none, timing unavailable”')
+    const main = read('src/main.ts')
+    for (const message of ['The timing varied.', 'One more consistent check', 'Two consistent checks are needed.']) {
+      expect(guide).toContain(`“${message}”`)
+      expect(main).toContain(message)
+    }
+
+    const second = section(guide, '### Second setup')
+    expect(second).toContain('Garden paused')
+    expect(second.indexOf('Press **Resume**')).toBeGreaterThan(second.indexOf('Garden paused'))
+    expect(second.indexOf('**Calibrate**')).toBeGreaterThan(second.indexOf('Press **Resume**'))
+
+    const used = ['rhythm-1011', ...patterns]
+    expect(freshPattern(used, () => 0).id).toMatch(/\/2$/)
+    const fresh = section(guide, '## Decide on changes')
+    expect(fresh).toContain('An ending such as `/2` marks a reused pattern. Do not record that round as a fresh first attempt.')
+    expect(fresh).toContain('`detail.used`')
   })
 
   it('leaves every result field blank', () => {

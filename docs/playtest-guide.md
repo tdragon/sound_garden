@@ -82,7 +82,7 @@ Before any reload, run `copy(JSON.stringify(playtest, null, 2))` and save the te
 ### Second setup
 
 1. Switch both the input and the output to the second setup in the table. Do not reload the page.
-2. Open **Timing**, pick the new input and output and press **Calibrate** again.
+2. If the garden pauses by itself after the switch, the caption reads Garden paused and **Timing** is hidden. Press **Resume**, and **Timing** opens by itself. Otherwise open **Timing**. Pick the new input and output there and press **Calibrate**.
 3. Press **Next rhythm** for a short new echo. Record the first attempt.
 4. Ask the fairness question again: “How fair did the rhythm feedback feel, from 1 (very unfair) to 5 (very fair)? What made you choose that?”
 5. Press **Mix**. Observe whether the participant solos, restores and swaps without help.
@@ -100,11 +100,23 @@ Do this after both fairness answers, so the disturbances do not change them. Kee
 
 #### Unstable delay
 
-1. Paste the block below into the console and close it. It makes the browser report a delay that jumps by 150 ms every two seconds. The sound itself does not move.
-2. Press **Next rhythm**, or **Two steps at a time** after a miss. Expect “Garden paused” within a few seconds.
-3. Press **Resume**. **Timing** opens and asks for a new check. Press **Back to garden**.
-4. Expect a count-in and a fresh start. Let the round finish. The result must not call it a pass or a miss.
-5. Save the recorder text, then reload the page to end the simulation.
+1. Open **Timing**, read its message and press **Back to garden**. Timing is unavailable if the message starts with “The timing varied.” or “One more consistent check”. Otherwise follow the steps for available timing.
+2. Paste the block below into the console. It makes the browser report a delay that jumps by 150 ms every two seconds. The sound itself does not move.
+3. Enter `AudioContext.prototype.outputLatency` in the console a few times over several seconds. The simulation is active when both 0.03 and 0.18 appear. Without it the console shows an error. Close the console.
+
+When timing is available:
+
+1. Press **Next rhythm**, or **Two steps at a time** after a miss. Expect “Garden paused” within a few seconds.
+2. Press **Resume**. **Timing** opens and asks for a new check. Press **Back to garden**.
+3. Expect a count-in and a fresh start. Let the round finish. The result must not call it a pass or a miss.
+
+When timing is unavailable:
+
+1. Press **Next rhythm**. Expect no pause and no new count-in after a jump. The round plays on and must end without a pass or a miss.
+2. Open **Timing** again. The message now ends with “Two consistent checks are needed.”, because the garden noticed the changing delay. If it already ended that way before the round, rely on the console check.
+3. In the interruption and variable delay table of the observation sheet, write “none, timing unavailable” as the verdict.
+
+In both cases, save the recorder text, then reload the page to end the simulation.
 
 ### Variable delay
 
@@ -151,4 +163,6 @@ If someone does not come, write absent. An absence is not a failed review, and u
 
 Break down errors by setup before changing lesson difficulty. If two or more people lose timing on Bluetooth alone, retest route calibration and fallback first. Repeat affected tasks with fresh examples after changes. These are decision thresholds for a small pilot, not measured outcomes.
 
-A fresh example is a recording or pattern that the participant's browser has not used. **Next pair**, **Next walk** and **Next rhythm** pick one. **Again** does not.
+A fresh example is a recording or pattern that the participant's browser has not used. **Next pair** always picks one. **Next walk** and **Next rhythm** pick one while any are left. **Again** does not.
+
+Patterns can run out in repeat rounds, because **Stage 3** has only eight. The garden then brings back an old one with an ending on its id, such as `rhythm-0110/2`. To check a round, find the latest `rhythm` record in the recorder text: the last id in `detail.used` belongs to that round. An ending such as `/2` marks a reused pattern. Do not record that round as a fresh first attempt. Walks work the same way in the `pulse` records.
