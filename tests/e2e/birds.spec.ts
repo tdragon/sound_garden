@@ -19,7 +19,7 @@ async function advance(page: Page, ms: number) {
 const progress = (page: Page) => page.evaluate(() => window.birds)
 const calls = (page: Page) => page.evaluate(() => window.calls)
 
-async function wake(page: Page, draws = [0,.9]) {
+async function wake(page: Page, draws = [0,0,.9,0]) {
   const start = new Date('2026-03-01T10:00:00Z')
   await page.clock.install({ time: start })
   await page.addInitScript(() => {
@@ -59,7 +59,7 @@ async function wake(page: Page, draws = [0,.9]) {
 }
 
 async function stage(page: Page) {
-  await wake(page, [0, .9, 0, 0, .9, 0])
+  await wake(page, [0, 0, .9, 0, 0, 0, .9, 0])
   for (let i = 0; i < 2; i++) {
     await page.click('#assist')
     await advance(page, 5400)
@@ -105,17 +105,20 @@ test('birds wait for both replies, stay neutral and shuffle keyboard auditions b
   await expect(page.locator('.left .hatchling')).toBeVisible()
   await page.click('#next')
   await advance(page, 5400)
-  expect((await calls(page)).slice(-4).map(c => c.buffer)).toEqual([buzz,buzz,whistle,buzz])
+  // The second round sings both voices on another note.
+  const second = (await calls(page)).slice(-4).map(c => c.buffer)
+  expect(second).toEqual([second[0],second[0],second[2],second[0]])
+  expect(new Set([whistle,buzz,...second]).size).toBe(4)
   expect(await appearance()).toEqual(waiting)
   await page.keyboard.press('2')
-  expect((await calls(page)).at(-1)?.buffer).toBe(buzz)
+  expect((await calls(page)).at(-1)?.buffer).toBe(second[0])
   await page.click('#choose')
   await advance(page, 900)
   await expect(caption).toContainText('timbre')
 })
 
 test('birds compare a miss in order, keep nests closed through retries and demonstrate the match', async ({ page }) => {
-  await wake(page, [0,.9,0])
+  await wake(page, [0,0,.9,0])
   await advance(page, 5400)
   const [target,,,other] = await calls(page)
   for (const key of ['2','1']) {

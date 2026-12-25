@@ -5,10 +5,19 @@ export type Sound = Sample | Voice | 'low buzz' | { voice: Voice, take: number }
 
 export function callLength(take = 0) { return 600 - 25 * (take % 5) }
 
+// Semitones from the recorded C5. Neighbours in this order are at least 3 semitones apart.
+const notes = [
+  { name: 'D', semitones: -10 }, { name: 'G', semitones: -5 }, { name: 'E', semitones: -8 },
+  { name: 'A', semitones: -3 }, { name: 'C', semitones: 0 },
+] as const
+
+// Moves on one more note every five takes, so 25 takes hold every pair of note and length.
+export function noteOf(take: number) { return notes[(take + Math.floor(take / 5)) % 5]! }
+
 // Edit the same way on both sides of a comparison. The take changes the
 // recording's pitch and length, never the playback rate of the audio clock.
 export function birdSamples(source: Float32Array, rate: number, take: number) {
-  return retuned(source, rate, .7 + .3 * ((take * .618034) % 1), callLength(take))
+  return retuned(source, rate, 2 ** (noteOf(take).semitones / 12), callLength(take))
 }
 
 // The concert buzz sits a fourth below the whistle.
@@ -49,8 +58,8 @@ export function sustainLoop(data: Float32Array, rate: number) {
   const from = Math.round(.2 * rate)
   let best = { start: from, end: Math.round(.4 * rate) }
   let least = Infinity
-  // Every call repeats within 3 ms, so each phase of its wave is tried as a start.
-  for (let start = from; start < from + .003 * rate; start++) {
+  // The lowest call, D4, repeats every 3.4 ms, so each phase of its wave is tried as a start.
+  for (let start = from; start < from + .0035 * rate; start++) {
     for (let end = Math.round(.35 * rate); end < .45 * rate; end++) {
       let difference = width * (data[start]! - data[end - 1]!) ** 2
       for (let i = -width; i < width && difference < least; i += hop) {

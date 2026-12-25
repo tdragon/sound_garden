@@ -5,9 +5,9 @@ import type { mountGarden } from '../garden'
 import type { Interruption } from '../interruption'
 import { label } from '../map'
 import type { Exercise, Round } from '../review'
-import { callLength, type Voice } from '../sounds'
+import { callLength, noteOf, type Voice } from '../sounds'
 import { Assessment, reviewNote, type Progress, type Trial } from './assessment'
-import { easierBird, freshBird, reviewBird, visitor, type BirdExample, type BirdStep } from './examples'
+import { easierBird, freshBird, lastTake, reviewBird, visitor, type BirdExample, type BirdStep } from './examples'
 import type { Host } from './taps'
 
 type Garden = ReturnType<typeof mountGarden>
@@ -17,7 +17,7 @@ const brief = 250
 
 export function call(example: BirdExample, voice: Voice, at = 0): Cue {
   const { take, windowOnly, easier } = example
-  const sound = take === undefined || voice === 'rattle' ? voice : { voice, take }
+  const sound = voice === 'rattle' ? voice : { voice, take }
   const sustain = voice === 'rattle' ? undefined : windowOnly && !easier ? brief : callLength(take)
   return { at, sound, sustain }
 }
@@ -54,10 +54,14 @@ const sounds: Record<Voice, string> = {
 }
 const ordinal = ['first', 'second'] as const
 
-// The rattle has no pitch to compare.
-export function difference({ target, nests }: BirdExample, named = true) {
+// Only the call has a note when the other bird is a rattle.
+export function difference({ take, target, nests, windowOnly }: BirdExample, named = true) {
+  const { name } = noteOf(take)
+  if (windowOnly) return `The bird sang ${name}.`
   const other = nests[0] === target ? nests[1] : nests[0]
-  return `${nests.includes('rattle') ? 'Different' : 'Same note, different'} voices${named ? ' (timbre)' : ''}: the call is ${sounds[target]}, the other bird ${sounds[other]}.`
+  const voices = other === 'rattle' ? `The call was ${sounds[target]} on ${name}, the other bird ${sounds[other]}.` :
+    `Both birds sang ${name}. The call was ${sounds[target]}, the other bird ${sounds[other]}.`
+  return named ? `${voices} That difference is called timbre.` : voices
 }
 
 // Names the part of an answer that was wrong.
@@ -110,6 +114,8 @@ export class BirdLesson {
   private response?: { voice: Voice, correct: boolean, mistake?: string }
   private step: BirdStep = 1
   private round?: Round
+  // The take of the round heard last.
+  private last?: number
 
   constructor(
     private garden: Garden, private play: Play, private interruption: Interruption,
@@ -117,6 +123,7 @@ export class BirdLesson {
     progress?: Progress,
   ) {
     this.assessment = new Assessment(6, 5, progress)
+    this.last = lastTake(progress?.used)
   }
 
   get count() { return this.assessment.count }
@@ -127,18 +134,18 @@ export class BirdLesson {
 
   wake(count: boolean) {
     this.round = undefined
-    this.start(visitor('whistle'), count)
+    this.start(visitor('whistle', Math.random, this.last), count)
   }
 
   stage(count = false) {
     this.round = undefined
     const { used, trials } = this.assessment.snapshot()
-    this.start(freshBird(used, Math.random, stepOf(trials)), count)
+    this.start(freshBird(used, Math.random, stepOf(trials), this.last), count)
   }
 
   recall(exercise: Exercise, count = false) {
     this.round = { exercise, answered: false, more: false, helped: this.garden.slow }
-    this.start(reviewBird(exercise.day, this.assessment.snapshot().used), count)
+    this.start(reviewBird(exercise.day, this.assessment.snapshot().used, Math.random, this.last), count)
   }
 
   // Only the first response of a review counts for it.
@@ -152,7 +159,7 @@ export class BirdLesson {
   next() {
     if (this.response && !this.response.correct) this.start(easierBird(this.example))
     else if (this.round) this.host.go(this.round.more ? 'Review' : 'Stage 1')
-    else if (this.example.id === 'whistle') this.start(visitor('buzz'))
+    else if (this.example.id === 'whistle') this.start(visitor('buzz', Math.random, this.last))
     else if (this.example.id === 'buzz') this.host.go('Walk')
     else this.stage()
   }
@@ -179,8 +186,8 @@ export class BirdLesson {
     if (fresh && !this.response && !easier) {
       if (this.round) return this.recall(this.round.exercise, true)
       if (window !== undefined) return this.stage(true)
-      // Keep the scripted voice. Every fifth take lasts as long as the original call.
-      return this.start({ ...visitor(id === 'whistle' ? 'whistle' : 'buzz'), take: (this.example.take ?? 0) + 5 }, true)
+      // Keep the scripted voice.
+      return this.start(visitor(id === 'whistle' ? 'whistle' : 'buzz', Math.random, this.last), true)
     }
     this.present(true)
   }
@@ -245,13 +252,16 @@ export class BirdLesson {
       cues = listen(example, garden.caption)
       cues.at(-1)!.draw = garden.ask
     }
-    // An empty first window already tells the learner where the call is.
-    const first = cues[0]!
-    const draw = first.draw
-    first.draw = () => {
-      this.interruption.heardTarget()
-      draw?.()
+    const mark = (cue: Cue, heard: () => void) => {
+      const { draw } = cue
+      cue.draw = () => {
+        heard()
+        draw?.()
+      }
     }
+    // An empty first window already tells the learner where the call is.
+    mark(cues[0]!, () => this.interruption.heardTarget())
+    mark(cues.find(cue => cue.sound)!, () => { this.last = example.take })
     this.play(cues, count, preserveCount)
   }
 
@@ -267,14 +277,15 @@ export class BirdLesson {
       }
     }
     const { round, response, assessment } = this
-    const voices = example.windowOnly ? undefined : difference(example, example.window !== undefined || !!round)
-    if (example.window === undefined && !round) {
+    const opening = example.window === undefined && !round
+    const voices = difference(example, !opening || (success && example.id === 'buzz'))
+    if (opening) {
       if (!success) garden.result(`${response!.mistake} ${voices}`, 'Easier retry')
       else if (example.id === 'whistle') garden.result(`That bird sang it back! ${voices}`, 'Next pair')
       else {
         this.host.completed('Stage 1')
         this.host.played('Birds')
-        garden.result(`${voices} That difference is called timbre.`, 'Walk with the beetle', 'Stage 1')
+        garden.result(voices, 'Walk with the beetle', 'Stage 1')
       }
       return
     }

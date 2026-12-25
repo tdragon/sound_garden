@@ -16,7 +16,7 @@ When the learner taps Wake the birds and then Start on the instruction, the guid
 
 “Now listen to the left bird, then the right.” The two birds take turns replying automatically, one call each with a beat between them. One copies the whistle exactly and the other gives a breathy buzz at the same pitch, length and loudness. Randomize which goes first. Keep both nests still. After both replies ask “Which bird sang it back?” Tap a nest to hear it again and press Choose to commit. On a match, the bird emerges and echoes the call. Shuffle the nests. This time the visitor buzzes twice in the same rhythm. Let both birds reply in turn, then ask the same question.
 
-On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. Say what was wrong and wait. “Easier retry” brings two voices that sound farther apart. Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, “Same high sound, different voices. That difference is called timbre.”
+On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. Say what was wrong and wait. “Easier retry” brings two voices that sound farther apart. Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, name the note and both voices of the round, for example “Both birds sang G. The call was a rough buzz, the other bird a clear whistle. That difference is called timbre.”
 
 ### 45-75 seconds
 
@@ -61,7 +61,9 @@ For every stage, count only the first unassisted response to each unfamiliar exa
 
 ### Stage 1. Find the bird: sound, silence and timbre
 
-**Mini-game:** Listen through two equal windows. Pick which contained a call, then find its maker among two auditionable nests. Try a flute-like chirp in the second window and a raspy decoy matched in pitch and duration. Name silence and timbre after the comparison.
+**Mini-game:** Listen through two equal windows. Pick which contained a call, then find its maker among two auditionable nests. Try a flute-like chirp in the second window and a raspy decoy matched in pitch and duration. Name silence, the note and timbre after the comparison.
+
+**Notes:** Every round here, in Meet the birds and in the Stage 1 reviews sings one of five notes: D4, E4, G4, A4 or C5 (equal temperament, A4 = 440 Hz). A new round is at least 3 semitones from the last round heard, also after a move between these activities. After a reload it is at least 3 semitones from the last saved example. Both pitched birds share the note, and Again, Slower, the comparison and the easier retry keep it. Nothing names the note before the answer or the end of Play with me. The result then says “Both birds sang G.” With a rattle, which has no pitch, it says “The call was a clear whistle on G, the other bird a dry rattle.” When only one bird calls, it says “The bird sang G.”
 
 **Steps:** The two voices get closer as the player succeeds. Either bird can be right, and pitch, length and loudness stay matched.
 

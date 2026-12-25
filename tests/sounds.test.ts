@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { GardenAudio } from '../src/audio'
-import { birdSamples, faintShare, husky, type Sound } from '../src/sounds'
+import { birdSamples, callLength, faintShare, husky, noteOf, type Sound } from '../src/sounds'
 
 function recording(name: string) {
   const wav = readFileSync(new URL(`../public/audio/${name}.wav`, import.meta.url))
@@ -48,6 +48,7 @@ function amplitude(samples: Int16Array, hz: number) {
   })
   return Math.hypot(real, imaginary)
 }
+const takes = Array.from({ length: 60 }, (_, take) => take)
 
 it('matches the whistle pitch, duration and RMS without a strong lower octave', () => {
   const whistle = recording('whistle')
@@ -67,7 +68,7 @@ it('makes the fainter husky voice closer to the whistle at the same pitch, lengt
   const [whistle, buzz] = ['whistle', 'buzz'].map(name =>
     Float32Array.from(recording(name).samples, value => value / 32768)) as [Float32Array, Float32Array]
   const rms = (data: Float32Array) => Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length)
-  for (const take of [0, 7, 23]) {
+  for (const take of takes) {
     const [clear, strong, faint] = [whistle, husky(whistle, buzz), husky(whistle, buzz, faintShare)]
       .map(data => birdSamples(data, 24000, take)) as [Float32Array, Float32Array, Float32Array]
     const apart = (data: Float32Array) => rms(data.map((value, i) => value - clear[i]!))
@@ -82,9 +83,25 @@ it('makes the fainter husky voice closer to the whistle at the same pitch, lengt
   }
 })
 
+it('sings five real notes, each at every length and with the same pitch, length and level in every voice', () => {
+  const hertz = { D: 293.66, E: 329.63, G: 392, A: 440, C: 523.25 }
+  const pairs = takes.map(take => `${noteOf(take).name} ${callLength(take)}`)
+  expect(new Set(pairs).size).toBe(25)
+  expect(new Set(takes.map(take => noteOf(take).name))).toEqual(new Set(Object.keys(hertz)))
+  const [whistle, flute, buzz] = ['whistle', 'flute', 'buzz'].map(name =>
+    Float32Array.from(recording(name).samples, value => value / 32768)) as [Float32Array, Float32Array, Float32Array]
+  for (const take of takes.slice(0, 25)) {
+    for (const voice of [whistle, flute, buzz, husky(whistle, buzz), husky(whistle, buzz, faintShare)]) {
+      const data = birdSamples(voice, 24000, take)
+      expect(Math.abs(fundamental(Int16Array.from(data, value => value * 32767)) / hertz[noteOf(take).name] - 1)).toBeLessThan(.01)
+      expect(data.length).toBe(24 * callLength(take))
+      expect(Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length)).toBeCloseTo(.14, 4)
+    }
+  }
+})
+
 const steps = (data: Float32Array) => Array.from(data.subarray(1), (value, i) => Math.abs(value - data[i]!))
 const usual = (data: Float32Array) => steps(data).sort((a, b) => a - b)[data.length >> 1]!
-const takes = Array.from({ length: 60 }, (_, take) => take)
 
 it('has no sudden jump in the flute or its edited takes', () => {
   const flute = Float32Array.from(recording('flute').samples, value => value / 32768)

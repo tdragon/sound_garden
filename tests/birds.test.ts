@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { Assessment } from '../src/lessons/assessment'
 import { BirdLesson, comparison, listen, matches, stepOf, type BirdProgress } from '../src/lessons/birds'
 import { easierBird, freshBird, visitor } from '../src/lessons/examples'
-import { birdSamples, type Voice } from '../src/sounds'
+import { birdSamples, noteOf, type Voice } from '../src/sounds'
 
 function sequence(...draws: number[]) {
   return () => draws.shift() ?? 0
@@ -14,18 +14,25 @@ function sequence(...draws: number[]) {
 
 const ignoreCaption = () => {}
 const audible = (cues: Cue[]) => cues.filter(cue => cue.sound).map(cue => [cue.at, cue.sound])
+const takeOf = (cue?: Cue) => {
+  if (typeof cue?.sound !== 'object') throw new Error('No pitched call')
+  return cue.sound.take
+}
 
 describe('bird calls', () => {
   it.each(['whistle', 'buzz'] as const)('plays %s twice, both nests in order, and the easier contrast after a miss', target => {
     const example = visitor(target, () => .8)
+    const { take } = example
+    expect(take % 5).toBe(0)
+    const sung = (voice: Voice) => voice === 'rattle' ? voice : { voice, take }
     const decoy = target === 'whistle' ? 'buzz' : 'whistle'
     const cues = listen(example, ignoreCaption)
-    expect(audible(cues)).toEqual([[0,target], [1500,target], [3000,decoy], [4500,target]])
+    expect(audible(cues)).toEqual([[0,sung(target)], [1500,sung(target)], [3000,sung(decoy)], [4500,sung(target)]])
     expect(cues.at(-1)?.at).toBe(5250)
-    expect(audible(comparison(example, decoy, ignoreCaption))).toEqual([[0,target], [1125,decoy]])
+    expect(audible(comparison(example, decoy, ignoreCaption))).toEqual([[0,sung(target)], [1125,sung(decoy)]])
     const retry = easierBird(example, () => 0)
     const other = target === 'whistle' ? 'rattle' : 'flute'
-    expect(audible(listen(retry, ignoreCaption))).toEqual([[0,target], [2250,target], [4500,target], [6750,other]])
+    expect(audible(listen(retry, ignoreCaption))).toEqual([[0,sung(target)], [2250,sung(target)], [4500,sung(target)], [6750,sung(other)]])
     expect(easierBird(retry, () => .8).nests).toEqual([other, target])
   })
 
@@ -72,8 +79,8 @@ describe('bird calls', () => {
       expect(clear.length).toBe(raspy.length)
       const periods = [clear, raspy].map(data => {
         expect(Math.sqrt(data.reduce((sum, v) => sum + v*v, 0) / data.length)).toBeCloseTo(.14, 4)
-        const correlation = Array.from({ length: 34 }, (_, lag) =>
-          data.slice(0, -70).reduce((sum, v, j) => sum + v * data[j + 35 + lag]!, 0))
+        const correlation = Array.from({ length: 60 }, (_, lag) =>
+          data.slice(0, -95).reduce((sum, v, j) => sum + v * data[j + 35 + lag]!, 0))
         return correlation.indexOf(Math.max(...correlation))
       })
       expect(Math.abs(periods[0]! - periods[1]!)).toBeLessThanOrEqual(1)
@@ -125,7 +132,7 @@ describe('bird results', () => {
   }
 
   it('says Right or Not quite at once and names the wrong part and both voices', () => {
-    const voices = /Same note, different voices \(timbre\): the call is a (rough buzz|soft flute|clear whistle), the other bird a (rough buzz|soft flute|clear whistle)\.$/
+    const voices = / Both birds sang [DEGAC]\. The call was a (rough buzz|soft flute|clear whistle), the other bird a (rough buzz|soft flute|clear whistle)\. That difference is called timbre\.$/
     for (const [voice, window, verdict, part] of [
       [true, true, 'Right', /^The (first|second) window held silence\./],
       [true, false, 'Not quite', /^The bird was right, the window was wrong\. The call was in the (first|second) window\./],
@@ -141,12 +148,17 @@ describe('bird results', () => {
 
   it('keeps the opening miss on screen and has no count there', () => {
     const run = stage(undefined, lesson => lesson.wake(false))
-    run.play()
+    const { name } = noteOf(takeOf(run.play()[0]))
     run.lesson.choose(run.state.nests[0] === 'whistle' ? 1 : 0)
     expect(run.state.verdict).toBe('Not quite')
     run.play()
     expect(run.state).toMatchObject({ next: 'Easier retry', count: '', result:
-      "The bird's voice was wrong. Same note, different voices: the call is a clear whistle, the other bird a rough buzz." })
+      `The bird's voice was wrong. Both birds sang ${name}. The call was a clear whistle, the other bird a rough buzz.` })
+    run.lesson.next()
+    run.play()
+    run.lesson.choose(run.state.nests[0] === 'whistle' ? 0 : 1)
+    run.play()
+    expect(run.state.result).toBe(`That bird sang it back! The call was a clear whistle on ${name}, the other bird a dry rattle.`)
   })
 
   it('moves two steps up after two right answers in a row each, down after a miss, and not for help or reviews', () => {
@@ -217,19 +229,20 @@ describe('bird results', () => {
     }
   })
 
-  it('claims the same pitch for pitched voices only, not for the rattle', () => {
+  it('claims a shared note for pitched voices only, not for the rattle', () => {
     const { lesson, state, play } = stage()
     // A choice without a window is a miss, so an easier retry follows.
     lesson.choose()
     play()
     expect(state.nests).not.toContain('rattle')
-    expect(state.result).toMatch(/Same note, different voices \(timbre\)/)
+    expect(state.result).toMatch(/Both birds sang [DEGAC]\..* timbre\.$/)
     for (const position of [0, 1] as const) {
       lesson.next()
       lesson.choose(position)
       play()
       expect(state.nests).toContain('rattle')
-      expect(state.result).toMatch(/Different voices \(timbre\): the call is a clear whistle, the other bird a dry rattle\.$/)
+      expect(state.result).toMatch(/The call was a clear whistle on [DEGAC], the other bird a dry rattle\. That difference is called timbre\.$/)
+      expect(state.result).not.toMatch(/Both birds/)
     }
   })
 
@@ -245,6 +258,176 @@ describe('bird results', () => {
     chosen.lesson.choose(0, 0)
     chosen.play()
     expect(chosen.captions).toContain('Your bird, then the visitor.')
+  })
+})
+
+describe('notes from round to round', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  function open(progress?: BirdProgress) {
+    let cues: Cue[] = []
+    const said: string[] = []
+    let saved = progress
+    const garden = {
+      showPair(_phase: string, _nests: Voice[], text: string) { said.push(text) },
+      caption(text: string) { said.push(text) },
+      ask() {}, reveal() {}, verdict() {}, result(text: string) { said.push(text) }, slow: false,
+    } as unknown as ReturnType<typeof mountGarden>
+    const interruption = new Interruption({ pause() {} } as GardenAudio)
+    const lesson = new BirdLesson(garden, next => { cues = next }, interruption,
+      next => { saved = JSON.parse(JSON.stringify(next)) }, { go() {}, completed() {}, recalled: () => false, played() {} }, progress)
+    // Runs the phrase up to a time and returns the one take that all its pitched calls share.
+    const play = (until = Infinity) => {
+      const now = cues.filter(cue => cue.at <= until)
+      for (const cue of now) cue.draw?.()
+      const takes = new Set(now.filter(cue => typeof cue.sound === 'object').map(takeOf))
+      expect(takes.size).toBeLessThanOrEqual(1)
+      return [...takes][0]
+    }
+    const interrupt = () => {
+      interruption.pause()
+      interruption.resume()
+    }
+    return { lesson, interrupt, play, said, get saved() { return saved } }
+  }
+
+  // Runs one visit with many draws and checks every two rounds in a row.
+  function everyRow(visit: (heard: (take?: number) => void) => void) {
+    for (let seed = 1; seed <= 200; seed++) {
+      let state = seed
+      vi.spyOn(Math, 'random').mockImplementation(() => (state = state * 48271 % 2147483647) / 2147483647)
+      const rounds: number[] = []
+      visit(take => rounds.push(take!))
+      expect(rounds.length).toBeGreaterThan(1)
+      rounds.slice(1).forEach((take, i) => {
+        const [before, after] = [rounds[i]!, take].map(round => noteOf(round).semitones)
+        expect(Math.abs(after! - before!), `seed ${seed}: ${rounds}`).toBeGreaterThanOrEqual(3)
+      })
+    }
+  }
+
+  it('changes between the opening rounds and after an interrupted one', () => {
+    everyRow(heard => {
+      const { lesson, play, interrupt } = open()
+      lesson.wake(false)
+      heard(play(0))
+      for (let i = 0; i < 3; i++) {
+        interrupt()
+        heard(play(0))
+      }
+      lesson.assist()
+      play()
+      lesson.next()
+      heard(play(0))
+      interrupt()
+      const last = play()
+      expect(last! % 5).toBe(0)
+      heard(last)
+    })
+  })
+
+  it('changes between new Find the bird rounds and after an interrupted one', () => {
+    everyRow(heard => {
+      const { lesson, play, interrupt } = open()
+      lesson.stage()
+      for (let i = 0; i < 8; i++) {
+        heard(play())
+        if (i % 2) interrupt()
+        else {
+          lesson.assist()
+          play()
+          lesson.next()
+        }
+      }
+      heard(play())
+    })
+  })
+
+  it('compares with the last heard round, not with one interrupted before its call', () => {
+    everyRow(heard => {
+      const { lesson, play } = open()
+      lesson.wake(false)
+      heard(play())
+      // This round only opens. Its call never sounds.
+      lesson.stage()
+      lesson.stage()
+      heard(play())
+    })
+  })
+
+  it.each([1, 3, 7] as const)('changes before, after and inside a day %i review', day => {
+    everyRow(heard => {
+      const { lesson, play, interrupt } = open()
+      lesson.stage()
+      heard(play())
+      lesson.recall({ day, step: 0 })
+      heard(play())
+      interrupt()
+      heard(play())
+      lesson.stage()
+      heard(play())
+    })
+  })
+
+  it('changes from Find the bird to Meet the birds and back', () => {
+    everyRow(heard => {
+      const { lesson, play } = open()
+      lesson.stage()
+      heard(play())
+      lesson.wake(false)
+      heard(play())
+      lesson.stage()
+      heard(play())
+    })
+  })
+
+  it('changes after a reload, and keeps the saved count, step and used ids', () => {
+    everyRow(heard => {
+      const before = open()
+      before.lesson.stage()
+      heard(before.play())
+      const { lesson, play } = open(before.saved)
+      lesson.stage()
+      heard(play())
+    })
+    const ids = ['bird-3', 'bird-40', 'bird-12']
+    const saved = { used: ids, mastered: false, trials: ids.map(id => ({ id, correct: true, independent: true, guided: false })) }
+    for (const draw of [0, 12 / 60, 40 / 60, .99]) {
+      vi.spyOn(Math, 'random').mockReturnValue(draw)
+      const run = open(saved)
+      expect(run.lesson.count).toMatchObject({ right: 3, left: 3 })
+      expect(stepOf(saved.trials)).toBe(2)
+      run.lesson.stage()
+      const take = run.play()!
+      expect(ids).not.toContain('bird-' + take)
+      expect(Math.abs(noteOf(take).semitones - noteOf(12).semitones)).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('keeps the note through Again, Slower, the comparison and the easier retry', () => {
+    for (const enter of [
+      (lesson: BirdLesson) => lesson.wake(false), (lesson: BirdLesson) => lesson.stage(),
+      ...([1, 3, 7] as const).map(day => (lesson: BirdLesson) => lesson.recall({ day, step: 0 })),
+    ]) {
+      const { lesson, play, said } = open()
+      enter(lesson)
+      const take = play()
+      lesson.again()
+      expect(play()).toBe(take)
+      lesson.again(true)
+      expect(play()).toBe(take)
+      expect(said.join(' ')).not.toMatch(/\b[DEGAC]\b/)
+      lesson.choose()
+      expect(play()).toBe(take)
+      expect(said.at(-1)).toMatch(new RegExp(`\\b${noteOf(take!).name}\\b`))
+      lesson.next()
+      said.length = 0
+      expect(play()).toBe(take)
+      lesson.assist()
+      expect(said.join(' ')).not.toMatch(/\b[DEGAC]\b/)
+      expect(play()).toBe(take)
+      expect(said.at(-1)).toMatch(new RegExp(`\\b${noteOf(take!).name}\\b`))
+    }
   })
 })
 

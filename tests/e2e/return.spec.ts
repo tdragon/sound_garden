@@ -141,7 +141,7 @@ test('entry offers one bird review a day, a miss leads to an easier retry and a 
   const used = (await saved(page)).birds!.used
   expect(new Set(used).size).toBe(2)
   await answer(page, 'first')
-  await expect(caption(page)).toHaveText('The second window held silence.')
+  await expect(caption(page)).toHaveText('The second window held silence. The bird sang G.')
   await back(page)
   await expect(review(page)).toBeHidden()
 

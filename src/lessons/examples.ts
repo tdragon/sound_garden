@@ -1,10 +1,11 @@
 import type { Pair, Position } from '../controls'
 import type { Exercise, ReviewDay } from '../review'
-import type { Voice } from '../sounds'
+import { noteOf, type Voice } from '../sounds'
 
 export interface BirdExample {
   id: string
-  take?: number
+  // Sets the note and the length of every pitched call.
+  take: number
   target: Voice
   nests: Pair<Voice>
   window?: Position
@@ -21,18 +22,34 @@ function shuffled(target: Voice, other: Voice, random: () => number): Pair<Voice
   return position(random) === 0 ? [target, other] : [other, target]
 }
 
-export function visitor(target: 'whistle' | 'buzz', random = Math.random): BirdExample {
+// A round starts at least 3 semitones from the take heard before it.
+function distinct(take: number, last?: number) {
+  return last === undefined || Math.abs(noteOf(take).semitones - noteOf(last).semitones) >= 3
+}
+
+// One take of each note, all with the full length.
+const openingTakes = [0, 5, 10, 15, 20]
+
+export function visitor(target: 'whistle' | 'buzz', random = Math.random, last?: number): BirdExample {
   const other = target === 'whistle' ? 'buzz' : 'whistle'
-  return { id: target, target, nests: shuffled(target, other, random), easier: false }
+  const nests = shuffled(target, other, random)
+  const takes = openingTakes.filter(take => distinct(take, last))
+  return { id: target, take: takes[Math.floor(random() * takes.length)]!, target, nests, easier: false }
 }
 
 // 1 is a whistle or flute against a buzz, 2 a whistle against a husky one, 3 against a fainter husky one.
 export type BirdStep = 1 | 2 | 3
 
-export function freshBird(used: readonly string[], random = Math.random, step: BirdStep = 1): BirdExample {
+// The take of the latest bird id in a saved list.
+export function lastTake(used: readonly string[] = []) {
+  const id = used.at(-1)
+  return id === undefined ? undefined : Number(id.slice('bird-'.length))
+}
+
+export function freshBird(used: readonly string[], random = Math.random, step: BirdStep = 1, last?: number): BirdExample {
   const seen = new Set(used)
   let take = Math.floor(random() * 60)
-  while (seen.has('bird-' + take)) take++
+  while (seen.has('bird-' + take) || !distinct(take, last)) take++
   const clear = step === 1 && take % 2 === 0 ? 'flute' : 'whistle'
   const other = ({ 1: 'buzz', 2: 'husky', 3: 'faint husky' } as const)[step]
   const target = position(random) === 0 ? clear : other
@@ -43,8 +60,8 @@ export function freshBird(used: readonly string[], random = Math.random, step: B
   }
 }
 
-export function reviewBird(day: ReviewDay, used: readonly string[], random = Math.random): BirdExample {
-  const example = freshBird(used, random)
+export function reviewBird(day: ReviewDay, used: readonly string[], random = Math.random, last?: number): BirdExample {
+  const example = freshBird(used, random, 1, last)
   if (day === 1) return { ...example, windowOnly: true }
   const [target, other] = shuffled('whistle', 'husky', random)
   const pair = { target, nests: shuffled(target, other, random) }
