@@ -59,6 +59,21 @@ function part(path: string, heading: string) {
   return text.slice(start + heading.length + 2).split(new RegExp(`^#{1,${level}} `, 'm'))[0]!
 }
 
+it('the design, the README and the garden guide name the on-time zone, the one allowed slip and the practice walk', () => {
+  const design = 'docs/sound-garden.md'
+  const answers = part(design, '## Map, instructions and answers')
+  expect(answers).toMatch(/\*\*Step row\.\*\*[\s\S]*the on-time zone\. It reaches 15% of a step to each side[\s\S]*\*\*Answer\.\*\*/)
+  expect(answers).toContain('A walk has one allowed slip: one step may be missed, early or late. An extra tap makes the round not right.')
+  expect(answers).toMatch(/\*\*Graph\.\*\*.*On-time zone/)
+  expect(part(design, '### Stage 2. Keep the beat: pulse')).toContain('**Practice walk:** The very first round is a practice walk at 80 bpm')
+  const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
+  for (const text of [part('README.md', '## Pulse and rhythm'), help]) {
+    expect(text).toMatch(/on-time zone/i)
+    expect(text).toMatch(/one step may be missed, early or late/i)
+    expect(text).toMatch(/practice.*keeps its sound/)
+  }
+})
+
 describe('the pitch games in the documents', () => {
   const design = 'docs/sound-garden.md'
   const steps = {

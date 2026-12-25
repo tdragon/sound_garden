@@ -66,7 +66,7 @@ In Tune by ear, Songbook and Lead the band the keyboard goes from C4 to D5. Ther
 
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the fifteen counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash, Scales, Major or minor, Build the chord, Chord changes, Tune by ear) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count. Songbook, Add the chords and Lead the band count tunes instead, and there Again is free.
+A result says **Right** or **Not quite** first, then what differed. In the fifteen counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash, Scales, Major or minor, Build the chord, Chord changes, Tune by ear) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries, the first walk of Keep the beat and the first pattern of Echo the rhythm are practice and do not count. Songbook, Add the chords and Lead the band count tunes instead, and there Again is free.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
@@ -141,6 +141,10 @@ Without **Timing** only the order and the pitch of the notes are judged. In a sh
 A large sign says **Listen**, counts **4, 3, 2, 1** and then says **Your turn**. While the guide plays it says **The guide plays**. It never shows where the knocks or rests are.
 
 After the birds, walk with the beetle and echo the woodpecker on the stump. **Footsteps** plays eight steps alone before another try.
+
+A band under each expected step is the **On-time zone**. It reaches 15% of a step to each side, and a thin line shows the exact place of each tap. It shows with and without a timing setup. In Echo the woodpecker and Echo the rhythm it shows only after the answer, in **Play with me** and in **Two steps at a time**.
+
+In a walk, tap inside the band at each step. One step may be missed, early or late. An extra tap makes the round not right. The same rule holds for the easier walk and the reviews of Keep the beat. Keep the beat starts with one practice walk that keeps its sound for all eight steps and does not count. After it the last four steps of each walk fade.
 
 When an answer is **Not quite** or **Not scored**, **Try again** starts a new attempt at the same example at once, also during the replay. **Hear it again** only plays the comparison. **Try slower** starts an attempt at half speed, and **Try at normal speed** goes back. The result also offers a second choice, such as **Easier walk**, **Two steps at a time** or **Next rhythm**. A second attempt at the same example is practice.
 

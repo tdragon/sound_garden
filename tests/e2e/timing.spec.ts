@@ -12,7 +12,9 @@ test.use(player.use)
 
 async function garden(page: Page) {
   await page.addInitScript(() => {
-    if (!localStorage.getItem('sound-garden')) localStorage.setItem('sound-garden', JSON.stringify({ place: 'Stage 2' }))
+    if (!localStorage.getItem('sound-garden')) localStorage.setItem('sound-garden', JSON.stringify({
+      place: 'Stage 2', pulse: { used: ['walk-80'], trials: [], mastered: false },
+    }))
   })
   await enter(page, player)
 }

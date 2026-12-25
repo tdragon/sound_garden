@@ -15,11 +15,20 @@ export const touch: Tap = page => page.locator('#stump').tap()
 export const space: Tap = page => page.keyboard.press('Space')
 export const caption = (page: Page) => page.locator('#caption')
 export const progress = (page: Page, name: string) => page.evaluate(key => window.taps[key]!, name)
+// The beat of the open walk of Keep the beat. The practice walk joins the used list only with its answer.
+export const tempo = async (page: Page) => 60_000 / Number(((await progress(page, 'garden-pulse')).used.at(-1) ?? 'walk-80').split('/')[0]!.slice(5))
 const lengths = { step: 193, knock: 205, click: 136 }
 export const starts = (page: Page, sound: keyof typeof lengths) => page.evaluate(ms =>
   window.sounds.filter(s => s.length === ms).map(s => s.at), lengths[sound])
 export const run = (page: Page, ms: number) => page.evaluate(time => window.run(time), ms)
 export const clear = (page: Page) => page.evaluate(() => { window.sounds = [] })
+
+// A save whose player already answered the practice walk, so Keep the beat opens with a fading one. Call it before open().
+export const practised = (page: Page) => page.addInitScript(() => {
+  if (!localStorage.getItem('sound-garden')) {
+    localStorage.setItem('sound-garden', JSON.stringify({ pulse: { used: ['walk-80'], trials: [], mastered: false } }))
+  }
+})
 
 // One simulated clock drives audio time, event timestamps, the 25 ms scheduler and frames.
 export async function open(page: Page) {

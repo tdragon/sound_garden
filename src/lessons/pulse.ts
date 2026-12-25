@@ -1,21 +1,21 @@
 import type { Cue } from '../audio'
 import { beat } from '../calibration'
-import { firstSlip, overlay, type Attempt } from '../comparison'
+import { firstSlip, marks, overlay, type Attempt } from '../comparison'
 import type { Interruption } from '../interruption'
 import type { Exercise } from '../review'
 import { beatMs } from '../timing'
 import type { Progress } from './assessment'
-import { easierWalk, freshWalk, openingWalk, reviewWalk, type Walk } from './examples'
+import { easierWalk, freshWalk, openingWalk, practiceWalk, reviewWalk, type Walk } from './examples'
 import { numbers, TapLesson, type Host, type Phrase, type TapGarden, type TapProgress } from './taps'
 
 export const fading = [.6, .35, .15, 0]
 const silence = [0, 0, 0, 0]
 
-// Four lead-in steps, then the response. Only fading steps go without the pulse light and the marker.
+// Four lead-in steps, then the response. Practice walks do not fade. Only fading steps go without the pulse light and the marker.
 export function walkCues(walk: Walk, interval: number, light: (countingIn: boolean) => void,
   move: (step?: number) => void, guided = false): Cue[] {
   return Array.from({ length: 4 + walk.beats }, (_, i) => {
-    const gain = walk.beats === 8 && !guided ? (walk.silent ? silence : fading)[i - 8] : undefined
+    const gain = walk.beats === 8 && !walk.practice && !guided ? (walk.silent ? silence : fading)[i - 8] : undefined
     const at = i * interval
     if (gain !== undefined) return { at, ...gain && { sound: 'step', gain }, draw: () => move() }
     return { at, sound: 'step', draw: () => {
@@ -25,9 +25,15 @@ export function walkCues(walk: Walk, interval: number, light: (countingIn: boole
   })
 }
 
-export function walkPasses({ score }: Attempt) {
-  return !!score && score.misses.length <= 1 && !score.extras.length
+const slipsOf = (attempt: Attempt) => marks(attempt).filter(({ kind }) => kind !== 'on time')
+
+// One step may be missed, early or late. An extra tap fails the walk.
+export function walkPasses(attempt: Attempt) {
+  const slips = slipsOf(attempt)
+  return !!attempt.score && slips.length <= 1 && !slips.some(({ kind }) => kind === 'extra')
 }
+
+const rule = 'One step may be missed, early or late, but no extra tap.'
 
 export function walkText(attempt: Attempt) {
   const slip = firstSlip(attempt)
@@ -52,7 +58,10 @@ export class PulseLesson extends TapLesson<Walk> {
     super(garden, host, interruption, save, openingWalk, 4, 3, progress)
   }
 
-  protected fresh() { return freshWalk(this.assessment.snapshot().used) }
+  protected fresh() {
+    const { used } = this.assessment.snapshot()
+    return used.includes(practiceWalk.id!) ? freshWalk(used) : practiceWalk
+  }
 
   protected reviewed(exercise: Exercise) { return reviewWalk(exercise, this.assessment.snapshot().used) }
 
@@ -68,6 +77,7 @@ export class PulseLesson extends TapLesson<Walk> {
     cues.push(
       { at: 0, draw: () => garden.caption(guided ? 'Listen with me.' : 'Can you walk with the beetle?') },
       { at: 3 * interval, draw: () => garden.caption(guided ? 'I tap with each step.' :
+        item === practiceWalk ? 'Tap the next eight steps.' :
         item.silent ? 'Tap along. Keep going when the steps stop.' :
         item.beats === 8 ? 'Tap along. Keep going as the steps fade.' : 'Tap the next four steps.') },
     )
@@ -109,10 +119,11 @@ export class PulseLesson extends TapLesson<Walk> {
   protected show() {
     const { garden, outcome, item } = this
     const responded = outcome === 'guided' || this.attempts[0]!.taps.length > 0
+    const slip = outcome === 'passed' && slipsOf(this.compared)[0]?.kind
     const text = outcome === 'passed' ? 'You walked with the beetle.' +
-      (this.compared.score!.misses.length ? ' One missed step is still right.' : '') :
+      (slip ? ` One ${slip} ${slip === 'missed' ? 'step' : 'tap'} is still right.` : '') :
       outcome === 'guided' ? 'We kept the same space between steps.' :
-      walkText(this.attempts[0]!)
+      [walkText(this.compared), outcome === 'missed' && rule].filter(Boolean).join(' ') || undefined
     if (item === this.opening) {
       const message = [text, responded && 'That steady step is the pulse.'].filter(Boolean).join(' ')
       return garden.result(message, 'Echo the woodpecker', undefined, this.extras)

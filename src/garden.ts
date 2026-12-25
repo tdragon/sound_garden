@@ -7,6 +7,7 @@ import { label, type Activity } from './map'
 import { parts, shown, type Mix, type PartAction } from './mixer'
 import type { BlendStage, ChordStage, KeyStage, PitchStage, TuneStage } from './review'
 import type { NoteKind, TuneNote } from './scoring'
+import { tolerance } from './timing'
 
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector)
@@ -155,15 +156,19 @@ function staves({ rows }: TuneGraph) {
 }
 
 // Taps can count up to .65 of a step around the bar. A place outside that widens the line.
+// A band shows how far from the middle of an expected step a tap is still on time. A thin line in it shows the exact place of a tap.
 function plot({ first, beats, onsets }: Row, marks: Graph['marks']) {
   const places = marks.map(({ at }) => at)
   const from = Math.min(first - .65, ...places)
   const width = Math.max(first + beats - .35, ...places) - from
   const percent = (value: number) => +(value / width * 100).toFixed(2) + '%'
-  return Array.from({ length: beats }, (_, i) => first + i).map(step =>
-    `<b data-step="${step}"${onsets.includes(step) ? ' class="expected"' : ''}
-      style="left:${percent(step - .5 - from)};width:${percent(1)}"><span>${step + 1}</span></b>`).join('') +
-    marks.map(({ kind, at }) => `<i data-kind="${kind}" style="left:${percent(at - from)}"></i>`).join('')
+  const near = tolerance(1)
+  return onsets.map(step => `<span class="zone" style="left:${percent(step - near - from)};width:${percent(2 * near)}"></span>`).join('') +
+    Array.from({ length: beats }, (_, i) => first + i).map(step =>
+      `<b data-step="${step}"${onsets.includes(step) ? ' class="expected"' : ''}
+        style="left:${percent(step - .5 - from)};width:${percent(1)}"><span>${step + 1}</span></b>`).join('') +
+    marks.map(({ kind, at }) => (kind === 'missed' ? '' : `<span class="place" style="left:${percent(at - from)}"></span>`) +
+      `<i data-kind="${kind}" style="left:${percent(at - from)}"></i>`).join('')
 }
 
 // Notes from left to right at their height in semitones above low C, joined by a line.
@@ -1121,7 +1126,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
         const line = figure.querySelector('.plot')!
         line.setAttribute('aria-label', text)
         line.innerHTML = plot(next, marks)
-        figure.querySelector('.legend')!.innerHTML = (onsets.length ? '<span><b></b>When to tap</span>' : '') + legendOf(marks)
+        figure.querySelector('.legend')!.innerHTML = (onsets.length ? '<span><b></b>When to tap</span><span><b class="zone"></b>On-time zone</span>' : '') + legendOf(marks)
       }
       render()
     },

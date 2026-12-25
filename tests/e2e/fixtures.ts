@@ -148,7 +148,8 @@ export async function birdRound(page: Page, player: Player, side = player.side) 
 }
 
 export async function walkRound(page: Page, player: Player, delay = 0) {
-  const beat = 60_000 / Number((await saved(page)).pulse!.used.at(-1)!.split('/')[0]!.slice(5))
+  // The practice walk counts as used only after its answer.
+  const beat = 60_000 / Number(((await saved(page)).pulse!.used.at(-1) ?? 'walk-80').split('/')[0]!.slice(5))
   await play(page, player.tap, bar([0,1,2,3,4,5,6,7], 4 * beat + delay, beat), 12 * beat + 150 + delay)
 }
 

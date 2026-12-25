@@ -55,7 +55,7 @@ describe('marks', () => {
         expect(all.length - count('missed'), context).toBe(taps.length)
         expect(count('on time', 'early', 'late', 'missed'), context).toBe(onsets.length)
         expect(barPasses(one), context).toBe(!wrong && !count('missed'))
-        expect(walkPasses(one), context).toBe(!wrong && count('missed') <= 1)
+        expect(walkPasses(one), context).toBe(!count('extra') && wrong + count('missed') <= 1)
         const slip = firstSlip(one)
         if (!slip) expect(all.every(({ kind }) => kind === 'on time'), context).toBe(true)
         // A drift is named where it begins, which can be a step still on time.

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  bar, birds, calibrate, caption, captionIsClear, clear, enter, listen, open, opening, play, progress, run, space, start, starts, targetsAreClear, touch,
-  visit,
+  bar, birds, calibrate, caption, captionIsClear, clear, enter, listen, open, opening, play, practised, progress, run, space, start, starts, targetsAreClear,
+  tempo, touch, visit,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -51,10 +51,13 @@ test('Space scores a walk in Keep the beat and carries a pattern of Echo the rhy
   await page.click('#choose')
   await run(page, 5900)
   await enter(page, '#onward', 'Keep the beat')
-  const beat = 60000 / Number((await progress(page, 'garden-pulse')).used[0]!.slice(5))
-  await play(page, space, bar([0,1,2,3,4,5,6,7], 4 * beat, beat), 12 * beat + 150)
-  expect((await progress(page, 'garden-pulse')).trials).toMatchObject([{ independent: true, correct: true }])
-  await expect(caption(page)).toContainText('pulse')
+  for (const independent of [false, true]) {
+    const beat = await tempo(page)
+    await play(page, space, bar([0,1,2,3,4,5,6,7], 4 * beat, beat), 12 * beat + 150)
+    expect((await progress(page, 'garden-pulse')).trials.at(-1)).toMatchObject({ independent, correct: true })
+    await expect(caption(page)).toContainText('You walked with the beetle.')
+    if (!independent) await page.click('#next')
+  }
   // A ninth tap stays on the stump instead of pressing Next.
   await page.keyboard.press('Space')
   await expect(page.locator('#next')).toBeVisible()
@@ -270,13 +273,13 @@ for (const [name, beats, expected] of [
   ['Echo the rhythm', 22, ['Listen', ...counted(4), 'Listen 12', ...fast(16)]],
 ] as const) {
   test(`the sign of ${name} counts on the beat, also in Slower and after a pause`, async ({ page }) => {
+    await practised(page)
     await open(page)
     await visit(page, name)
     await clear(page)
     await start(page, name)
-    const tempo = async () => name === 'Keep the beat' ?
-      60_000 / Number((await progress(page, 'garden-pulse')).used.at(-1)!.slice(5)) : 750
-    const beat = await tempo()
+    const spacing = async () => name === 'Keep the beat' ? tempo(page) : 750
+    const beat = await spacing()
     expect(await signs(page, beats * beat, beat)).toEqual(expected)
 
     await clear(page)
@@ -296,7 +299,7 @@ for (const [name, beats, expected] of [
     // A walk has its own four lead-in steps. An echo gets four steps more.
     const walk = !expected.some(entry => entry === '4 4')
     // A walk that was already heard is replaced, so its tempo can change.
-    expect((await signs(page, 12 * beat, await tempo())).slice(0, walk ? 5 : 10)).toEqual(
+    expect((await signs(page, 12 * beat, await spacing())).slice(0, walk ? 5 : 10)).toEqual(
       ['4', '3 1', '2 2', '1 3', ...walk ? ['Your turn 3.5'] : ['Listen 4', ...counted(8)]])
   })
 

@@ -243,6 +243,8 @@ const goals: Partial<Record<Activity, string>> = {
   'Lead the band': 'Play each of the 5 tunes once with at least 9 of 10 notes right.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
+const zone = 'Tap inside the band at each step. One step may be missed, early or late. An extra tap makes the round not right.'
+const firstWalk = 'Your very first walk is practice too, and its steps keep their sound.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
 const easier = 'The easier retry is practice too.'
 const retries = 'Try again and the easier retry are practice too.'
@@ -273,7 +275,7 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
   if (to === 'Review' && review) {
     return {
       title: `Review: ${names[review.stage]}`, lines: reviews[review.stage][review.day],
-      notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : [],
+      notes: ["A review does not change the level's count.", ...review.stage === 'Stage 2' ? [zone] : [], ...tapped(review.stage) ? [timing] : [],
         ...keyed(review.stage) || review.stage === 'Settle the clash' ? [trying] : [],
         ...review.stage === 'Tune by ear' ? [takes] : [], ...built(review.stage) && (review.stage !== 'Scales' || review.day !== 1) ? [collecting] : []],
     }
@@ -282,8 +284,8 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
   const keys = keyed(to)
   return {
     title: names[to], lines: lines[to as keyof typeof lines],
-    notes: [...goal ? [goal, to === 'Add the chords' ? chords : to === 'Songbook' || to === 'Lead the band' ? songs : practice] : [],
-      ...to === 'Tune by ear' ? [easier, attempts] : [], ...to === 'Tune by ear' || to === 'Songbook' || to === 'Lead the band' ? [takes] : [], ...to === 'Stage 3' ? [warmup] : [],
+    notes: [...to === 'Walk' || to === 'Stage 2' ? [zone] : [], ...goal ? [goal, to === 'Add the chords' ? chords : to === 'Songbook' || to === 'Lead the band' ? songs : practice] : [],
+      ...to === 'Tune by ear' ? [easier, attempts] : [], ...to === 'Tune by ear' || to === 'Songbook' || to === 'Lead the band' ? [takes] : [], ...to === 'Stage 2' ? [firstWalk] : [], ...to === 'Stage 3' ? [warmup] : [],
       ...tapped(to) ? [timing] : [], ...sung(to) ? [retries] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
       ...keys ? [lessons[keys], easier, trying] : [], ...mixed(to) ? [easier] : [],
       ...to === 'Blend or clash' ? [listening] : [], ...to === 'Settle the clash' ? [trying] : [],

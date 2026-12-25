@@ -625,7 +625,8 @@ for (const [name, use] of Object.entries({
       ['a set that has just ended', [false, false, false, false], 'That set ended with 0 right, 3 needed.'],
     ] as const) {
       test(`the longest results of Keep the beat stay off the stump in ${name}`, async ({ page }) => {
-        await garden(page, { pulse: trials('walk', [...answers]) })
+        const pulse = trials('walk', [...answers])
+        await garden(page, { pulse: { ...pulse, used: ['walk-80', ...pulse.used] } })
         for (const again of [false, true]) {
           await visit(page, 'Keep the beat')
           await start(page)

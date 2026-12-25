@@ -506,14 +506,18 @@ dialog button { margin: 24px auto 6px }
 }
 
 /* Numbered boxes above, taps at their real places below. */
-.plot { position: relative; width: 100%; min-width: min(230px, 60vw); max-width: 460px; height: 54px; margin: 12px auto 0 }
+.plot { position: relative; width: 100%; min-width: min(230px, 60vw); max-width: 460px; height: 62px; margin: 12px auto 0; isolation: isolate }
 .plot b { position: absolute; top: 0; height: 32px; padding: 0 2px; font-size: 15px }
 .plot b span { display: grid; place-content: center; height: 100%; border: 2px solid #a9bf9b; border-radius: 9px; background: #f3f6e6 }
 .plot .expected span { color: white; border-color: #14663f; background: #14663f }
 .plot .here span { color: #173f33; border-color: #8a4b0c; background: #ffcb44 }
 .plot .expected.here span { border: 4px solid #14663f }
-.plot .here::after { content: ''; position: absolute; inset: 34px 2px -22px; border-radius: 6px; background: #ffcb4488 }
-.plot i { position: absolute; bottom: 2px; z-index: 1; margin-left: -8px }
+.plot .here::after { content: ''; position: absolute; z-index: -1; inset: 34px 2px -30px; border-radius: 6px; background: #ffcb4488 }
+.plot i { position: absolute; bottom: 1px; z-index: 1; margin-left: -8px }
+/* The band is taller than a mark, so the line of a tap shows above it. */
+.zone { background: #7ac98e }
+.plot .zone { position: absolute; top: 34px; bottom: 0; border-radius: 3px }
+.plot .place { position: absolute; top: 34px; bottom: 16px; width: 2px; margin-left: -1px; background: #101f1a }
 [data-kind] { width: 16px; height: 16px }
 [data-kind=tap] { background: #34495e; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%) }
 [data-kind='on time'] { border-radius: 50%; background: #18764b }
@@ -523,16 +527,16 @@ dialog button { margin: 24px auto 6px }
 [data-kind=extra] { background: #b3205f; clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%) }
 #graph { margin: 10px 0 0 }
 /* The names of the two rows stand beside them. A line drops from each expected step through the taps. */
-.lanes { display: grid; grid-template: 32px 26px / auto minmax(0, 1fr); column-gap: 8px; align-items: center; max-width: 460px; margin: 4px auto 0; font-size: 13px; line-height: 1; text-align: left; white-space: nowrap }
-#graph .plot { grid-area: 1 / 2 / span 2; min-width: 0; height: 58px; margin: 0; background: linear-gradient(#e6edd6, #e6edd6) bottom / 100% 22px no-repeat }
-#graph .plot i { bottom: 3px }
-#graph .expected::before { content: ''; position: absolute; top: 32px; left: calc(50% - 1.5px); width: 3px; height: 26px; background: #14663f }
-#graph .here::after { inset: 36px 2px -26px }
+.lanes { display: grid; grid-template: 32px 30px / auto minmax(0, 1fr); column-gap: 8px; align-items: center; max-width: 460px; margin: 4px auto 0; font-size: 13px; line-height: 1; text-align: left; white-space: nowrap }
+#graph .plot { grid-area: 1 / 2 / span 2; min-width: 0; margin: 0; background: linear-gradient(#e6edd6, #e6edd6) bottom / 100% 28px no-repeat }
+.lanes > span + span { align-self: end; margin-bottom: 3px }
+#graph .expected::before { content: ''; position: absolute; top: 32px; left: calc(50% - 1.5px); width: 3px; height: 30px; background: #14663f }
 figcaption, .legend { font-size: 14px; line-height: 1.2 }
 figcaption:empty { display: none }
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin: 6px 0 0 }
 .legend span { display: flex; align-items: center; gap: 5px }
 .legend b { width: 3px; height: 16px; background: #14663f }
+.legend .zone { width: 10px; border-radius: 3px; background: #7ac98e }
 #caption strong { padding: 0 .2em; color: white; background: #5021b0; border-radius: .3em; font-weight: inherit }
 /* The answer controls of Order the notes and Follow the tune take the place of the nests. */
 #board {
@@ -654,6 +658,7 @@ figcaption:empty { display: none }
 @media (max-width: 790px) {
   .at-result #stump { top: 82%; width: 118px }
   .bubble:has(#graph:not([hidden])) #verdict { margin-bottom: 16px }
+  .bubble:has(#graph:not([hidden])) #caption { font-size: 16px }
   .bubble:has(#graph:not([hidden])) { padding-block: 10px 13px }
   .bubble:has(#graph:not([hidden])) .actions { margin-top: 8px; gap: 6px 7px }
   .bubble:has(#graph:not([hidden])) .actions button { min-height: 45px }

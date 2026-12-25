@@ -135,7 +135,8 @@ for (const player of players) {
       expect(birds!.trials.filter(t => t.independent).map(t => t.correct)).toEqual([true,true,false,true,true,true])
 
       await go(page, player, named(page, 'Keep the beat'), 'Keep the beat')
-      for (let i = 0; i < 4; i++) {
+      // The practice walk, then four that count.
+      for (let i = 0; i < 5; i++) {
         if (i) await player.press(named(page, 'Next walk'))
         await walkRound(page, player)
         await expect(caption(page)).toContainText('You walked with the beetle.')
@@ -153,7 +154,7 @@ for (const player of players) {
       expect(heard.size).toBe(6)
       await expect(page.locator('#next')).toHaveText('Mastered · Play again')
       const { pulse, rhythm, reviews } = await saved(page)
-      expect(pulse!.trials).toHaveLength(4)
+      expect(pulse!.trials.map(t => t.independent)).toEqual([false,true,true,true,true])
       // The first pattern introduces the rest and is practice.
       expect(rhythm!.trials.map(t => t.independent)).toEqual([false,true,true,true,true,true])
       expect(Object.keys(reviews!)).toEqual(['Stage 1', 'Stage 2', 'Stage 3'])

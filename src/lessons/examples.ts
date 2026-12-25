@@ -125,6 +125,8 @@ function unheard(names: readonly string[], used: readonly string[], random: () =
 }
 
 export const openingWalk: Walk = { bpm: 80, beats: 4, practice: true }
+// The first walk of Keep the beat. Its steps keep their sound.
+export const practiceWalk: Walk = { id: 'walk-80', bpm: 80, beats: 8, practice: true }
 const tempo = (name: string) => Number(name.slice(5))
 const walks = Array.from({ length: 25 }, (_, i) => 'walk-' + (72 + i)).filter(name => tempo(name) !== 80)
 

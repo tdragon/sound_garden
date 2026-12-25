@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { bar, calibrate, caption, clear, fits, open, play, progress, run, space, start, starts, visit } from './visit'
+import { bar, calibrate, caption, clear, fits, open, play, practised, run, space, start, starts, tempo, visit } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -7,7 +7,6 @@ const boxes = (page: Page, plot = '#steps') => page.locator(plot + ' b')
 const expected = (page: Page, plot = '#steps') => page.locator(plot + ' .expected[data-step]').evaluateAll(all =>
   all.map(box => Number(box.textContent)))
 const kinds = (page: Page) => page.locator('#graph .plot i').evaluateAll(all => all.map(mark => (mark as HTMLElement).dataset.kind))
-const tempo = async (page: Page) => 60_000 / Number((await progress(page, 'garden-pulse')).used.at(-1)!.slice(5))
 
 // The centre of each mark in step numbers from 1, measured against the boxes on screen.
 const places = (page: Page, plot = '#steps') => page.locator(plot).evaluate(node => {
@@ -64,6 +63,7 @@ for (const [name, beats, normal] of [
   ['Echo the woodpecker', 11.5, [...bars(0), 'rest 4', ...bars(8)]],
 ] as const) {
   test(`the marker of ${name} follows the steps, also in Slower and after a pause`, async ({ page }) => {
+    await practised(page)
     await open(page)
     await visit(page, name)
     await clear(page)
@@ -96,6 +96,7 @@ for (const [name, beats, normal] of [
 }
 
 test('the marker reaches the end with the guide, and Timing hides the row', async ({ page }) => {
+  await practised(page)
   await open(page)
   await visit(page, 'Keep the beat')
   await start(page)
@@ -198,17 +199,17 @@ test('the graph shows early, late, missed and extra taps, and its marker follows
   expect(await kinds(page)).toEqual(['late', 'on time', 'extra', 'missed'])
   expect(await places(page, '#graph')).toEqual([1.3, 1.9, 3, 4])
   await explains(page)
-  await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'On time', 'Late', 'Missed', 'Extra'])
+  await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'On-time zone', 'On time', 'Late', 'Missed', 'Extra'])
   await expect(page.getByRole('img', { name: 'Expected taps on steps 1, 2 and 4. Step 1 late. Step 2 on time. Extra tap near step 3. Step 4 missed.' }))
     .toBeVisible()
 
   await visit(page, 'Walk with the beetle')
   await start(page)
-  await play(page, space, bar([4, 5, 5.7, 7], 0, 750), 6050)
+  await play(page, space, bar([4, 5, 5.7, 6.7], 0, 750), 6050)
   await clear(page)
   const walk = await moves(page, 4200, 750)
   expect(walk).toEqual([...bars(0), 'rest 4'])
-  expect(await kinds(page)).toEqual(['on time', 'on time', 'early', 'on time'])
+  expect(await kinds(page)).toEqual(['on time', 'on time', 'early', 'early'])
   // Each kind differs in shape, not only in colour.
   const looks = await page.evaluate(() => ['tap', 'on time', 'early', 'late', 'missed', 'extra'].map(kind => {
     const mark = document.querySelector('#graph .plot')!.appendChild(document.createElement('i'))
@@ -220,6 +221,7 @@ test('the graph shows early, late, missed and extra taps, and its marker follows
 })
 
 test('the row, a scored graph and all buttons fit three screens', async ({ page }) => {
+  await practised(page)
   await open(page)
   await calibrate(page, space, 'keyboard')
   await visit(page, 'Keep the beat')
@@ -251,7 +253,7 @@ test('an uncalibrated answer gets neutral taps, a note and Set up timing, and fi
   await expect(page.locator('#verdict')).toHaveText('Not scored')
   expect(await kinds(page)).toEqual(['tap', 'tap', 'tap'])
   await explains(page)
-  await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'Your tap'])
+  await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'On-time zone', 'Your tap'])
   await expect(page.locator('figcaption')).toHaveText('Faster take. Your device may shift these places.')
   await expect(page.locator('#set-timing')).toBeVisible()
   await expect(page.locator('#count')).toContainText('your taps were not scored')
@@ -332,4 +334,184 @@ test('the graph and the step row leave the layout of Birds, Concert, Mix and the
   await page.click('#walk')
   await run(page, 500)
   await textStartsTheBubble()
+})
+
+// The band of each expected step on screen: how far its middle is from the middle of the step, and its width in steps, both in px.
+async function bands(page: Page, plot: '#steps' | '#graph') {
+  const seen = await page.locator(plot).evaluate(node => {
+    const zones = [...node.querySelectorAll('.plot .zone, #steps > .zone')].map(zone => zone.getBoundingClientRect())
+    const steps = [...node.querySelectorAll('.expected[data-step]')].map(step => step.getBoundingClientRect())
+    const middle = ({ left, width }: DOMRect) => left + width / 2
+    return { bands: zones.length, steps: steps.length,
+      off: zones.map((zone, i) => middle(zone) - middle(steps[i]!)), wide: zones.map((zone, i) => zone.width - .3 * steps[i]!.width) }
+  })
+  expect(seen.bands).toBe(seen.steps)
+  for (const px of [...seen.off, ...seen.wide]) expect(Math.abs(px)).toBeLessThan(1)
+  return seen.bands
+}
+
+for (const timed of [true, false]) {
+  test(`every beat activity draws the on-time band ${timed ? 'with' : 'without'} a timing setup`, async ({ page }) => {
+    await practised(page)
+    await open(page)
+    if (timed) await calibrate(page, space, 'keyboard')
+    for (const [name, shown, knocks, ms] of [
+      ['Walk with the beetle', 4, 4, 13_000], ['Echo the woodpecker', 0, 3, 30_000],
+      ['Keep the beat', 8, 8, 22_000], ['Echo the rhythm', 0, 3, 30_000],
+    ] as const) {
+      await visit(page, name)
+      await start(page)
+      expect(await bands(page, '#steps'), name).toBe(shown)
+      if (!shown) {
+        await page.click('#assist')
+        expect(await bands(page, '#steps'), name).toBe(knocks)
+        await page.click('#footsteps')
+        expect(await bands(page, '#steps'), name).toBe(0)
+      }
+      // One tap in the response, which the guide does not need.
+      await run(page, shown ? 3050 : 12_050)
+      await page.keyboard.press('Space')
+      if (name === 'Echo the rhythm') {
+        // The graph of an unscored round shows the faster take.
+        await run(page, 8400)
+        await page.keyboard.press('Space')
+      }
+      await run(page, ms)
+      await expect(page.locator('#verdict')).toHaveText(timed ? 'Not quite' : 'Not scored')
+      expect(await bands(page, '#graph'), name).toBe(knocks)
+      await expect(page.locator('#graph .legend span').nth(1)).toHaveText('On-time zone')
+      if (!timed) {
+        expect(await kinds(page), name).toEqual(['tap'])
+        await expect(page.locator('figcaption')).toContainText('Your device may shift these places.')
+      }
+      if (timed && name === 'Echo the rhythm') {
+        await page.click('#next')
+        expect(await bands(page, '#steps')).toBe(3)
+      }
+    }
+  })
+
+  test(`Walk with the beetle and Keep the beat look the same ${timed ? 'with' : 'without'} a timing setup`, async ({ page }) => {
+    await practised(page)
+    await open(page)
+    if (timed) await calibrate(page, space, 'keyboard')
+    // Every computed style except the place and the width, which follow the width of a step.
+    const looks = (plot: string) => page.locator(plot).evaluate(node => {
+      const own = /^(left|right|width|inline-size|inset-inline.*|perspective-origin|transform-origin)$/
+      const style = (target: Element, pseudo?: string) => {
+        const all = getComputedStyle(target, pseudo)
+        return [...all].filter(name => !own.test(name)).map(name => `${name}: ${all.getPropertyValue(name)}`)
+      }
+      const root = node.closest('#graph') ?? node
+      const parts: Record<string, string[]> = {}
+      const add = (name: string, target: Element, pseudo?: string) => { parts[name] ??= style(target, pseudo) }
+      for (const box of node.querySelectorAll('.expected:not(.here)')) {
+        add('step', box)
+        add('box', box.firstElementChild!)
+        add('line', box, '::before')
+      }
+      for (const zone of node.querySelectorAll('.zone')) add('band', zone)
+      for (const place of node.querySelectorAll('.place')) add('place', place)
+      for (const mark of node.querySelectorAll<HTMLElement>('i')) add('mark ' + mark.dataset.kind, mark)
+      root.querySelectorAll('.legend *').forEach((entry, i) => add(`legend ${i} ${entry.textContent}`, entry))
+      return parts
+    })
+    const seen: Awaited<ReturnType<typeof looks>>[][] = []
+    for (const [name, beats] of [['Walk with the beetle', 4], ['Keep the beat', 8]] as const) {
+      await visit(page, name)
+      await start(page)
+      const beat = beats === 4 ? 750 : await tempo(page)
+      // On time, late and missed.
+      await play(page, space, bar([0, 1.05, 2.3], 4 * beat, beat), 6.6 * beat)
+      const before = await looks('#steps')
+      expect(Object.keys(before)).toEqual(['step', 'box', 'line', 'band', 'place', 'mark tap'])
+      await run(page, (beats + 4.2 - 6.6) * beat)
+      seen.push([before, await looks('#graph .plot')])
+    }
+    expect(Object.keys(seen[0]![1]!)).toEqual(expect.arrayContaining(['band', 'place', ...timed ? ['mark on time', 'mark late', 'mark missed'] : ['mark tap']]))
+    expect(seen[1]).toEqual(seen[0])
+  })
+}
+
+test('at 360x800 the band of 8 steps shows above every tap mark, with a line at the place of the tap', async ({ page }) => {
+  await practised(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(page)
+  await calibrate(page, space, 'keyboard')
+  await visit(page, 'Keep the beat')
+  await start(page)
+  const beat = await tempo(page)
+  await play(page, space, bar([-.1, 1, 2.1, 3.25, 3.8], 4 * beat, beat), 8.3 * beat)
+  const check = async (plot: string, taps: number) => {
+    const seen = await page.locator(plot).evaluate(node => {
+      const middle = ({ left, width }: DOMRect) => left + width / 2
+      const all = (part: string) => [...node.querySelectorAll(part)].map(one => one.getBoundingClientRect())
+      const [zone] = all('.zone')
+      const marks = [...node.querySelectorAll<HTMLElement>('i:not([data-kind=missed])')].map(mark => mark.getBoundingClientRect())
+      return all('.place').map((line, i) => ({
+        visible: marks[i]!.top - Math.max(zone!.top, node.querySelector('b span')!.getBoundingClientRect().bottom),
+        taller: zone!.height > marks[i]!.height, thin: line.width,
+        apart: Math.abs(middle(line) - middle(marks[i]!)), above: marks[i]!.top - line.top,
+      }))
+    })
+    expect(seen).toHaveLength(taps)
+    for (const tap of seen) {
+      expect(tap.visible).toBeGreaterThanOrEqual(4)
+      expect(tap.above).toBeGreaterThanOrEqual(4)
+      expect(tap.apart).toBeLessThan(.6)
+      expect(tap.thin).toBeLessThanOrEqual(2)
+      expect(tap.taller).toBe(true)
+    }
+  }
+  await check('#steps', 5)
+  await run(page, 6 * beat)
+  await check('#graph .plot', 5)
+})
+
+for (const [name, answers] of [['a set out of reach', [false, false]], ['a set that has just ended', [false, false, false, false]]] as const) {
+  test(`the longest Not quite result of Keep the beat fits three screens in ${name}`, async ({ page }) => {
+    const trials = answers.map((correct, i) => ({ id: `walk-${90 + i}`, correct, guided: false, independent: true }))
+    await page.addInitScript(save => {
+      if (!localStorage.getItem('sound-garden')) localStorage.setItem('sound-garden', save)
+    }, JSON.stringify({ pulse: { used: ['walk-80', ...trials.map(({ id }) => id)], trials, mastered: false } }))
+    await open(page)
+    await calibrate(page, space, 'keyboard')
+    await visit(page, 'Keep the beat')
+    await start(page)
+    // The first answer of a visit names the pulse, and help adds the line about practice.
+    await page.click('#again')
+    const beat = await tempo(page)
+    await play(page, space, bar([0, 1.06, 2.12, 3.25, 4.3, 4.45, 5.8], 4 * beat, beat), 12.3 * beat)
+    await run(page, 10 * beat)
+    await expect(page.locator('#next')).toHaveText('Easier walk')
+    await expect(caption(page)).toHaveText('Your taps began to fall behind at step 2. One step may be missed, early or late, but no extra tap. That steady spacing is the pulse.')
+    await expect(page.locator('#count')).toContainText('Practice: this round does not count.')
+    await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'On-time zone', 'On time', 'Early', 'Late', 'Missed', 'Extra'])
+    await fits(page, '#graph')
+  })
+}
+
+test('the practice walk keeps its marker and its sound, repeats with Try again and leads on to a fading walk', async ({ page }) => {
+  await open(page)
+  await calibrate(page, space, 'keyboard')
+  await visit(page, 'Keep the beat')
+  await clear(page)
+  await start(page)
+  expect(await moves(page, 11.9 * 750, 750)).toEqual(bars(4, 8))
+  expect(await starts(page, 'step')).toHaveLength(12)
+  await fits(page, '#steps')
+  await run(page, 10_000)
+  await expect(page.locator('#verdict')).toHaveText('Not quite')
+  await expect(page.locator('#next')).toHaveText('Next walk')
+  await expect(page.locator('#count')).toContainText('Practice: this round does not count.')
+  await fits(page, '#graph')
+  await clear(page)
+  await page.click('#retry')
+  expect(await moves(page, 11.9 * 750, 750)).toEqual(bars(4, 8))
+  await run(page, 10_000)
+  await clear(page)
+  await page.click('#next')
+  const beat = await tempo(page)
+  expect(beat).not.toBe(750)
+  expect(await moves(page, 11.5 * beat, beat)).toEqual([...bars(4), 'rest 8'])
 })

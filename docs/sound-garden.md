@@ -59,7 +59,9 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 A filled box is an expected tap. Every beetle step shows in advance. A woodpecker knock shows in advance only in Play with me and in Two steps at a time. In every other woodpecker round the boxes and their text description stay empty until the whole answer is in, also between the two takes.
 
-**Answer.** Every result starts with Right or Not quite, then names what differed. A walk that is Right with one missed step says that one missed step is still right. When taps could not be scored it says so, gives no verdict and offers the Timing window.
+Under the middle of each expected step stands a band, the on-time zone. It reaches 15% of a step to each side, which is the tolerance. It is taller than the marks, and a thin line in it shows the exact place of each tap. It shows with and without a timing setup, wherever an expected tap shows. A normal woodpecker round has no band before the answer. The step row has no When to tap lines.
+
+**Answer.** Every result starts with Right or Not quite, then names what differed. A walk has one allowed slip: one step may be missed, early or late. An extra tap makes the round not right. This holds for the opening walk, Keep the beat, the easier walk and the reviews. A walk that is Right with one slip names it and says that it is still right. A walk that is Not quite repeats the rule after what went wrong. The woodpecker has no allowed slip. When taps could not be scored it says so, gives no verdict and offers the Timing window.
 
 **After an answer.** In the four beat activities and the reviews of the counted ones, three buttons say what they start:
 
@@ -82,7 +84,7 @@ The result adds a second choice beside Try again:
 
 A review follows the same table, but once it is answered, Next walk or Next rhythm gives way to its second round or its level. A review that nobody tapped without scored timing is still unanswered: Try again repeats its example and Next walk or Next rhythm brings a new one. In the counted levels and their reviews the shortcut to another activity (Echo the rhythm or Mix) is hidden on Not quite and Not scored results. It stays after Right and Play with me.
 
-**Graph.** With the answer comes one time line, during the replay and on the result. The top row is named Expected and fills the box of each expected tap. The row below is named Your taps and shows the player's taps at their real places. A line drops from each expected step through the taps, so the space between a tap and its line shows how far off it was. The legend calls the line When to tap. When a half has only rests, the heading says No expected taps. Five marks differ in shape and colour, a legend names them, and a text description names every mark:
+**Graph.** With the answer comes one time line, during the replay and on the result. The top row is named Expected and fills the box of each expected tap. The row below is named Your taps and shows the player's taps at their real places. A line drops from each expected step through the taps, so the space between a tap and its line shows how far off it was. The legend calls the line When to tap. The band around it is the On-time zone, drawn as on the step row, also for taps that were not scored. When a half has only rests, the heading says No expected taps. Five marks differ in shape and colour, a legend names them, and a text description names every mark:
 
 - **On time:** a tap inside the tolerance of its step.
 - **Early** or **late:** the closest tap to an expected step that no tap hit. That step is not also missed.
@@ -125,6 +127,8 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 ### Stage 2. Keep the beat: pulse
 
+**Practice walk:** The very first round is a practice walk at 80 bpm: four lead-in steps, then eight steps at full volume. The marker and the pulse light go to the end. It comes until it is answered once, also for a player who already has other walks, and does not change the count. After any answer Next walk opens a fading walk. After a miss Try again repeats the practice walk, and Next walk stands beside it. No review starts with it.
+
 **Mini-game:** Follow four beetle steps and keep tapping for eight beats as the last four steps fade out. Call the steady spacing pulse after the first walk. The step row shows all eight taps in advance. Its marker hides on the fading or silent steps, as the pulse light does.
 
 **Feedback:** Play footsteps and recorded taps together. Point out where the taps began to run ahead or fall behind, and show every tap on the graph.
@@ -133,7 +137,7 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 **Easier retry:** Keep all steps audible at 70 bpm and walk for four beats. The marker moves to the end.
 
-**Mastery:** On 3 of 4 unheard walks at varied tempos from 72 to 96 bpm, independently hit at least 7 of 8 beats in tolerance with no extra taps.
+**Mastery:** On 3 of 4 unheard walks at varied tempos from 72 to 96 bpm, independently hit at least 7 of 8 beats in tolerance with no extra taps. The other beat may be missed, early or late.
 
 **Review:** Day 1, follow a new walker. Day 3, continue through silence. Day 7, follow two contrasting speeds in separate walks.
 

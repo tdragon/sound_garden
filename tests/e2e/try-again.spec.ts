@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { bar, calibrate, clear, fits, open, play, progress, run, space, start, starts, visit } from './visit'
+import { bar, calibrate, clear, fits, open, play, practised, progress, run, space, start, starts, tempo, visit } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -8,7 +8,6 @@ const names = (page: Page) => page.locator('#again:visible, #slow:visible').eval
   all.map(node => [node.textContent!.trim(), node.getAttribute('aria-label'), node.getAttribute('aria-pressed')]))
 const round = (slow = false) => [['Again', 'Again (Replay)', null], ['Slower', null, String(slow)]]
 const answered = (slow = false) => [['Hear it again', 'Hear it again', null], [slow ? 'Try at normal speed' : 'Try slower', null, null]]
-const tempo = async (page: Page) => 60_000 / Number((await progress(page, 'garden-pulse')).used.at(-1)!.slice(5))
 
 // The beat, the places of the right taps, the end of the round and the length of its replay, all in ms.
 const activities = [
@@ -25,6 +24,7 @@ const activities = [
 
 for (const [name, second, timing] of activities) {
   test(`${name} offers Try again during and after the replay of a miss`, async ({ page }) => {
+    await practised(page)
     await open(page)
     await calibrate(page, space, 'keyboard')
     await visit(page, name)
@@ -104,6 +104,7 @@ for (const [name, second, timing] of activities) {
   })
 
   test(`${name} has no Try again after Right or Play with me`, async ({ page }) => {
+    await practised(page)
     await open(page)
     await calibrate(page, space, 'keyboard')
     await visit(page, name)

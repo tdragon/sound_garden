@@ -14,7 +14,7 @@ test.describe.configure({ mode: 'parallel' })
 // A returning learner who already met the first pattern and walk.
 async function returning(page: Page, player: Player, place: 'Stage 2' | 'Stage 3' | 'Mix') {
   const progress: Saved = {
-    pulse: { used: ['walk-84'], trials: [], mastered: false },
+    pulse: { used: ['walk-80', 'walk-84'], trials: [], mastered: false },
     rhythm: { used: ['rhythm-1011'], trials: [], mastered: false },
     place,
   }

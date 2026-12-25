@@ -278,10 +278,11 @@ describe('bird reviews', () => {
   })
 })
 
+// The practice walk of Keep the beat is already answered.
 function walking(correction?: number) {
   const run = setup(correction)
   if (correction === undefined) run.state.correction = undefined
-  const lesson = new PulseLesson(run.garden, run.host, run.interruption, run.save)
+  const lesson = new PulseLesson(run.garden, run.host, run.interruption, run.save, { used: ['walk-80'], trials: [] })
   function answer(skip = 0) {
     const beat = 60000 / Number(run.state.progress!.used.at(-1)!.slice(5, 7))
     return run.play(Array.from({ length: 8 - skip }, (_, i) => (4 + i) * beat))
@@ -319,6 +320,17 @@ describe('pulse reviews', () => {
     expect(unscored.completed).toEqual(['Stage 2'])
   })
 
+  it('the practice walk sets the dates by the same rule', () => {
+    const run = setup(0)
+    const lesson = new PulseLesson(run.garden, run.host, run.interruption, run.save)
+    lesson.stage()
+    run.play([3000])
+    expect(run.completed).toEqual([])
+    lesson.tryAgain()
+    run.play(Array.from({ length: 8 }, (_, i) => (4 + i) * 750))
+    expect(run.completed).toEqual(['Stage 2'])
+  })
+
   it('keeps going through four silent steps on day 3', () => {
     const run = walking(0)
     run.lesson.recall({ day: 3, step: 0 })
@@ -350,13 +362,13 @@ describe('pulse reviews', () => {
     expect(run.recalled).toEqual([])
     expect(run.state.result).toMatchObject({ next: 'Next walk', onward: undefined })
     run.lesson.tryAgain()
-    expect(run.state.progress!.used).toHaveLength(1)
+    expect(run.state.progress!.used).toHaveLength(2)
     run.play()
     run.play()
     expect(run.recalled).toEqual([])
     run.lesson.next()
     expect(run.places).toEqual([])
-    expect(new Set(run.state.progress!.used).size).toBe(2)
+    expect(new Set(run.state.progress!.used).size).toBe(3)
     run.answer()
     expect(run.recalled).toEqual([{ stage: 'Stage 2', success: true }])
   })
@@ -370,7 +382,7 @@ describe('pulse reviews', () => {
       run.lesson.tryAgain()
       run.answer()
       expect(run.state.verdict).toBe('Right')
-      expect(run.state.progress).toMatchObject({ used: [expect.any(String)], trials: [] })
+      expect(run.state.progress).toMatchObject({ used: ['walk-80', expect.any(String)], trials: [] })
       expect(run.recalled).toEqual([{ stage: 'Stage 2', success: false }])
       expect(run.state.result.next).toBe('Keep the beat')
     }
