@@ -186,6 +186,41 @@ describe('a round of Scales', () => {
     }
   })
 
+  it('starts on all twelve notes from C4 to B4', () => {
+    const random = Math.random
+    Math.random = seeded(5)
+    try {
+      const { lesson, answer } = open()
+      const firsts = new Set<number>()
+      for (let i = 0; i < 100; i++) {
+        lesson.stage()
+        firsts.add(answer()[0]!)
+      }
+      expect([...firsts].sort((a, b) => a - b)).toEqual(Array.from({ length: 12 }, (_, i) => 60 + i))
+    } finally { Math.random = random }
+  })
+
+  it('takes the names of both versions from their own scales, from every first note', () => {
+    for (const quality of both) for (let i = 0; i < 12; i++) for (const day of [undefined, 1] as const) {
+      const length = day ? 3 : 8
+      const [notes, mine] = [scaleOf(60 + i, quality, length), scaleOf(60 + i, other(quality), length)]
+      const id = ['scale', ...notes].join('-')
+      const [right, wrong] = [names[quality][i]!, names[other(quality)][i]!].map(text => text.split(' ').slice(0, length)) as [string[], string[]]
+      const { lesson, state, listen, confirm } = open(taught(2, { used: only(id) }))
+      if (day) lesson.recall({ day, step: 0 })
+      else lesson.stage()
+      expect(listen().map(({ pitch }) => pitch)).toEqual(notes)
+      if (day) confirm({ name: nameOf(other(quality)) })
+      else confirm({ name: nameOf(other(quality)) }, { keys: mine })
+      const shown = state.view!.marks!.names
+      const fits = (keys: readonly number[], own: readonly string[]) => keys.every((key, step) => shown.get(key)!.split(' ').includes(own[step]!))
+      expect(fits(notes, right) && fits(mine, wrong), `${id} ${[...shown.values()]}`).toBe(true)
+      expect([...shown.values()].some(text => text.includes(' ')), id).toBe(right[0] !== wrong[0])
+      const told = `${nameOf(other(quality))} is written ${wrong.slice(0, -1).join(', ')} and ${wrong.at(-1)}.`
+      expect(state.result.text.includes(told), id).toBe(right[0] !== wrong[0])
+    }
+  })
+
   it('plays the built notes before Choose without a change to the round', () => {
     const { lesson, state, listen } = open()
     lesson.stage()

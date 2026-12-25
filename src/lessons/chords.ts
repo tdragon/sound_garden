@@ -7,13 +7,12 @@ import {
   chordOn, easierChanges, freshChanges, freshTriad, qualityOf, repeated, reviewChanges, reviewTriad, revoiced, triadExample, triadOf, triadStep,
   type KeyExample, type Quality,
 } from './examples'
-import { nameIn } from './intervals'
+import { compare, nameIn, otherKind as other } from './intervals'
 import { broken, chord, KeyLesson, listed, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 type Play = ConstructorParameters<typeof KeyLesson>[3]
 type Shown = Marks['keys'][number]['kind']
 const answers = ['Major', 'Minor'] as const
-const other = (quality: Quality): Quality => quality === 'major' ? 'minor' : 'major'
 const say = (name: string) => name.replace(' ', ' or ')
 const shown = (notes: readonly number[], kind: Shown) => notes.map(pitch => ({ pitch, kind }))
 const triadLevels = ['one note at a time, then together', 'only together']
@@ -69,7 +68,7 @@ abstract class TriadLesson extends ChordLesson {
 
   protected shownWith(mine: readonly number[] = []): Marks {
     const { notes } = this.example
-    return { names: new Map([...notes, ...mine].map(pitch => [pitch, this.name(pitch)])), keys: [...shown(notes, 'heard'), ...shown(mine, 'yours')] }
+    return { names: compare(notes, mine).names, keys: [...shown(notes, 'heard'), ...shown(mine, 'yours')] }
   }
 }
 
@@ -116,7 +115,9 @@ export class MajorMinorLesson extends TriadLesson {
   protected explain(answers: readonly KeyAnswer[] = []) {
     const chosen = this.chosen(answers)
     if (!chosen || chosen === this.quality) return `${this.called}.`
-    return `${this.called}, but you chose ${chosen}, where the middle note is one key ${chosen === 'major' ? 'higher' : 'lower'}: ${this.name(this.version(chosen)[1]!)}.`
+    const mine = this.version(chosen)
+    const { yours, respelled } = compare(this.example.notes, mine)
+    return `${this.called}, but you chose ${chosen}, where the middle note is one key ${chosen === 'major' ? 'higher' : 'lower'}: ${yours(mine[1]!)}.${respelled}`
   }
 
   protected marks(answers: readonly KeyAnswer[] = []) {
@@ -157,8 +158,10 @@ export class BuildLesson extends TriadLesson {
   protected explain(answers: readonly KeyAnswer[] = []) {
     const { notes } = this.example
     const mine = this.mine(answers) ?? notes
-    const names = (all: readonly number[], without: readonly number[]) => listed(all.filter(note => !without.includes(note)).map(note => say(this.name(note))))
-    return mine.join() === notes.join() ? `${this.called}.` : `${this.called}, but you played ${names(mine, notes)} instead of ${names(notes, mine)}.`
+    const { yours, respelled } = compare(notes, mine)
+    const names = (all: readonly number[], without: readonly number[], name: (pitch: number) => string) =>
+      listed(all.filter(note => !without.includes(note)).map(note => say(name(note))))
+    return mine.join() === notes.join() ? `${this.called}.` : `${this.called}, but you played ${names(mine, notes, yours)} instead of ${names(notes, mine, note => this.name(note))}.${respelled}`
   }
 
   protected marks(answers: readonly KeyAnswer[] = []) { return this.shownWith(this.mine(answers)) }
@@ -174,12 +177,15 @@ export class BuildLesson extends TriadLesson {
   override turn() {
     const now = this.turned ? other(this.quality) : this.quality
     const [from, to] = [this.version(now), this.version(other(now))] as [number[], number[]]
-    const [low, middle, top] = to.map(note => this.name(note))
+    // Each chord has the names of its own scale, so the notes that stay can change their names.
+    const spelled = (quality: Quality) => this.version(quality).map(note => nameIn(to[0]!, quality, note))
+    const [before, after] = [spelled(now), spelled(other(now))]
+    const renamed = before[0] === after[0] ? '' : `, now written ${after[0]} and ${after[2]}`
     const cues = this.cues([...chord(from, 0), ...chord(to, 1.5)])
     cues[3]!.draw = () => {
       this.turned = !this.turned
-      this.garden.mark({ names: new Map(to.map(note => [note, this.name(note)])), keys: shown(to, 'heard') },
-        `Now it is ${other(now)}: the middle note moved one key ${now === 'major' ? 'down' : 'up'}, from ${this.name(from[1]!)} to ${middle}. ${low} and ${top} stay.`)
+      this.garden.mark({ names: new Map(to.map((note, i) => [note, after[i]!])), keys: shown(to, 'heard') },
+        `Now it is ${other(now)}: the middle note moved one key ${now === 'major' ? 'down' : 'up'}, from ${before[1]} to ${after[1]}. ${before[0]} and ${before[2]} stay${renamed}.`)
     }
     this.play(cues)
   }

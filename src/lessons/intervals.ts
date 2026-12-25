@@ -5,7 +5,7 @@ import type { Exercise } from '../review'
 import { callLength } from '../sounds'
 import { beat } from '../calibration'
 import { Assessment, type Trial } from './assessment'
-import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, reviewLeap, scales, type Distance, type KeyExample, type Leap, type Quality } from './examples'
+import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, qualityOf, reviewLeap, scales, type Distance, type KeyExample, type Leap, type Quality } from './examples'
 import { KeyLesson, listed, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 export interface LeapProgress extends KeyProgress {
@@ -52,14 +52,34 @@ export function spellScale(first: number, quality: Quality): readonly string[] {
   })
 }
 
+export const otherKind = (quality: Quality): Quality => quality === 'major' ? 'minor' : 'major'
+
 // The name of any key in a round from this first note: from its scale, else from the other scale
-// on the same note, else both names of the key.
+// if that one calls the first note the same (D♭ major and C♯ minor do not), else both names of the key.
 export function nameIn(first: number, quality: Quality, pitch: number) {
-  for (const scale of [quality, quality === 'major' ? 'minor' : 'major'] as const) {
+  const [own, other] = [spellScale(first, quality), spellScale(first, otherKind(quality))]
+  for (const [scale, names] of [[quality, own], [otherKind(quality), other]] as const) {
     const step = scales[scale].findIndex(step => (first + step - pitch) % 12 === 0)
-    if (step >= 0) return spellScale(first, scale)[step]!
+    if (step >= 0 && names[0] === own[0]) return names[step]!
   }
   return namesOf(pitch).join(' ')
+}
+
+// The names for a chord or scale and the player's version of it. A version that is the other kind on
+// the same first note takes its names from its own scale. A key that both call differently shows both names.
+export function compare(notes: readonly number[], mine: readonly number[]) {
+  const first = notes[0]!
+  const quality = qualityOf(notes)
+  const other = otherKind(quality)
+  const swapped = mine.join() === notes.map(note => first + scales[other][scales[quality].indexOf(note - first)]!).join()
+  const heard = (pitch: number) => nameIn(first, quality, pitch)
+  const yours = (pitch: number) => nameIn(first, swapped ? other : quality, pitch)
+  const names = new Map([...notes, ...mine].map(pitch => {
+    const [one, two] = [(notes.includes(pitch) ? heard : yours)(pitch), (mine.includes(pitch) ? yours : heard)(pitch)]
+    return [pitch, one === two ? one : namesOf(pitch).join(' ')]
+  }))
+  const respelled = heard(first) === yours(first) ? '' : ` ${other === 'major' ? 'Major' : 'Minor'} is written ${listed(mine.map(yours))}.`
+  return { names, yours, respelled }
 }
 
 // How long the first note of an easier retry lasts under the second.

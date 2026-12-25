@@ -211,6 +211,26 @@ describe('the accepted answer', () => {
   })
 })
 
+describe('the first notes', () => {
+  it.each(all)('of %s are all twelve from C4 to B4, and its highest note is as planned', name => {
+    const random = Math.random
+    Math.random = seeded(5)
+    try {
+      const { lesson, state, round, answer } = open(name)
+      const [firsts, heard] = [new Set<number>(), new Set<number>()]
+      for (let i = 0; i < 400; i++) {
+        lesson.stage()
+        firsts.add(round()[0]!)
+        for (const { sound } of state.cues) if (sound) heard.add((sound as Note).pitch)
+        // A miss after two right answers keeps the rounds moving between the steps.
+        answer(i % 3 > 0)
+      }
+      expect([...firsts].sort((a, b) => a - b)).toEqual(Array.from({ length: 12 }, (_, i) => 60 + i))
+      expect(Math.max(...heard)).toBe(name === 'Chord changes' ? 85 : 78)
+    } finally { Math.random = random }
+  })
+})
+
 describe('the results', () => {
   const told = (name: Game, id: string, answer: KeyAnswer) => {
     const { lesson, state, listen, confirm } = open(name, only(id))
@@ -228,6 +248,33 @@ describe('the results', () => {
     expect(told('Build the chord', minor, { keys: [60, 67, 63] })).toBe('This was C minor: C, E♭ and G.')
     expect(told('Build the chord', minor, { keys: [60, 64, 67] })).toBe('This was C minor: C, E♭ and G, but you played E instead of E♭.')
     expect(told('Build the chord', major, { keys: [60, 66, 63] })).toBe('This was C major: C, E and G, but you played E♭ and F♯ or G♭ instead of E and G.')
+  })
+
+  it('take the names of both versions from their own scales, for every chord', () => {
+    for (const id of triads) for (const name of ['Major or minor', 'Build the chord'] as const) {
+      const notes = numbersOf(id)
+      const [quality, i] = [kindOf(notes), notes[0]! - 60]
+      const mine = triadOf(notes[0]!, other(quality))
+      const [right, wrong] = [names[quality][i]!.split(' '), names[other(quality)][i]!.split(' ')]
+      const { lesson, state, listen, confirm, wrong: miss } = open(name, only(id))
+      lesson.stage()
+      listen()
+      confirm(miss())
+      const shown = state.view!.marks!.names
+      expect(notes.map(note => shown.get(note)!.split(' ').includes(right[notes.indexOf(note)]!)), id).toEqual([true, true, true])
+      expect(mine.map(note => shown.get(note)!.split(' ').includes(wrong[mine.indexOf(note)]!)), id).toEqual([true, true, true])
+      // Only a key with two names shows two.
+      expect([...shown.values()].some(text => text.includes(' ')), id).toBe(right[0] !== wrong[0])
+      expect(state.result.text.includes(`${nameOf(other(quality))} is written ${wrong[0]}, ${wrong[1]} and ${wrong[2]}.`), id).toBe(right[0] !== wrong[0])
+    }
+    const [major, minor] = ['chord-61-65-68', 'chord-68-71-75'] as const
+    expect(told('Major or minor', major, { name: 'Minor' })).toBe(
+      'This was D♭ major: D♭, F and A♭, but you chose minor, where the middle note is one key lower: E. Minor is written C♯, E and G♯.')
+    expect(told('Build the chord', minor, { keys: [68, 75, 72] })).toBe(
+      'This was G♯ minor: G♯, B and D♯, but you played C instead of B. Major is written A♭, C and E♭.')
+    // An answer that is neither chord shows both names of a black key outside the scale.
+    expect(told('Build the chord', minor, { keys: [68, 71, 70] })).toBe('This was G♯ minor: G♯, B and D♯, but you played A♯ instead of D♯.')
+    expect(told('Build the chord', major, { keys: [61, 64, 69] })).toBe('This was D♭ major: D♭, F and A♭, but you played E and A instead of F and A♭.')
   })
 
   it('name the chords by letter, tell of home and point to the first chord that differs', () => {
@@ -275,6 +322,22 @@ describe('Change the middle note', () => {
       expect(listen().map(({ pitch }) => pitch)).toEqual([...two, ...one])
       expect(state.view!.marks!.keys.map(({ pitch }) => pitch)).toEqual(one)
       expect(state.saved).toEqual(saved)
+    }
+    // Each chord keeps the names it has as a round of its own, from every lowest note.
+    for (const id of triads) {
+      const [low] = numbersOf(id) as [number]
+      const quality = kindOf(numbersOf(id))
+      const { lesson, state, listen, answer } = open('Build the chord', only(id))
+      lesson.stage()
+      answer()
+      for (const [from, to] of [[quality, other(quality)], [other(quality), quality]] as const) {
+        lesson.turn()
+        listen()
+        const [before, after] = [names[from][low - 60]!.split(' '), names[to][low - 60]!.split(' ')]
+        expect([...state.view!.marks!.names.values()], id).toEqual(after)
+        expect(state.caption).toBe(`Now it is ${to}: the middle note moved one key ${to === 'minor' ? 'down' : 'up'}, from ${before[1]} to ${after[1]}. ` +
+          `${before[0]} and ${before[2]} stay${before[0] === after[0] ? '' : `, now written ${after[0]} and ${after[2]}`}.`)
+      }
     }
     // No other game offers it.
     for (const name of ['Major or minor', 'Chord changes'] as const) {

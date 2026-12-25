@@ -5,7 +5,7 @@ import { Assessment, countText } from './assessment'
 import {
   freshScale, partOf, qualities, qualityOf, reviewScale, revoiced, scaleLengths, scaleOf, scales, type KeyExample, type Quality,
 } from './examples'
-import { nameIn } from './intervals'
+import { compare, nameIn } from './intervals'
 import { KeyLesson, listed, together, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 const answers = ['Major', 'Minor'] as const
@@ -112,6 +112,7 @@ export class ScalesLesson extends KeyLesson {
   }
 
   private name(pitch: number) { return nameIn(this.example.notes[0]!, this.quality, pitch) }
+  private compared(answers?: readonly KeyAnswer[]) { return compare(this.example.notes, answers ? this.mine(answers) : []) }
 
   protected explain(answers?: readonly KeyAnswer[]) {
     const { notes } = this.example
@@ -120,20 +121,21 @@ export class ScalesLesson extends KeyLesson {
     const wrong = keys ? this.misplaced(keys) : []
     const all = listed(notes.map(note => this.name(note)))
     if (!answers) return `This was ${scale}: ${all}.`
+    const { yours, respelled } = this.compared(answers)
     const slip = wrong.length ? `${wrong.length > 1 ? `your steps ${listed(wrong.map(i => String(i + 1)))} differed: step` : 'your step'} ${wrong[0]! + 1} was ${
-      this.name(keys![wrong[0]!]!).replace(' ', ' or ')} instead of ${this.name(notes[wrong[0]!]!)}` : ''
+      yours(keys![wrong[0]!]!).replace(' ', ' or ')} instead of ${this.name(notes[wrong[0]!]!)}` : ''
     const called = quality !== this.quality ? `you called it ${quality}` : ''
-    if (!this.naming) return slip ? `This was ${scale}, but ${slip}.` : `You built ${scale}: ${all}.`
-    if (!this.building) return `This was ${scale}: ${all}${called && `, but ${called}`}.`
+    if (!this.naming) return slip ? `This was ${scale}, but ${slip}.${respelled}` : `You built ${scale}: ${all}.`
+    if (!this.building) return `This was ${scale}: ${all}${called && `, but ${called}`}.${respelled}`
     return `This was ${scale}: ${called ? slip ? `${called}, and ${slip}` : `your notes were right, but ${called}` :
-      slip ? `your name was right, but ${slip}` : `your name and all ${numbers[notes.length as 3 | 5 | 8]} notes were right`}.`
+      slip ? `your name was right, but ${slip}` : `your name and all ${numbers[notes.length as 3 | 5 | 8]} notes were right`}.${respelled}`
   }
 
   protected marks(answers?: readonly KeyAnswer[]): Marks {
     const { notes } = this.example
     const mine = answers ? this.mine(answers) : []
     return {
-      names: new Map([...notes, ...mine].map(pitch => [pitch, this.name(pitch)])),
+      names: this.compared(answers).names,
       keys: [...notes.map((pitch, i) => ({ pitch, kind: 'heard' as const, order: i + 1 })), ...mine.map((pitch, i) => ({ pitch, kind: 'yours' as const, order: i + 1 }))],
     }
   }

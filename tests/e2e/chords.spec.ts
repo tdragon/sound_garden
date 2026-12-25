@@ -126,7 +126,7 @@ for (const player of [touchPlayer, keyboardPlayer]) {
       expect(await sounds(page) - sounded).toBe(plays)
       await expect(page.locator('#verdict')).toHaveText('Not quite')
       const chords = game === 'Chord changes' ? [chordOn(first, rest[0]!)] : [[first, ...rest]]
-      for (const pitch of chords[0]!) await expect(keys(page).nth(pitch - first)).toHaveAttribute('aria-label', /^[A-G][♯♭]?, .*heard/)
+      for (const pitch of chords[0]!) await expect(keys(page).nth(pitch - first)).toHaveAttribute('aria-label', /^[A-G][♯♭]?( or [A-G]♭)?, .*heard/)
       expect(await page.locator('#claviature [aria-label*="your key"]').count()).toBeGreaterThanOrEqual(3)
       const labels = await keys(page).evaluateAll(all => all.map(key => key.getAttribute('aria-label')!))
       expect(labels.filter(label => label.includes('your key') && !label.includes('heard')).length).toBeGreaterThan(0)
@@ -221,6 +221,28 @@ for (const player of [touchPlayer, keyboardPlayer]) {
     })
   })
 }
+
+test('a chord or scale of the other kind has the names of its own scale beside D♭ major', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await garden(page, keyboardPlayer, only('Build the chord', 'chord-61-65-68', up('chord-60-64-67', 2)))
+  const shown = () => page.locator('#claviature b').evaluateAll(all => all.map(name => name.textContent).filter(Boolean))
+  await visit(page, keyboardPlayer, 'Build the chord')
+  await asked(page)
+  await answer(page, keyboardPlayer, 'Build the chord', false)
+  await finished(page)
+  await expect(caption(page)).toHaveText('This was D♭ major: D♭, F and A♭, but you played E instead of F. Minor is written C♯, E and G♯.')
+  expect(await shown()).toEqual(['C♯ D♭', 'E', 'F', 'G♯ A♭'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  for (const [names, told] of [
+    [['C♯', 'E', 'G♯'], 'Now it is minor: the middle note moved one key down, from F to E. D♭ and A♭ stay, now written C♯ and G♯.'],
+    [['D♭', 'F', 'A♭'], 'Now it is major: the middle note moved one key up, from E to F. C♯ and G♯ stay, now written D♭ and A♭.'],
+  ] as const) {
+    await page.click('#middle')
+    await run(page, 3000)
+    await expect(caption(page)).toHaveText(told)
+    expect(await shown()).toEqual(names)
+  }
+})
 
 test('Scales counts no short scale and says that it is a warm-up', async ({ page }) => {
   await garden(page, keyboardPlayer)

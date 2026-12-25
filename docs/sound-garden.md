@@ -305,7 +305,7 @@ On the map Scales stands after Settle the clash. It is one game with one goal.
 
 **Answer:** Each key sounds when pressed and joins the answer. Take back removes the last key, Clear removes all, and Hear it plays them. Only Choose sends the answer, and only with the full number of notes. Speed and rhythm are never judged.
 
-**Feedback:** The right scale plays, then the player's, and both stand on the keys with note names. A scale uses each letter once, so C minor has E♭. One sentence speaks about the name and the notes. Then each differing step (3, 6 and 7, as far as the round goes) sounds in both versions over the first note.
+**Feedback:** The right scale plays, then the player's, and both stand on the keys with note names. A scale uses each letter once, so C minor has E♭. If the player's scale is the other kind, it has the names of its own scale: beside D♭ major stands C♯ minor. A key that both name differently shows both names, and the text lists the names of the player's scale. One sentence speaks about the name and the notes. Then each differing step (3, 6 and 7, as far as the round goes) sounds in both versions over the first note.
 
 **Easier retry:** The same scale from the same first note in parts of three, five and eight notes, up to the length of the missed round.
 
@@ -317,7 +317,7 @@ On the map Scales stands after Settle the clash. It is one game with one goal.
 
 Three counted games follow Scales on the map in this order: Major or minor, Build the chord, Chord changes. The last one leads on to Mix.
 
-**Sound:** One piano instrument plays every note of a round with one length and one level. A factor on all three notes makes the chords of an instrument equally loud within 1 dB (A-weighted), so only the notes can give the answer. A chord takes its note names from its scale.
+**Sound:** One piano instrument plays every note of a round with one length and one level. A factor on all three notes makes the chords of an instrument equally loud within 1 dB (A-weighted), so only the notes can give the answer. A chord takes its note names from its scale, also when it is compared with a chord of the other kind: D♭, F and A♭ stand beside C♯, E and G♯.
 
 **Before the answer:** The lowest note, or Home in Chord changes, is marked on the keys. No other lit key, name, colour, movement or text hints at the answer, also not in the text for screen readers.
 
