@@ -383,6 +383,57 @@ describe('Settle the clash', () => {
     }
   })
 
+  it('replays the clash and the calm pair with Again after Play with me, and the round does not count', () => {
+    const { lesson, state, listen } = settleOpen()
+    lesson.stage()
+    listen()
+    const { stays, moves } = state.view!.roles!
+    const { left } = lesson.count
+    const notes = [stays, moves, stays, closest(settling(stays), moves)]
+    lesson.assist()
+    expect(listen().map(({ pitch }) => pitch)).toEqual(notes)
+    const { text } = state.result
+    for (let i = 0; i < 2; i++) {
+      lesson.again()
+      expect(listen().map(({ pitch }) => pitch)).toEqual(notes)
+      expect(state.result.text).toBe(text)
+    }
+    expect(lesson.count).toMatchObject({ left, right: 0 })
+    expect(state.saved!.trials).toMatchObject([{ guided: true, independent: false }])
+  })
+
+  it('replays the same notes with Again after an own answer', () => {
+    for (const right of [true, false]) {
+      const { lesson, state, listen, confirm } = settleOpen()
+      lesson.stage()
+      listen()
+      const { stays, moves } = state.view!.roles!
+      const key = right ? settling(stays)[0]! : moves
+      confirm({ key })
+      lesson.again()
+      expect(listen().map(({ pitch }) => pitch))
+        .toEqual([stays, moves, stays, key, stays, key, ...right ? [] : [stays, closest(settling(stays), moves)]])
+    }
+  })
+
+  it('changes the instrument in the next round after any number of easier retries', () => {
+    for (let retries = 1; retries <= 8; retries++) {
+      const { lesson, state, listen, confirm } = settleOpen()
+      lesson.stage()
+      const { voice } = listen().at(-1)!
+      const { stays, moves } = state.view!.roles!
+      confirm({ key: moves })
+      for (let i = 1; i <= retries; i++) {
+        lesson.next()
+        expect(listen().map(note => note.voice)).toEqual([voice, voice])
+        confirm({ key: state.view!.active!.find(key => kindOf([stays, key]) === (i < retries ? 'clash' : 'blend'))! })
+      }
+      expect(state.result.next).toBe('Next round')
+      lesson.next()
+      for (const note of listen()) expect(note.voice, `${retries} retries`).not.toBe(voice)
+    }
+  })
+
   it('asks in counted rounds and reviews only for clashes', () => {
     const used: string[] = []
     for (let i = 0; i < 128; i++) used.push(freshSettle(used).id)

@@ -51,7 +51,7 @@ export class SettleLesson extends KeyLesson {
   protected heard(after: boolean): Tone[] {
     const { stays, moves, guided } = this
     const clash = together(stays, moves, 0, after ? 'The clash.' : undefined)
-    return guided && !after ? [...clash, ...together(stays, closest(this.right, moves), 2)] : clash
+    return guided ? [...clash, ...together(stays, closest(this.right, moves), 2, after ? 'The closest key that settles it.' : undefined)] : clash
   }
 
   // An open key is neither right nor wrong, so the round goes on.

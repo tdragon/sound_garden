@@ -375,12 +375,14 @@ export const effectOf = (a: number, b: number): Effect =>
 const notesIn = (id: string) => nameOf(id).split('-').slice(1).map(Number)
 
 // The instrument changes with every used round, and it is no part of what makes a round new.
+// Easier retries of Settle the clash keep the instrument of their round, so they do not count here.
 // The lowest note changes while an unused round allows it.
 function drawPair(names: readonly string[], used: readonly string[], random: () => number): KeyExample {
   const lowest = (id: string) => Math.min(...notesIn(id).slice(0, 2))
   const before = used.length ? lowest(used.at(-1)!) : undefined
   const { id } = unheard(names, used, random, name => lowest(name) !== before)
-  return { id, voice: players[used.length % players.length]!, notes: notesIn(id) }
+  const rounds = used.filter(id => !id.startsWith('settles-')).length
+  return { id, voice: players[rounds % players.length]!, notes: notesIn(id) }
 }
 
 // The lowest note is one of the first six keys of an octave for every distance that fits, so it
