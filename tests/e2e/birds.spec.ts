@@ -62,7 +62,7 @@ async function stage(page: Page) {
   for (let i = 0; i < 2; i++) {
     await page.click('#assist')
     await advance(page, 5400)
-    await page.click('#next')
+    await page.click(i ? '#onward' : '#next')
   }
   await advance(page, 2400)
 }

@@ -23,6 +23,12 @@ Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move
 
 During the four-beat **Play with me** count-in, S toggles half speed without adding a beat. Resuming restores focus to the previous control when available, so you can press Space immediately if you paused on the stump.
 
+## Pulse and rhythm
+
+After the birds, walk with the beetle and echo the woodpecker on the stump. **Footsteps** plays eight steps alone before another try, and **Slower** at a result retries at half speed. After a round the stump keeps focus, so Space never presses Next by accident. Shift+Tab reaches Next.
+
+Taps are scored only after **Timing** is calibrated for the current input and output. Without it you still hear both versions, and nothing counts as a pass or a miss. During a woodpecker lesson, **Timing > Untimed pattern** lets you enter one knock or rest per step at any pace. Stage 3 has eight unfamiliar bars. Once all eight are used, older ones return as new items.
+
 ## Focused checks
 
 Install Chromium once with `npx playwright install chromium`. Playwright starts its own local server on port 4173 (override with `GARDEN_PORT`). The startup check installs a clean temporary copy and opens it in Chromium.
@@ -30,6 +36,7 @@ Install Chromium once with `npx playwright install chromium`. Playwright starts 
 ```sh
 npm test -- tests/controls.test.ts
 npm run e2e -- tests/e2e/garden.spec.ts
+npm run e2e -- tests/e2e/rhythm.spec.ts
 npm run test:count-in
 node --test tests/startup.test.mjs
 ```

@@ -334,3 +334,11 @@ dialog button { margin: 24px auto 6px }
   .bubble:has(#windows:not([hidden])) #caption { font-size: 18px }
   .bubble:has(#windows:not([hidden])) button { min-height: 44px }
 }
+.woodpecker { transition: top .35s ease-out, left .35s ease-out }
+.woodpecker.hopped { top: 63%; left: 50% }
+.on-stump #caption { max-width: 34ch }
+@media (max-width: 790px) {
+  .on-stump .invitation { top: 130px; transform: translateX(-50%) }
+  .on-stump .nest { visibility: hidden }
+  .on-stump #caption { font-size: clamp(19px, 5vw, 25px); max-width: 100% }
+}

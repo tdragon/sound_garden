@@ -1,11 +1,14 @@
 import './styles.css'
 import { GardenAudio, type Cue } from './audio'
 import { beat, Calibration, total, warmups } from './calibration'
-import { mountGarden, type GardenAction } from './garden'
+import { mountGarden, type GardenAction, type Place } from './garden'
 import { Interruption } from './interruption'
 import { Take, type WalkRecord } from './scoring'
 import { audioTime, captureEnd, type Input } from './timing'
 import { BirdLesson } from './lessons/birds'
+import { PulseLesson } from './lessons/pulse'
+import { RhythmLesson } from './lessons/rhythm'
+import type { Host } from './lessons/taps'
 
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const status = document.querySelector('#timing-status')!
@@ -21,20 +24,50 @@ let volume = .1
 let needsCount = false
 let counting: { remaining: number, last?: number, next: number } | undefined
 let routeChanged = false
-let returnToBird = false
-const birds = new BirdLesson(garden, playBirds, interruption, progress => {
-  document.dispatchEvent(new CustomEvent('garden-birds', { detail: progress }))
-})
+let returnToLesson = false
+const save = (name: string) => (progress: object) => {
+  document.dispatchEvent(new CustomEvent(name, { detail: progress }))
+}
+const birds = new BirdLesson(garden, playBirds, interruption, save('garden-birds'), go)
+const host: Host = {
+  play(cues, record, start) {
+    stopPulse()
+    counting = undefined
+    capture = record && { record, kind: 'lesson' }
+    const soon = audio.reading().audio + 50
+    return audio.play(cues, false, Math.max(start ?? soon, soon))
+  },
+  stop() {
+    capture = undefined
+    audio.cancel()
+  },
+  get now() { return audio.reading().audio },
+  get correction() { return calibration.correction },
+  enterSteps, practice: savePractice, go,
+}
+const pulse = new PulseLesson(garden, host, interruption, save('garden-pulse'))
+const rhythm = new RhythmLesson(garden, host, interruption, save('garden-rhythm'))
+let lesson: BirdLesson | PulseLesson | RhythmLesson = birds
 let pulseFrame: number | undefined
 let pulseStart = 0
-let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' } | undefined
+let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' | 'lesson' } | undefined
 let practice: { cues: Cue[], walk?: WalkRecord } | undefined
-let pattern: boolean[] | undefined
+let pattern: { hits: boolean[], done: (hits: boolean[]) => void } | undefined
 
 function steps(count: number, countingIn = false, interval = beat): Cue[] {
   return Array.from({ length: count }, (_, i) => ({
     at: i * interval, sound: 'step', draw: () => garden.beat(countingIn),
   }))
+}
+
+function go(place: Place, start?: number) {
+  switch (place) {
+    case 'Walk': lesson = pulse; pulse.open(); break
+    case 'Woodpecker': lesson = rhythm; rhythm.open(start); break
+    case 'Stage 1': lesson = birds; birds.stage(); break
+    case 'Stage 2': lesson = pulse; pulse.stage(); break
+    case 'Stage 3': lesson = rhythm; rhythm.stage(); break
+  }
 }
 
 function clearTake() {
@@ -70,7 +103,7 @@ navigator.mediaDevices?.addEventListener('devicechange', () => interrupt('route'
 function openSetup() {
   stopPulse()
   interruption.endActivity()
-  if (routeChanged) returnToBird = true
+  if (routeChanged) returnToLesson = true
   routeChanged = false
   audio.cancel()
   clearTake()
@@ -78,11 +111,11 @@ function openSetup() {
 }
 
 function leaveSetup() {
-  if (returnToBird) {
-    returnToBird = false
+  if (returnToLesson || garden.phase === 'echo') {
+    returnToLesson = false
     interruption.resume()
   } else if (garden.phase === 'visitor' || garden.phase === 'feedback') {
-    birds.again()
+    lesson.again()
   } else if (garden.phase === 'question') {
     startPulse()
   }
@@ -184,23 +217,35 @@ button('walk').onclick = walk
 
 function untimed() {
   setup.close()
-  pattern = []
+  if (lesson === rhythm && garden.phase !== 'preview') {
+    returnToLesson = false
+    rhythm.stepwise()
+    return
+  }
   interruption.startActivity(untimed)
+  enterSteps(hits => {
+    savePractice([...steps(4), ...hits.flatMap((hit, i): Cue[] => hit ? [{ at: i * beat, sound: 'knock' }] : [])])
+    replayPractice()
+  })
+}
+button('untimed').onclick = untimed
+
+function enterSteps(done: (hits: boolean[]) => void) {
+  pattern = { hits: [], done }
   garden.activity('Step 1 of 4')
   button('knock').hidden = button('rest').hidden = false
   button('knock').focus()
 }
-button('untimed').onclick = untimed
 
 function enter(knock: boolean) {
   if (!pattern) return
-  pattern.push(knock)
-  if (pattern.length === 4) {
-    savePractice([...steps(4), ...pattern.flatMap((hit, i): Cue[] => hit ? [{ at: i * beat, sound: 'knock' }] : [])])
+  const { hits, done } = pattern
+  hits.push(knock)
+  if (hits.length === 4) {
     clearTake()
-    replayPractice()
+    done(hits)
   } else {
-    garden.activity(`Step ${pattern.length + 1} of 4`)
+    garden.activity(`Step ${hits.length + 1} of 4`)
     button(knock ? 'knock' : 'rest').focus()
     if (knock) audio.sound({ at: audio.reading().audio, sound: 'knock' })
   }
@@ -212,9 +257,11 @@ function tap(timestamp: number, method: Input) {
   if (!audio.check()) return
   const reading = audio.reading()
   if (method !== calibration.input) {
+    const scored = calibration.correction !== undefined
     input.value = method
     changeRoute()
-    if (capture) {
+    // An unscored lesson take can continue with either input.
+    if (capture && (scored || capture.kind !== 'lesson')) {
       openSetup()
       return
     }
@@ -316,7 +363,8 @@ function handle(action: GardenAction) {
         setup.close()
         clearTake()
         if (action.type === 'mute') {
-          returnToBird = false
+          returnToLesson = false
+          lesson = birds
           needsCount = true
           interruption.complete()
         }
@@ -340,10 +388,14 @@ function handle(action: GardenAction) {
       birds.wake(needsCount)
       needsCount = false
       break
-    case 'next': birds.next(); break
-    case 'assist': birds.assist(); break
-    case 'again': birds.again(); break
-    case 'slow': birds.again(true); break
+    case 'next': lesson.next(); break
+    case 'onward': go(action.to); break
+    case 'assist': lesson.assist(); break
+    case 'footsteps':
+      if (!(lesson instanceof BirdLesson)) lesson.footsteps()
+      break
+    case 'again': lesson.again(); break
+    case 'slow': lesson.again(true); break
     case 'audition': birds.audition(action.voice); break
     case 'choose': birds.choose(action.position, action.window); break
   }

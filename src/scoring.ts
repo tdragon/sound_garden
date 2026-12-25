@@ -46,7 +46,7 @@ export class Take {
 
   constructor(
     readonly onsets: number[], readonly beat: number, readonly delay: number | undefined,
-    last = onsets[onsets.length - 1]!,
+    last = onsets[onsets.length - 1]!, private origin = onsets[0]!,
   ) {
     this.end = captureEnd(last, beat, delay ?? 0)
   }
@@ -59,7 +59,7 @@ export class Take {
     if (now <= this.end) return
     const result = scoreTaps(this.onsets, this.raw, this.beat, this.delay ?? 0)
     return {
-      comparison: comparison(result.hits, this.onsets[0]!),
+      comparison: comparison(result.hits, this.origin),
       score: this.delay === undefined ? undefined : result,
     }
   }

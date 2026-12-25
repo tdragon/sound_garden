@@ -63,9 +63,11 @@ function paintGarden() {
   })
 }
 
-type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'feedback' | 'confirmed'
+type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed'
+export type Place = 'Walk' | 'Woodpecker' | 'Stage 1' | 'Stage 2' | 'Stage 3'
 export type GardenAction =
-  | { type: 'listen' | 'wake' | 'again' | 'assist' | 'next' }
+  | { type: 'listen' | 'wake' | 'again' | 'assist' | 'next' | 'footsteps' }
+  | { type: 'onward', to: Place }
   | { type: 'tap', time: number, input: 'pointer' | 'keyboard' }
   | { type: 'timing' | 'help' }
   | { type: 'volume', value: number }
@@ -85,7 +87,10 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   const light = element('.pulse i')
   const voices = new Choices<Voice>(['whistle', 'buzz'])
   const windows = [button('first'), button('second')] as const
+  const woodpecker = element('.woodpecker')
   let hasWindows = false
+  let onStump = false
+  let onward: Place | undefined
   let selected: Position | undefined
   let heardNest = false
   let phase: Phase = 'entry'
@@ -114,16 +119,19 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
 
   function render() {
-    const question = !activity && (phase === 'visitor' || phase === 'question' || phase === 'feedback')
+    const question = !activity && !onStump && (phase === 'visitor' || phase === 'question' || phase === 'feedback')
+    const echo = !activity && onStump && (phase === 'echo' || phase === 'feedback' || phase === 'confirmed')
     const captions = {
       listening: 'Listen…',
       entry: "Want to hear who's here?",
       preview: 'Comfortable? Try it again or wake the birds.',
       visitor: 'Listen to our visitor.',
       question: 'Which bird sang it back?',
+      echo: 'Listen…',
       feedback: 'Listen again.',
       confirmed: 'Ready for another pair?',
     }
+    element('main').classList.toggle('on-stump', onStump)
     element('#caption').textContent = paused ? 'Garden paused' : muted ?
       'Sound is muted. Unmute to listen.' : activity || notice || captions[phase]
     toggleLabel('mute', muted ? 'Unmute' : 'Mute', muted ? 'muted' : 'sound')
@@ -131,9 +139,12 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('listen').hidden = phase !== 'entry' || paused || muted
     button('wake').hidden = phase !== 'preview' || !!activity || paused || muted
     button('again').hidden = phase === 'entry' || phase === 'listening' || !!activity || paused || muted
-    button('slow').hidden = !question || paused || muted
-    button('assist').hidden = !question || phase === 'feedback' || paused || muted
+    button('slow').hidden = !(question || echo) || paused || muted
+    button('assist').hidden = !(question || echo) || phase === 'feedback' || paused || muted
+    button('footsteps').hidden = !echo || phase === 'feedback' || paused || muted
     button('next').hidden = phase !== 'confirmed' || !!activity || paused || muted
+    button('onward').hidden = button('next').hidden || !onward
+    button('onward').textContent = onward ?? ''
     choose.hidden = !question || paused || muted
     const ready = phase === 'question' && !activity && !paused && !muted
     element('#windows').hidden = !question || !hasWindows || paused || muted
@@ -147,7 +158,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening'
     button('guide').disabled = paused || phase === 'listening'
     button('keys').disabled = paused || phase === 'listening'
-    button('again').setAttribute('aria-label', question ? 'Again (Replay)' : 'Again')
+    button('again').setAttribute('aria-label', question || echo ? 'Again (Replay)' : 'Again')
     if (paused || muted) light.getAnimations().forEach(animation => animation.cancel())
   }
 
@@ -156,17 +167,29 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     heardNest = false
     selected = undefined
     for (const nest of nests) nest.classList.remove('revealed', 'buzzy')
+    woodpecker.classList.remove('hopped')
   }
 
   function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, windows = false) {
     const entering = phase === 'preview' || phase === 'confirmed'
     resetChoice()
     voices.setPair(pair)
+    onStump = false
     phase = next
     hasWindows = windows
     notice = message
     render()
     if (entering) button('again').focus({ preventScroll: true })
+  }
+
+  function showStump(message: string, next: 'echo' | 'feedback' = 'echo') {
+    resetChoice()
+    onStump = true
+    hasWindows = false
+    phase = next
+    notice = message
+    render()
+    stump.focus({ preventScroll: true })
   }
 
   function caption(message: string) {
@@ -184,11 +207,14 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     nests[position].classList.toggle('buzzy', voice === 'buzz')
   }
 
-  function result(message: string, next: string) {
+  function result(message: string, next: string, place?: Place, hop = false) {
     phase = 'confirmed'
+    onward = place
+    woodpecker.classList.toggle('hopped', hop)
     button('next').textContent = next
     caption(message)
-    button('next').focus({ preventScroll: true })
+    // Space still belongs to the stump when the learner keeps tapping past the last step.
+    if (!onStump) button('next').focus({ preventScroll: true })
   }
 
   for (const index of [0, 1] as const) {
@@ -210,6 +236,10 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   button('listen').onclick = preview
   button('wake').onclick = () => emit({ type: 'wake' })
   button('next').onclick = () => emit({ type: 'next' })
+  button('footsteps').onclick = () => emit({ type: 'footsteps' })
+  button('onward').onclick = () => {
+    if (onward) emit({ type: 'onward', to: onward })
+  }
   button('again').onclick = () => {
     if (phase === 'preview') preview()
     else emit({ type: 'again' })
@@ -250,6 +280,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     resetChoice()
     activity = ''
     notice = ''
+    onStump = false
     if (!muted) {
       firstPreview = true
       phase = 'entry'
@@ -306,11 +337,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
   button('timing').onclick = () => emit({ type: 'timing' })
   help.onclose = () => {
-    if (!paused && !muted && (phase === 'visitor' || phase === 'feedback')) emit({ type: 'again' })
+    if (!paused && !muted && (phase === 'visitor' || phase === 'echo' || phase === 'feedback')) emit({ type: 'again' })
   }
   render()
   return {
-    showPair, beat, ask, reveal, caption, result,
+    showPair, showStump, beat, ask, reveal, caption, result,
     get phase() { return phase },
     get paused() { return paused },
     get muted() { return muted },

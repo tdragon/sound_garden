@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest'
+import { sideBySide, type Attempt } from '../src/comparison'
+import { firstPattern, freshPattern, openingPattern, patterns } from '../src/lessons/examples'
+import { barPasses, barText, onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
+import { scoreTaps } from '../src/scoring'
+import { at, setup } from './lesson'
+
+function attempt(onsets: number[], taps: number[], beat = 750): Attempt {
+  return {
+    beat, beats: 4, first: 0, onsets, start: 0,
+    taps: taps.map(at => ({ at, sound: 'click' })), score: scoreTaps(onsets.map(i => i * beat), taps, beat, 0),
+  }
+}
+
+function lesson(correction?: number) {
+  const run = setup(correction)
+  return { ...run, rhythm: new RhythmLesson(run.garden, run.host, run.interruption, run.save) }
+}
+
+const bar = (hits: readonly boolean[], start: number, beat: number) => onsetsOf(hits).map(step => start + step * beat)
+const transfer = 12 * 750 + 4 * 600
+
+// Skip the teaching pattern so every item can be scored.
+function assessed() {
+  const run = lesson()
+  run.rhythm.stage()
+  run.play([], 100)
+  return run
+}
+function current(run: ReturnType<typeof lesson>) {
+  return [...run.state.progress!.used.at(-1)!.slice(7, 11)].map(step => step === '1')
+}
+function both(run: ReturnType<typeof lesson>, late = 0) {
+  const hits = current(run)
+  return [...bar(hits, 6000, 750), ...bar(hits, transfer, 600).map(time => time + late)]
+}
+
+describe('rest examples', () => {
+  it('keeps the opening rest on step three and the Stage 3 rest on step two', () => {
+    expect(onsetsOf(openingPattern.hits)).toEqual([0,1,3])
+    expect(onsetsOf(firstPattern.hits)).toEqual([0,2,3])
+    const run = lesson()
+    run.rhythm.open()
+    expect(at(run.play([6000,6750,8250]), 'knock')).toEqual([0,750,2250])
+    run.rhythm.stage()
+    expect(at(run.play([], 6000), 'knock')).toEqual([0,1500,2250])
+  })
+
+  it('counts four soft steps in, records the echo and names the rest only afterwards', () => {
+    const run = lesson()
+    run.rhythm.open()
+    const heard = run.play([6000,6750,8250])
+    const steps = heard.filter(cue => cue.sound === 'step')
+    expect(steps.map(cue => cue.at)).toEqual(Array.from({ length: 12 }, (_, i) => i * 750))
+    expect(steps.every(cue => cue.gain! < .5)).toBe(true)
+    expect(run.captions.join()).not.toMatch(/rest/)
+    expect(run.state.result).toMatchObject({ text: expect.stringContaining("step three. That's a rest."), hop: true, next: 'Stage 1' })
+    expect(run.state.progress).toBeUndefined()
+  })
+})
+
+describe('comparison', () => {
+  it('plays the opening model and attempt at half speed around an empty bar', () => {
+    const run = lesson(140)
+    run.rhythm.open()
+    run.play([6040,6700,7500,8250].map(time => time + 140))
+    const heard = run.play()
+    expect(at(heard, 'step')).toEqual([0,1500,3000,4500, 12000,13500,15000,16500])
+    expect(at(heard, 'knock')).toEqual([0,1500,4500])
+    expect(at(heard, 'click')).toEqual([12080,13400,15000,16500])
+    expect(run.state.result.text).toBe('I waited on the third step. Try leaving it empty. That gap is a rest.')
+    expect(run.state.result.next).toBe('Try again')
+  })
+
+  it('keeps early, late, extra and missing taps where they were at either tempo', () => {
+    for (const beat of [750, 600]) {
+      const taps = [-60, beat + 200, 2.5 * beat]
+      const { cues } = sideBySide(attempt([0,1,3], taps, beat), beat * 2, 0, () => {})
+      expect(at(cues, 'click')).toEqual(taps.map(tap => 8 * beat + tap * 2))
+    }
+  })
+
+  it('explains the earliest single error in the documented words', () => {
+    const text = (...taps: number[]) => barText(attempt([0,1,3], taps))
+    expect(text(0,750,2250)).toBeUndefined()
+    expect(text(0,750,1500,2250)).toBe('I waited on the third step. Try leaving it empty.')
+    expect(text(0,750)).toBe('Hear how I come back after the gap?')
+    expect(text(0,690,2050)).toMatch(/run ahead on the second step.*footsteps alone/)
+    expect(text(0,750,2450)).toBe('Your knock on the fourth step came late.')
+    expect(text(0,2250)).toBe('I knocked on the second step. Listen for it.')
+    expect(text(0,200,750,1500)).toMatch(/first step/)
+    expect(text()).toBe('Tap the stump after the count-in.')
+  })
+})
+
+describe('Stage 3', () => {
+  it('gives one model, an echo at 80 bpm and only four steps before the bar at 100 bpm', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    const hits = current(run)
+    const heard = run.play(both(run))
+    expect(at(heard, 'knock')).toEqual(bar(hits, 0, 750))
+    expect(at(heard, 'step')).toEqual([
+      ...Array.from({ length: 12 }, (_, i) => i * 750), ...Array.from({ length: 8 }, (_, i) => 9000 + i * 600),
+    ])
+    expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: true }])
+  })
+
+  it('requires both takes and compares the tempo that failed', () => {
+    for (const fast of [true, false]) {
+      const run = assessed()
+      run.rhythm.stage()
+      const hits = current(run)
+      const first = bar(hits, 6000, 750)
+      const second = bar(hits, transfer, 600)
+      run.play(fast ? [...first, ...second.slice(1)] : [...first.slice(1), ...second])
+      const beat = fast ? 600 : 750
+      expect(at(run.play(), 'step')).toEqual(Array.from({ length: 8 }, (_, i) => i * beat))
+      expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: false }])
+      expect(run.state.result.next).toBe('Two steps at a time')
+    }
+  })
+
+  it('accepts the edge of the 100 bpm window and rejects a tap past it', () => {
+    for (const [late, correct] of [[90, true], [91, false]] as const) {
+      const run = assessed()
+      run.rhythm.stage()
+      run.play(both(run, late))
+      expect(run.state.progress!.trials[0]!.correct).toBe(correct)
+    }
+    expect(barPasses(attempt([0,1,3], [0,750,2250,2600]))).toBe(false)
+  })
+
+  it('names rhythm and rest between the takes of the first pattern and does not score it', () => {
+    const run = lesson()
+    run.rhythm.stage()
+    const hits = firstPattern.hits
+    run.play([...bar(hits, 6000, 750), ...bar(hits, transfer + 3000, 600)])
+    expect(run.captions).toContain('That arrangement is a rhythm. The silent step is a rest.')
+    expect(run.captions.indexOf('That arrangement is a rhythm. The silent step is a rest.'))
+      .toBeGreaterThan(run.captions.indexOf('Your turn.'))
+    expect(run.state.progress!.trials).toMatchObject([{ id: 'rhythm-1011', independent: false, correct: true }])
+  })
+
+  it('offers each half, then the joined bar, as practice', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    const hits = current(run)
+    run.play([])
+    run.play()
+    run.rhythm.next()
+    const taps = onsetsOf(hits).map(step => (step < 2 ? 1500 : 3000) + 750 * step)
+    const heard = run.play([...taps, ...bar(hits, 9000, 750)])
+    expect(at(heard, 'knock')).toEqual(onsetsOf(hits).map(step => step * 750 + (step < 2 ? 0 : 1500)))
+    expect(at(heard, 'step')).toEqual(Array.from({ length: 16 }, (_, i) => i * 750))
+    expect(run.state.result).toMatchObject({ text: 'You joined both halves.', next: 'Next rhythm' })
+    expect(run.state.progress!.trials.map(t => [t.independent, t.correct])).toEqual([[true,false],[false,true]])
+  })
+
+  it('has eight unfamiliar bars with one or two rests and reuses one only after all eight', () => {
+    expect(new Set(patterns).size).toBe(8)
+    for (const name of patterns) expect([2,3]).toContain([...name.slice(7)].filter(step => step === '1').length)
+    const used = ['rhythm-1011']
+    for (let i = 0; i < 24; i++) used.push(freshPattern(used, () => (i * .61) % 1).id!)
+    const names = used.slice(1).map(id => id.slice(7, 11))
+    for (let i = 0; i < 24; i += 8) expect(new Set(names.slice(i, i + 8)).size).toBe(8)
+    for (let i = 4; i < 24; i++) expect(names.slice(i - 4, i)).not.toContain(names[i])
+    expect(new Set(used).size).toBe(25)
+  })
+
+  it.each([[3, false], [4, true]])('with %i of 5 passed patterns mastery is %s', (passed, mastered) => {
+    const run = assessed()
+    for (let i = 0; i < 5; i++) {
+      run.rhythm.stage()
+      run.play(i < passed ? both(run) : [])
+      if (i >= passed) run.play()
+      if (i < 4) expect(run.state.progress!.mastered).toBe(false)
+    }
+    expect(run.state.progress!.mastered).toBe(mastered)
+  })
+
+  it('counts a guided pattern as practice and plays both bars for the learner', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    const hits = current(run)
+    run.rhythm.assist()
+    expect(at(run.play(), 'knock')).toEqual([...bar(hits, 0, 750), ...bar(hits, 6000, 750), ...bar(hits, transfer, 600)])
+    expect(run.state.progress!.trials).toMatchObject([{ independent: false, guided: true }])
+  })
+
+  it('plays eight footsteps alone, then a slower retry with twice the beat', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    const hits = current(run)
+    run.play()
+    run.play()
+    run.state.slow = true
+    run.rhythm.footsteps()
+    const late = bar(hits, 24000, 1500).map(time => time + 225)
+    const heard = run.play([...late, ...bar(hits, 12000 + 18000 + 4800, 1200)])
+    expect(at(heard, 'knock')).toEqual(bar(hits, 12000, 1500))
+    expect(run.state.progress!.trials.at(-1)).toMatchObject({ independent: false, correct: true })
+  })
+})
+
+describe('untimed entry', () => {
+  it('compares chosen steps with the model without a verdict or a trial', () => {
+    const run = setup()
+    run.state.correction = undefined
+    const rhythm = new RhythmLesson(run.garden, run.host, run.interruption, run.save)
+    rhythm.stage()
+    rhythm.stepwise()
+    expect(at(run.play(), 'step')).toEqual([0,750,1500,2250])
+    run.state.enter!([true, true, true, true])
+    expect(at(run.play(), 'click')).toEqual([3000,3750,4500,5250])
+    expect(run.state.result.text).toBe('I waited on the second step. Try leaving it empty.')
+    expect(run.state.progress!.trials).toEqual([])
+    expect(run.saved).toHaveLength(1)
+    run.state.enter = undefined
+    rhythm.next()
+    run.play()
+    expect(run.state.enter).toBeDefined()
+    // Timing is trusted again, so the next pattern records taps.
+    run.state.correction = 0
+    run.state.enter!(current({ ...run, rhythm }))
+    run.play()
+    expect(run.state.result.text).toBe('Your knocks and rests match.')
+    rhythm.next()
+    run.play(both({ ...run, rhythm }))
+    expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: true }])
+  })
+})

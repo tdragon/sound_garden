@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest'
+import { firstSlip, overlay, type Attempt } from '../src/comparison'
+import { freshWalk } from '../src/lessons/examples'
+import { PulseLesson, walkPasses, walkText } from '../src/lessons/pulse'
+import { scoreTaps } from '../src/scoring'
+import { at, setup } from './lesson'
+
+function attempt(taps: number[], beat = 750, beats = 8): Attempt {
+  const onsets = Array.from({ length: beats }, (_, i) => i)
+  return {
+    beat, beats, first: 0, onsets, start: 0,
+    taps: taps.map(at => ({ at, sound: 'click' })), score: scoreTaps(onsets.map(i => i * beat), taps, beat, 0),
+  }
+}
+const even = Array.from({ length: 8 }, (_, i) => i * 750)
+const shifted = (offsets: number[]) => attempt(offsets.map((offset, i) => i * 750 + offset))
+
+function lesson(correction?: number) {
+  const run = setup(correction)
+  return { ...run, pulse: new PulseLesson(run.garden, run.host, run.interruption, run.save) }
+}
+
+// Answer the current walk by its own tempo. Skipped steps are misses.
+function answer(run: ReturnType<typeof lesson>, skip = 0, extra: number[] = []) {
+  const beat = 60000 / Number(run.state.progress!.used.at(-1)!.slice(5, 7))
+  return run.play([...Array.from({ length: 8 - skip }, (_, i) => (4 + i) * beat), ...extra.map(step => (4 + step) * beat)])
+}
+
+describe('opening walk', () => {
+  it('plays eight steps, names the pulse after the taps and keeps soft steps into the woodpecker', () => {
+    const run = lesson()
+    run.pulse.open()
+    const heard = run.play([3000, 3750, 4500, 5250])
+    expect(at(heard, 'step')).toEqual(Array.from({ length: 12 }, (_, i) => i * 750))
+    expect(run.captions.findIndex(text => /pulse/.test(text)))
+      .toBeGreaterThan(run.captions.findIndex(text => /Tap the next four/.test(text)))
+    expect(run.captions.slice(-2)).toEqual(['That steady step is the pulse.', 'Now listen to the woodpecker.'])
+    expect(run.places).toEqual([{ place: 'Woodpecker', start: 1000 + 12 * 750 }])
+  })
+
+  it('waits instead of naming the pulse when nobody tapped', () => {
+    const run = lesson()
+    run.pulse.open()
+    run.play()
+    expect(run.places).toEqual([])
+    expect(run.captions.join()).not.toMatch(/pulse/)
+    expect(run.state.result).toMatchObject({ next: 'Try again', onward: 'Woodpecker' })
+    run.pulse.next()
+    run.play([3000])
+    expect(run.places).toHaveLength(1)
+  })
+})
+
+describe('Stage 2 walks', () => {
+  it('fades only the last four of twelve steps and leaves the light out while they fade', () => {
+    const run = lesson()
+    run.pulse.stage()
+    const beat = 60000 / Number(run.state.progress!.used[0]!.slice(5))
+    const steps = run.play().filter(cue => cue.sound === 'step').slice(0, 11)
+    expect(steps.map(cue => cue.gain ?? 1)).toEqual([1,1,1,1,1,1,1,1,.6,.35,.15])
+    expect(run.lights.map(time => Math.round((time - 1000) / beat))).toEqual([0,1,2,3,4,5,6,7])
+  })
+
+  it('draws varied unheard tempos from 72 to 96 bpm and repeats none before all were used', () => {
+    const used: string[] = []
+    const tempos: number[] = []
+    for (let i = 0; i < 24; i++) {
+      const walk = freshWalk(used, () => (i * .37) % 1)
+      expect(used).not.toContain(walk.id)
+      used.push(walk.id!)
+      tempos.push(walk.bpm)
+    }
+    expect(new Set(tempos).size).toBe(24)
+    expect(Math.min(...tempos)).toBe(72)
+    expect(Math.max(...tempos)).toBe(96)
+    expect(tempos.slice(1, 5).every((bpm, i) => Math.abs(bpm - tempos[i]!) >= 6)).toBe(true)
+    expect(freshWalk(used, () => 0).id).toMatch(/\/2$/)
+  })
+
+  it('needs seven of eight hits and no extra tap', () => {
+    expect(walkPasses(attempt(even))).toBe(true)
+    expect(walkPasses(attempt(even.slice(1)))).toBe(true)
+    expect(walkPasses(attempt(even.slice(2)))).toBe(false)
+    expect(walkPasses(attempt([...even, 375]))).toBe(false)
+    expect(walkPasses(shifted([0,0,0,0,0,0,0,112.5]))).toBe(true)
+    expect(walkPasses(shifted([0,0,0,0,0,0,0,113]))).toBe(false)
+  })
+
+  it('names the step where a drift begins, either way, and a single early tap', () => {
+    expect(firstSlip(shifted([5,-10,0,-45,-80,-130,-170,-220]))).toMatchObject({ kind: 'drift', step: 3, early: true })
+    expect(walkText(shifted([0,0,0,-45,-80,-130,-170,-220]))).toBe('Your taps began to run ahead at step 4.')
+    expect(walkText(shifted([0,0,40,70,120,160,200,240]))).toBe('Your taps began to fall behind at step 3.')
+    expect(walkText(shifted([0,0,-140,0,0,0,0,0]))).toBe('Your tap at step 3 came early.')
+  })
+
+  it('replays steps with taps at their actual places', () => {
+    const cues = overlay(shifted([-40,0,30,0,0,0,0,200]), 1500, () => {}).cues
+    expect(at(cues, 'step')).toEqual(Array.from({ length: 8 }, (_, i) => 1500 + i * 1500))
+    expect(at(cues, 'click').slice(0, 3)).toEqual([1420, 3000, 4560])
+    expect(at(cues, 'click')[7]).toBe(12400)
+  })
+
+  it('corrects the measured delay once and points to the drift during feedback', () => {
+    const run = lesson(140)
+    run.pulse.stage()
+    const beat = 60000 / Number(run.state.progress!.used[0]!.slice(5))
+    const offsets = [0,0,0,-.06,-.1,-.2,-.25,-.3]
+    run.play(offsets.map((offset, i) => (4 + i + offset) * beat + 140))
+    expect(run.state.phase).toBe('feedback')
+    const clicks = at(run.play(), 'click')
+    offsets.forEach((offset, i) => expect(clicks[i]! / beat).toBeCloseTo(1 + i + offset, 2))
+    expect(run.state.result.text).toContain('began to run ahead at step 4.')
+    expect(run.state.progress!.trials).toMatchObject([{ independent: true, correct: false }])
+  })
+
+  it('offers four audible beats at 70 bpm after a miss, as practice', () => {
+    const run = lesson()
+    run.pulse.stage()
+    answer(run, 2)
+    run.play()
+    expect(run.state.result.next).toBe('Easier walk')
+    run.pulse.next()
+    const beat = 60000 / 70
+    const steps = run.play([4,5,6,7].map(i => i * beat)).filter(cue => cue.sound === 'step')
+    expect(steps.map(cue => Math.round(cue.at / beat))).toEqual([0,1,2,3,4,5,6,7])
+    expect(steps.every(cue => cue.gain === undefined)).toBe(true)
+    expect(run.state.progress!.trials.map(t => [t.independent, t.correct])).toEqual([[true,false],[false,true]])
+  })
+
+  it.each([[2, false], [3, true]])('with %i of 4 passed walks mastery is %s', (passed, mastered) => {
+    const run = lesson()
+    for (let i = 0; i < 4; i++) {
+      run.pulse.stage()
+      if (i < passed) answer(run, 1)
+      else {
+        answer(run, 0, [.5])
+        run.play()
+      }
+      if (i < 3) expect(run.state.progress!.mastered).toBe(false)
+    }
+    expect(run.state.progress!.mastered).toBe(mastered)
+  })
+
+  it('replaces walks with a replay, a slower beat, footsteps alone, guidance or an interruption', () => {
+    const run = lesson()
+    const help = [
+      () => run.pulse.again(),
+      () => { run.state.slow = true; run.pulse.again(true) },
+      () => run.pulse.footsteps(),
+      () => run.pulse.assist(),
+    ]
+    for (const ask of help) {
+      run.state.slow = false
+      run.pulse.stage()
+      run.play([], 700)
+      ask()
+      run.play()
+    }
+    expect(run.state.progress!.trials.map(t => [t.independent, t.guided]))
+      .toEqual([[false,false],[false,false],[false,false],[false,true]])
+    run.state.slow = false
+    run.pulse.stage()
+    run.play([], 700)
+    run.interruption.pause()
+    run.interruption.resume()
+    expect(run.state.progress!.used).toHaveLength(6)
+    answer(run)
+    expect(run.state.progress!.trials.filter(t => t.independent)).toMatchObject([{ id: run.state.progress!.used[5], correct: true }])
+  })
+
+  it('gives no verdict and no trial without trusted timing', () => {
+    const run = setup()
+    run.state.correction = undefined
+    const pulse = new PulseLesson(run.garden, run.host, run.interruption, run.save)
+    pulse.stage()
+    run.play([3000])
+    run.play()
+    expect(run.state.progress!.trials).toEqual([])
+    expect(run.saved).toHaveLength(1)
+    expect(run.state.result.text).toContain('Check Timing')
+  })
+})

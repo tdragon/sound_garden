@@ -1,7 +1,7 @@
 import type { Cue } from '../audio'
 import { beat } from '../calibration'
 import type { Position } from '../controls'
-import type { mountGarden } from '../garden'
+import type { mountGarden, Place } from '../garden'
 import type { Interruption } from '../interruption'
 import { callLength, type Voice } from '../sounds'
 import { Assessment, type Progress } from './assessment'
@@ -67,7 +67,7 @@ export class BirdLesson {
 
   constructor(
     private garden: Garden, private play: Play, private interruption: Interruption,
-    private save: (progress: BirdProgress) => void, progress?: Progress,
+    private save: (progress: BirdProgress) => void, private go: (place: Place) => void, progress?: Progress,
   ) {
     this.assessment = new Assessment(6, 5, progress)
   }
@@ -87,6 +87,7 @@ export class BirdLesson {
   next() {
     if (this.response && !this.response.correct) this.start(easierBird(this.example))
     else if (this.example.id === 'whistle') this.start(visitor('buzz'))
+    else if (this.example.id === 'buzz') this.go('Walk')
     else this.stage()
   }
 
@@ -190,11 +191,11 @@ export class BirdLesson {
     }
     if (example.window === undefined) {
       if (example.id === 'whistle') garden.result('That bird sang it back!', 'Next pair')
-      else garden.result('Same high sound, different voices. That difference is called timbre.', 'Stage 1')
+      else garden.result('Same high sound, different voices. That difference is called timbre.', 'Walk with the beetle', 'Stage 1')
       return
     }
     const quiet = example.window === 0 ? 'second' : 'first'
     const message = `The ${quiet} window held silence. Same pitch. Did the voice (timbre) change?`
-    garden.result(message, success ? this.assessment.mastered ? 'Mastered · Play again' : 'Next pair' : 'Easier retry')
+    garden.result(message, success ? this.assessment.mastered ? 'Mastered · Play again' : 'Next pair' : 'Easier retry', 'Stage 2')
   }
 }
