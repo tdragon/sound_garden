@@ -52,7 +52,9 @@ export class IntervalsLesson extends KeyLesson {
     super('Intervals', 'Play the keys', garden, play, interruption, host, progress)
     const [one, two] = leapParts
     const { used = [], trials = [], second = [] } = progress ?? {}
-    this.parts = [new Assessment(one.size, one.required, { used, trials }), new Assessment(two.size, two.required, { used, trials: second })]
+    const first = new Assessment(one.size, one.required, { used, trials })
+    // Until part 1 is done only part 1 keeps the used rounds. finished() hands them over.
+    this.parts = [first, new Assessment(two.size, two.required, first.mastered ? { used: first.snapshot().used, trials: second } : undefined)]
     this.seventh = progress?.seventh
   }
 

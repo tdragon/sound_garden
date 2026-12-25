@@ -113,6 +113,39 @@ describe('a round of Intervals', () => {
     expect(later.lesson.card).toBe('Mastered')
   })
 
+  it('opens part 2 with every used round, wherever part 1 was left and loaded again', () => {
+    for (let reload = 0; reload < 6; reload++) {
+      let run = open()
+      const heard: string[] = []
+      const round = () => {
+        run.lesson.stage()
+        heard.push(run.state.saved!.used.at(-1)!)
+        if (run.state.view!.names) run.answer()
+        else run.confirm({ key: run.leap()[1] })
+      }
+      for (let i = 0; i < 6; i++) {
+        if (i === reload) run = open(run.state.saved)
+        round()
+      }
+      expect(run.state.result.count).toBe('Part 1 is done: at least 5 of 6 right in one set. Part 2 is open.')
+      expect(run.state.saved!.used).toEqual(heard)
+      // Two practice rounds and two sets use up no leap, so no round returns.
+      for (let i = 0; i < 18; i++) {
+        if (i === reload) run = open(run.state.saved)
+        round()
+      }
+      expect(run.lesson.card).toBe('Mastered')
+      expect(new Set(heard.map(id => id.split('/')[0])).size).toBe(24)
+      expect(run.state.saved!.used).toEqual(heard)
+    }
+  })
+
+  it('takes the answered rounds of part 1 as used when a save lacks them', () => {
+    const { lesson, state } = open({ ...partTwo, used: [] })
+    lesson.stage()
+    expect(state.saved!.used).toEqual(expect.arrayContaining(partTwo.trials.map(({ id }) => id)))
+  })
+
   it('never counts practice, help or an easier retry', () => {
     for (const help of ['again', 'slower', 'guided'] as const) {
       const { lesson, state, listen, answer } = open()

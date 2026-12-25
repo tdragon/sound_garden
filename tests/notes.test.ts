@@ -189,6 +189,19 @@ describe('the rounds of Named notes', () => {
     expect(new Set(used.map(id => readKeys(id).voice))).toEqual(new Set(players))
   })
 
+  it('return only after every other round, also when the page is loaded again between them', () => {
+    let lesson = open()
+    for (let i = 0; i < 16; i++) {
+      rounds(lesson, 5)
+      lesson = open(lesson.state.saved)
+    }
+    rounds(lesson, 1)
+    const { used } = lesson.state.saved!
+    expect(new Set(used.slice(0, 80))).toEqual(new Set(noteRounds))
+    expect(used).toHaveLength(81)
+    expect(used[80]).toMatch(/\/2$/)
+  })
+
   it('asks on days 1, 3 and 7 for what each review names', () => {
     const { lesson, state, hidden, confirm, listen } = open()
     lesson.recall({ day: 1, step: 0 })
