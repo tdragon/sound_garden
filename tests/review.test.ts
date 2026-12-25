@@ -3,13 +3,15 @@ import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { BirdLesson, type BirdProgress } from '../src/lessons/birds'
-import { freshPattern, leapOf, patterns, readPitch, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
+import { closest, distanceOf, effectOf, freshPattern, leapOf, patterns, settling, readPitch, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
 import { onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
 import { PitchLesson, solution, type PitchProgress } from '../src/lessons/pitch'
 import { PulseLesson } from '../src/lessons/pulse'
-import { keyStages, pitchStages, Reviews, type KeyStage, type PitchStage, type Schedules, type Stage } from '../src/review'
+import { blendStages, keyStages, pitchStages, Reviews, type BlendStage, type KeyStage, type PitchStage, type Schedules, type Stage } from '../src/review'
+import { BlendLesson } from '../src/lessons/blend'
 import { IntervalsLesson } from '../src/lessons/intervals'
 import { NotesLesson } from '../src/lessons/notes'
+import { SettleLesson } from '../src/lessons/settle'
 import { at, keysOpen, setup } from './lesson'
 
 // A visit reads the saved schedules on a controlled local date.
@@ -701,6 +703,67 @@ describe('reviews of the piano levels', () => {
       expect(garden.saved[stage]!.due).toHaveLength(3)
     }
     expect(visit(garden, 4, stage, 'right').review!.day).toBe(1)
+    expect(due(garden.visit(5))).toEqual([stage, 3])
+  })
+})
+
+describe('reviews of Blend or clash and Settle the clash', () => {
+  // Opens what is due, or a round of the game, and answers it. Returns the distance of the asked pair.
+  function visit(garden: ReturnType<typeof calendar>, day: number, stage: BlendStage, how: 'right' | 'wrong' | 'guided' | 'again') {
+    const reviews = garden.visit(day)
+    const review = reviews.due
+    const { lesson, state, listen, confirm } = keysOpen((view, play, interruption, save, host) => stage === 'Blend or clash' ?
+      new BlendLesson(view, play, interruption, save, host) : new SettleLesson(view, play, interruption, save, host), reviews)
+    if (review) lesson.recall(review)
+    else lesson.stage()
+    const [one, two] = listen().slice(-2).map(({ pitch }) => pitch) as [number, number]
+    if (how === 'guided') {
+      lesson.assist()
+      listen()
+    } else {
+      if (how === 'again') lesson.again()
+      const wrong = how === 'wrong'
+      if (stage === 'Blend or clash') confirm({ name: (effectOf(one, two) === 'blend') === wrong ? 'Clash' : 'Blend' })
+      else confirm({ key: wrong ? two : closest(settling(one), two) })
+      expect(state.verdict).toBe(wrong ? 'Not quite' : 'Right')
+    }
+    // A review adds no answer to the game.
+    if (review) expect([lesson.count.left, state.result.count]).toEqual([6, "Review: this does not change the level's count."])
+    return { review: review && [review.stage, review.day], distance: distanceOf(one, two) }
+  }
+  const asked: Record<BlendStage, Record<1 | 3 | 7, readonly string[]>> = {
+    'Blend or clash': {
+      1: ['octave', 'perfect fifth', 'minor second'], 3: ['major third', 'major sixth', 'major second', 'major seventh'],
+      7: ['minor third', 'minor sixth', 'major second', 'tritone'],
+    },
+    'Settle the clash': { 1: ['minor second'], 3: ['major second', 'major seventh'], 7: ['tritone'] },
+  }
+
+  it.each(blendStages)('%s sets its dates after the first round that is not a miss and asks for the right pairs', stage => {
+    for (let round = 0; round < 40; round++) {
+      const garden = calendar()
+      visit(garden, 0, stage, 'wrong')
+      expect(garden.saved[stage]).toBeUndefined()
+      visit(garden, 0, stage, round % 2 ? 'guided' : 'right')
+      expect(garden.saved[stage]).toMatchObject({ completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'] })
+      for (const day of [1, 3, 7] as const) {
+        const { review, distance } = visit(garden, day, stage, 'right')
+        expect(review).toEqual([stage, day])
+        expect(asked[stage][day]).toContain(distance)
+      }
+      expect(garden.visit(60).due).toBeUndefined()
+    }
+  })
+
+  it.each(blendStages)('%s brings a review back the next day after a miss or help', stage => {
+    const garden = calendar()
+    visit(garden, 0, stage, 'right')
+    for (const [day, how] of [[1, 'wrong'], [2, 'guided'], [3, 'again']] as const) {
+      expect(visit(garden, day, stage, how).review).toEqual([stage, 1])
+      expect(garden.visit(day, 22).due).toBeUndefined()
+      expect(garden.saved[stage]!.due).toHaveLength(3)
+    }
+    expect(visit(garden, 4, stage, 'right').review).toEqual([stage, 1])
     expect(due(garden.visit(5))).toEqual([stage, 3])
   })
 })

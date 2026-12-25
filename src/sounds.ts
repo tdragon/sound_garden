@@ -11,7 +11,9 @@ export type Voice = Exclude<Instrument, 'cello'> | 'maraca'
 const effects = ['preview', 'step', 'knock', 'click', 'maraca'] as const
 type Effect = typeof effects[number]
 type Concert = 'concert flute' | 'concert cello'
-export type Sound = Effect | Concert | { voice: Voice, take: number } | Note
+// A generated tone: sine waves with these pitches in Hz and levels.
+export interface Waves { voice: 'generated', waves: readonly { hz: number, gain: number }[], ms: number }
+export type Sound = Effect | Concert | { voice: Voice, take: number } | Note | Waves
 
 const files = (Object.keys(recordings) as Instrument[]).flatMap(instrument =>
   Object.entries(recordings[instrument]).map(([note, pitch]) => ({ name: `${instrument}-${note}`, instrument, pitch })))
@@ -39,7 +41,8 @@ export type Singer = typeof singers[number]
 // The instruments of the piano keys, on every note from C4 to C6.
 export const players = ['flute', 'clarinet', 'violin', 'trumpet'] as const
 export type Player = typeof players[number]
-export interface Note { voice: Player, pitch: number }
+// `beside` is the pitch of the other note when two sound as a pair.
+export interface Note { voice: Player, pitch: number, beside?: number }
 
 // Between two equally near recordings it takes the higher one. Notes up to C5 keep to the
 // recordings up to C5, so the new D5 does not take C5 from the Bb4 of the clarinet and trumpet.
@@ -144,6 +147,19 @@ export function sustainLoop(data: Float32Array, rate: number) {
   return best
 }
 
+// The shared overtones of two notes add up or cancel out. This factor on both notes evens that,
+// so every pair is as loud as two notes without shared overtones.
+export function balance(one: Float32Array, two: Float32Array, rate: number) {
+  return Math.SQRT2 * .08 / loudness(one.map((value, i) => value + two[i]!), aWeighting(rate))
+}
+
+export function generate({ waves, ms }: Waves, rate: number) {
+  const length = Math.round(rate * ms / 1000)
+  const edge = .02 * rate
+  return Float32Array.from({ length }, (_, i) => Math.min(1, i / edge, (length - 1 - i) / edge) *
+    waves.reduce((sum, { hz, gain }) => sum + gain * Math.sin(2 * Math.PI * hz * i / rate), 0))
+}
+
 export async function loadSounds(context: AudioContext) {
   const buffers = new Map<string, AudioBuffer>()
   await Promise.all(names.map(async name => {
@@ -166,9 +182,29 @@ export async function loadSounds(context: AudioContext) {
   const edited = new Map<Voice, AudioBuffer>()
   let current: number | undefined
   const sung = new Map<string, AudioBuffer>()
+  const balances = new Map<string, number>()
   return {
-    get(sound: Sound) {
+    // The factor for the level of a note.
+    balance(sound: Sound): number {
+      if (typeof sound === 'string' || !('beside' in sound) || sound.beside === undefined) return 1
+      const { voice, pitch, beside } = sound
+      const [low, high] = pitch < beside ? [pitch, beside] : [beside, pitch]
+      const name = [voice, low, high].join()
+      let factor = balances.get(name)
+      if (!factor) {
+        const [one, two] = [low, high].map(pitch => this.get({ voice, pitch })) as [AudioBuffer, AudioBuffer]
+        balances.set(name, factor = balance(one.getChannelData(0), two.getChannelData(0), one.sampleRate))
+      }
+      return factor
+    },
+    get(sound: Sound): AudioBuffer {
       if (typeof sound === 'string') return buffers.get(sound)!
+      if ('waves' in sound) {
+        const data = generate(sound, context.sampleRate)
+        const buffer = context.createBuffer(1, data.length, context.sampleRate)
+        buffer.copyToChannel(data, 0)
+        return buffer
+      }
       if ('pitch' in sound) {
         const { voice, pitch } = sound
         let note = sung.get(voice + pitch)

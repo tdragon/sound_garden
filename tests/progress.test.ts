@@ -8,8 +8,10 @@ import { PitchLesson, type PitchGarden } from '../src/lessons/pitch'
 import { Mixer } from '../src/mixer'
 import { key, Store } from '../src/progress'
 import { pitchStages, Reviews } from '../src/review'
+import { BlendLesson, type BlendProgress } from '../src/lessons/blend'
 import { IntervalsLesson, type LeapProgress } from '../src/lessons/intervals'
 import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
+import { SettleLesson } from '../src/lessons/settle'
 import { keysOpen } from './lesson'
 
 function memory() {
@@ -217,6 +219,39 @@ it('loads a save from before the piano unchanged and starts both new levels at z
   expect(rest).toEqual(beforeKeys)
   expect(one).toMatchObject({ trials: [], mastered: false, taught: 0 })
   expect(two).toMatchObject({ trials: [], second: [], mastered: false, taught: 0 })
+})
+
+// Written by the version before Blend or clash.
+const answered = (id: string) => ({ id, correct: true, guided: false, independent: true })
+const beforeBlend = {
+  ...beforeKeys,
+  notes: { used: ['notes-flute-60-62'], trials: [answered('notes-flute-60-62'), answered('notes-flute-60-62')], mastered: false, taught: 2 },
+  intervals: { used: ['leap-violin-60-67'], trials: [answered('leap-violin-60-67')], second: [], mastered: false, taught: 3 },
+  reviews: { ...beforeKeys.reviews, Intervals: { completed: '2026-03-01', due: ['2026-03-04', '2026-03-08'], last: '2026-03-02', step: 0, missed: false } },
+  place: 'Play the keys',
+}
+
+it('loads a save from before Blend or clash unchanged and starts both new games at zero', () => {
+  const storage = memory()
+  storage.items.set(key, JSON.stringify(beforeBlend))
+  const store = new Store(() => storage)
+  for (const [name, value] of Object.entries(beforeBlend)) expect(store.get(name as 'birds')).toEqual(value)
+  expect(cardText(new Assessment(10, 8, store.get('notes'), 'note').count)).toBe('2 right notes in this set, 8 of 10 needed')
+  expect(cardText(new Assessment(6, 5, store.get('intervals')).count)).toBe('1 right in this set, 5 of 6 needed')
+  expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
+  expect([store.get('blend'), store.get('settle')]).toEqual([undefined, undefined])
+  const blend = keysOpen<BlendProgress>((garden, play, interruption, _save, host) =>
+    new BlendLesson(garden, play, interruption, saved => store.set('blend', saved), host, store.get('blend')))
+  const settle = keysOpen<KeyProgress>((garden, play, interruption, _save, host) =>
+    new SettleLesson(garden, play, interruption, saved => store.set('settle', saved), host, store.get('settle')))
+  for (const { lesson } of [blend, settle]) {
+    expect(lesson.card).toBe('0 right in this set, 5 of 6 needed')
+    lesson.stage()
+  }
+  const { blend: one, settle: two, ...rest } = JSON.parse(storage.items.get(key)!)
+  expect(rest).toEqual(beforeBlend)
+  expect(one).toMatchObject({ trials: [], mastered: false, listened: 0 })
+  expect(two).toMatchObject({ trials: [], mastered: false })
 })
 
 it('counts a set the same way for the result and the map', () => {

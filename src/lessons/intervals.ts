@@ -5,7 +5,7 @@ import type { Exercise } from '../review'
 import { callLength } from '../sounds'
 import { beat } from '../calibration'
 import { Assessment, type Trial } from './assessment'
-import { easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, leaps, reviewLeap, type KeyExample, type Leap } from './examples'
+import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, reviewLeap, type Distance, type KeyExample, type Leap } from './examples'
 import { KeyLesson, listed, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 export interface LeapProgress extends KeyProgress {
@@ -16,17 +16,20 @@ export interface LeapProgress extends KeyProgress {
 }
 
 // How many letters a leap goes up. C to E♭ is a third, C to D♯ is not.
-const letterSteps: Record<Leap, number> = { 'major second': 1, 'minor third': 2, 'major third': 2, 'perfect fifth': 4 }
+const letterSteps: Record<Distance, number> = {
+  'minor second': 1, 'major second': 1, 'minor third': 2, 'major third': 2, 'perfect fourth': 3, tritone: 3,
+  'perfect fifth': 4, 'minor sixth': 5, 'major sixth': 5, 'minor seventh': 6, 'major seventh': 6, octave: 7,
+}
 const alphabet = [...'CDEFGAB']
 const naturals = [0, 2, 4, 5, 7, 9, 11]
 const signs: Record<string, string> = { [-1]: '♭', 0: '', 1: '♯' }
 
 // The names of both notes that fit the leap, with as few sharps and flats as possible. Flats win a tie.
-export function spell(first: number, leap: Leap): readonly [string, string] {
+export function spell(first: number, leap: Distance): readonly [string, string] {
   const pairs = [...namesOf(first)].reverse().flatMap(root => {
     const letter = alphabet.indexOf(root[0]!) + letterSteps[leap]
     const natural = naturals[letter % 7]! + 12 * Math.floor(letter / 7)
-    const sign = signs[first % 12 + leaps[leap] - natural]
+    const sign = signs[first % 12 + distances[leap] - natural]
     return sign === undefined ? [] : [[root, alphabet[letter % 7]! + sign] as const]
   })
   const marks = (pair: readonly string[]) => pair.join('').length

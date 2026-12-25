@@ -60,6 +60,15 @@ function fade(param: AudioParam, now: number, value: number, seconds = .008) {
 // The level of every note of the piano activities. The four loudest notes of an instrument add up
 // to at most 2.13 before it, so any four keys together stay below the limit of .9.
 export const keyGain = .4
+// The level of both notes of a pair. The staying note and any four keys together stay below .9 too.
+export const pairGain = .32
+// The level of each steady tone.
+const toneGain = .08
+// How strongly the ear hears a pitch: the A curve of IEC 61672.
+const weight = (hz: number) => {
+  const f = hz * hz
+  return 12194 ** 2 * f * f / ((f + 20.6 ** 2) * Math.sqrt((f + 107.7 ** 2) * (f + 737.9 ** 2)) * (f + 12194 ** 2))
+}
 // How long a released key fades.
 const release = .05
 
@@ -69,10 +78,15 @@ export class GardenAudio {
   private master?: GainNode
   private buffers?: Awaited<ReturnType<typeof loadSounds>>
   private loops = new WeakMap<AudioBuffer, ReturnType<typeof sustainLoop>>()
-  private sources = new Map<AudioBufferSourceNode, GainNode>()
+  private sources = new Map<AudioScheduledSourceNode, GainNode>()
   private parts = new Map<string, { gain: GainNode, open: boolean }>()
   // The sounding piano keys by pitch.
   private held = new Map<number, AudioBufferSourceNode>()
+  // The pitch that sounds with every key while one is held.
+  private beside?: number
+  // The second steady tone, and what shows the sum of both.
+  private second?: { tone: OscillatorNode, envelope: GainNode }
+  private scope?: AnalyserNode
   private preparing?: ReturnType<typeof setTimeout>
   private timer?: number
   private frame?: number
@@ -229,13 +243,21 @@ export class GardenAudio {
     })
   }
 
-  // A piano key sounds until it is released or everything is cancelled.
-  hold(note: Note) {
+  // A piano key sounds until it is released or everything is cancelled. With `beside` that note
+  // sounds along until the last key is released.
+  hold(note: Note, beside?: number) {
     if (!this.active || this.muted || this.held.has(note.pitch)) return
+    this.beside = beside
+    if (beside === undefined) return this.strike(note, keyGain)
+    this.strike({ ...note, beside }, pairGain)
+    if (!this.held.has(beside)) this.strike({ ...note, pitch: beside, beside: note.pitch }, pairGain)
+  }
+
+  private strike(note: Note, gain: number) {
     const { source, buffer, envelope } = this.source(note, this.mix!)
     this.repeat(source, buffer)
     const now = this.context!.currentTime
-    envelope.gain.setValueAtTime(0, now).linearRampToValueAtTime(keyGain, now + .001)
+    envelope.gain.setValueAtTime(0, now).linearRampToValueAtTime(gain * this.buffers!.balance(note), now + .001)
     source.start(now)
     this.held.set(note.pitch, source)
   }
@@ -247,10 +269,67 @@ export class GardenAudio {
     const now = this.context!.currentTime
     fade(this.sources.get(source)!.gain, now, 0, release)
     source.stop(now + release)
+    if (this.beside !== undefined && this.held.size === 1) this.release(this.beside)
   }
 
-  sound({ sound, at, gain = 1, sustain, part }: Cue) {
+  // Two steady tones, equally loud and in step at the start, until everything is cancelled.
+  // `draw` runs on every frame while they sound.
+  steady(first: number, second: number, draw: () => void) {
+    this.cancel()
+    const ctx = this.context!
+    const scope = this.scope = ctx.createAnalyser()
+    scope.fftSize = 32768
+    scope.connect(this.mix!)
+    const now = ctx.currentTime
+    const [, two] = [first, second].map(hz => {
+      const tone = ctx.createOscillator()
+      const envelope = ctx.createGain()
+      tone.frequency.value = hz
+      envelope.gain.value = 0
+      envelope.gain.setValueAtTime(0, now).linearRampToValueAtTime(this.loud(hz), now + .03)
+      tone.connect(envelope).connect(scope)
+      tone.onended = () => {
+        this.sources.delete(tone)
+        tone.disconnect()
+        envelope.disconnect()
+        scope.disconnect()
+      }
+      this.sources.set(tone, envelope)
+      tone.start(now)
+      return { tone, envelope }
+    })
+    this.second = two
+    const frame = () => {
+      if (this.scope !== scope || !this.check()) return
+      draw()
+      if (this.scope === scope) this.frame = requestAnimationFrame(frame)
+    }
+    this.frame = requestAnimationFrame(frame)
+  }
+
+  private loud(hz: number) { return toneGain * weight(440) / weight(hz) }
+
+  // Moves the second steady tone without a click.
+  tune(hz: number) {
+    if (!this.second) return
+    const { tone, envelope } = this.second
+    const now = this.context!.currentTime
+    fade(tone.frequency, now, hz, .02)
+    fade(envelope.gain, now, this.loud(hz), .02)
+  }
+
+  // The last half second of both steady tones together, from -1 to 1.
+  wave() {
+    const { scope } = this
+    if (!scope) return
+    const data = new Float32Array(scope.fftSize)
+    scope.getFloatTimeDomainData(data)
+    return data.slice(-Math.round(scope.context.sampleRate / 2)).map(value => value / (2 * toneGain))
+  }
+
+  sound({ sound, at, gain: asked = 1, sustain, part }: Cue) {
     if (!sound || !this.active || this.muted) return
+    const gain = asked * this.buffers!.balance(sound)
     const { source, buffer, envelope } = this.source(sound, part === undefined ? this.mix! : this.part(part).gain)
     const start = at / 1000
     const end = start + (sustain === undefined ? buffer.duration : sustain / 1000)
@@ -276,6 +355,8 @@ export class GardenAudio {
     }
     this.sources.clear()
     this.held.clear()
+    this.second = undefined
+    this.scope = undefined
   }
 
   pause() {

@@ -128,7 +128,7 @@ test('activation, volume and mute keep a single real audio clock within the prev
   const level = () => page.evaluate(() => window.levels[0]!.gain.value)
   await expect.poll(level).toBeCloseTo(.1)
   await page.click('#quieter')
-  await expect(page.locator('[type=range]')).toHaveValue('5')
+  await expect(page.getByRole('slider')).toHaveValue('5')
   await page.click('#again')
   await expect.poll(level).toBeCloseTo(.05)
   await enter(page, '#wake')

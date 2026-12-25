@@ -1,10 +1,11 @@
 import type { Voice } from './sounds'
 import type { Mark } from './comparison'
 import { bindInputs, BirdRow, Choices, type BirdMark, type Pair, type Position } from './controls'
+import { mountExperiments, type ExperimentView } from './experiments'
 import { bindPiano, keys, namesOf, staff, staffPitches, staffPlaces, type FreeKeys, type StaffNote } from './keyboard'
 import { label, type Activity } from './map'
 import { parts, shown, type Mix, type PartAction } from './mixer'
-import type { KeyStage, PitchStage } from './review'
+import type { BlendStage, KeyStage, PitchStage } from './review'
 
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector)
@@ -69,7 +70,8 @@ function paintGarden() {
 }
 
 type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'echo' | 'feedback' | 'confirmed' | 'playing' | 'waiting' | 'instruction'
-export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Review' | 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | 'Play the keys'
+export type Place = 'Walk' | 'Woodpecker' | 'Concert' | 'Mix' | 'Review' | 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | BlendStage |
+  'Play the keys' | 'Slide two tones' | 'Hidden notes'
 // What the large sign of a beat activity says.
 type Sign = 'listen' | 4 | 3 | 2 | 1 | 'turn' | 'guide'
 // Without trusted timing there is no verdict on the answer. The guide leaves the line empty.
@@ -94,6 +96,9 @@ export type GardenAction =
   | { type: 'press' | 'release', pitch: number }
   | { type: 'settle', answer: KeyAnswer }
   | { type: 'adjust', change: Partial<FreeKeys> }
+  // The second tone of Slide two tones, and what the player opens or hears in Hidden notes.
+  | { type: 'slide', hz: number }
+  | { type: 'explore', what: 'part' | 'note' | 'pair' | 'mark', which: number }
 
 // Numbered step boxes on one time line. Expected taps fill their box.
 export interface Row { first: number, beats: number, onsets: readonly number[] }
@@ -157,19 +162,28 @@ export interface KeysView {
   active?: readonly number[]
   // The first key of a leap, marked before the answer.
   given?: number
-  names?: { heading: string, choices: readonly string[] }
+  // The two keys of a clash, marked before the answer.
+  roles?: { stays: number, moves: number }
+  // Numbered choices also answer to 1 and 2.
+  names?: { heading: string, choices: readonly string[], numbered?: boolean }
+  // The name of the button that sends the answer, if not Confirm.
+  confirm?: string
   places?: boolean
   // A note on the staff that is the question.
   shown?: number
   free?: FreeKeys
   marks?: Marks
+  // An experiment takes the place of the piano.
+  experiment?: ExperimentView
 }
 export interface Marks {
   // The names on the keys.
   names: ReadonlyMap<number, string>
-  keys: readonly { pitch: number, kind: 'heard' | 'yours', order?: number }[]
+  keys: readonly { pitch: number, kind: 'heard' | 'yours' | 'fits', order?: number }[]
   staff?: { notes: readonly StaffNote[], text: string }
 }
+
+const spoken = { heard: 'heard', yours: 'your key', fits: 'settles the clash' }
 
 interface Extras { hop?: boolean, count?: string, timing?: boolean }
 
@@ -243,6 +257,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     pianoKeys[key]!.classList.remove('down')
     emit({ type: 'release', pitch: sounding.get(key)! })
   })
+  const experiments = mountExperiments(emit)
   let onward: Place | undefined
   let selected: Position | undefined
   let heardNest = false
@@ -360,7 +375,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     toggleLabel('pause-toggle', paused ? 'Resume' : 'Pause', paused ? 'play' : 'pause')
     button('listen').hidden = phase !== 'entry' || paused || muted
     button('wake').hidden = phase !== 'preview' || !!activity || paused || muted
-    button('again').hidden = phase === 'entry' || phase === 'listening' || phase === 'instruction' || !!view?.free || !!activity || paused || muted
+    button('again').hidden = phase === 'entry' || phase === 'listening' || phase === 'instruction' || !!view?.free || !!view?.experiment || !!activity || paused || muted
     button('again').querySelector('span')!.textContent = concert ? 'Replay' : judged ? 'Hear it again' : 'Again'
     button('slow').hidden = !(question || echo || concert) || paused || muted
     button('slow').textContent = !judged ? 'Slower' : slow ? 'Try at normal speed' : 'Try slower'
@@ -425,9 +440,11 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   }
 
   function renderPiano(ready: boolean) {
-    piano.hidden = !view || !!activity || muted
-    if (!view) return playing.clear()
-    const { low, active, free, marks, shown } = view
+    const experiment = activity || muted ? undefined : view?.experiment
+    experiments.render(experiment, !paused && phase === 'playing')
+    piano.hidden = !view || !!view.experiment || !!activity || muted
+    if (!view || view.experiment) return playing.clear()
+    const { low, active, free, marks, shown, roles } = view
     const usable = !paused && !muted && !activity && (phase === 'question' || phase === 'playing')
     if (!usable) playing.clear()
     pianoKeys.forEach((key, i) => {
@@ -438,11 +455,14 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       key.disabled = off || !usable
       key.classList.toggle('off', off)
       key.classList.toggle('given', view!.given === pitch)
-      key.querySelector('b')!.textContent = name ?? ''
+      const role = roles?.stays === pitch ? 'Stays' : roles?.moves === pitch ? 'Moves' : undefined
+      key.classList.toggle('stays', role === 'Stays')
+      key.classList.toggle('moves', role === 'Moves')
+      key.querySelector('b')!.textContent = name ?? role ?? ''
       key.querySelector('.marks')!.innerHTML = marked.map(({ kind, order }) => `<i class="${kind}">${order ?? ''}</i>`).join('')
       key.setAttribute('aria-label', [
-        name?.replace(' ', ' or ') ?? keys[i]!.place, ...view!.given === pitch ? ['first note'] : [],
-        ...marked.map(({ kind, order }) => (kind === 'heard' ? 'heard' : 'your key') + (order ? ` ${order}` : '')),
+        name?.replace(' ', ' or ') ?? keys[i]!.place, ...view!.given === pitch ? ['first note'] : [], ...role ? [role.toLowerCase()] : [],
+        ...marked.map(({ kind, order }) => spoken[kind] + (order ? ` ${order}` : '')),
       ].join(', '))
       if (free || marks) key.removeAttribute('aria-pressed')
       else key.setAttribute('aria-pressed', String(given.key === pitch))
@@ -462,6 +482,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     element('#named').hidden = !answering || !view.names
     element('#placed').hidden = !answering || !view.places
     element('#settle').hidden = !answering
+    button('settle').textContent = view.confirm ?? 'Confirm'
     button('settle').disabled = !ready || (active?.length !== 0 && given.key === undefined) ||
       (!!view.names && given.name === undefined) || (!!view.places && given.place === undefined)
     const score = marks?.staff ?? (shown && { notes: [{ pitch: shown, kind: 'asked', column: 0 }], text: `The note ${staffPlaces[shown]}` })
@@ -472,6 +493,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     }
     element('#key-legend').hidden = !marks
     element('#key-legend .yours-too').hidden = !marks?.keys.some(({ kind }) => kind === 'yours')
+    element('#key-legend .fits-too').hidden = !marks?.keys.some(({ kind }) => kind === 'fits')
     element('#free').hidden = !free
     if (!free) return
     for (const choice of element('#voices').querySelectorAll('button')) {
@@ -540,11 +562,14 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     given = {}
     if (shown.names) {
       element('#named h3').textContent = shown.names.heading
-      names.innerHTML = shown.names.choices.map(name => `<button value="${name}">${name}</button>`).join('')
+      const { choices, numbered } = shown.names
+      names.innerHTML = choices.map((name, i) => numbered ?
+        `<button value="${name}" data-place="${i + 1}" aria-keyshortcuts="${i + 1}"><kbd>${i + 1}</kbd> ${name}</button>` : `<button value="${name}">${name}</button>`).join('')
     }
     notice = message
     render()
-    if (entering) (shown.free ? pianoKeys[playing.current()]! : button('again')).focus({ preventScroll: true })
+    if (entering && shown.experiment) experiments.focus()
+    else if (entering) (shown.free ? pianoKeys[playing.current()]! : button('again')).focus({ preventScroll: true })
   }
 
   function showStump(message: string, next: 'echo' | 'feedback' = 'echo') {
@@ -774,7 +799,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       // Lock auditions before the asynchronous audio restart.
       phase = 'visitor'
       notice = ''
-    } else if (view?.free) phase = 'waiting'
+    } else if (view?.free || view?.experiment) phase = 'waiting'
     render()
     if (!paused) focusBeforePause?.focus({ preventScroll: true })
     emit({ type: 'pause', value: paused })
@@ -826,6 +851,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   help.onclose = returned
   render()
   return {
+    wave: experiments.wave,
     showPair, showBoard, showKeys, showStump, showConcert, parts: showParts, beat, ask, reveal, caption, result, returned, step, taps,
     sign(next: Sign) {
       sign = next

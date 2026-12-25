@@ -356,3 +356,86 @@ export function easierLeap(leap: Leap, used: readonly string[], random = Math.ra
   const [size, other] = [leaps[leap], leap === 'perfect fifth' ? leaps['major second'] : leaps['perfect fifth']]
   return drawKeys(keyRounds('leaps', [[60, 60 + size, 60, 60 + other], [60, 60 + other, 60, 60 + size]]), used, random)
 }
+
+// The distance between two notes in semitones.
+export const distances = {
+  'minor second': 1, 'major second': 2, 'minor third': 3, 'major third': 4, 'perfect fourth': 5, tritone: 6,
+  'perfect fifth': 7, 'minor sixth': 8, 'major sixth': 9, 'minor seventh': 10, 'major seventh': 11, octave: 12,
+} as const
+export type Distance = keyof typeof distances
+const apartBy = (a: number, b: number) => Math.abs(a - b)
+export const distanceOf = (a: number, b: number) =>
+  (Object.keys(distances) as Distance[]).find(name => distances[name] === apartBy(a, b))!
+
+export type Effect = 'blend' | 'clash' | 'open'
+// People and styles differ on the fourth and the minor seventh, so no game judges them.
+export const effectOf = (a: number, b: number): Effect =>
+  [1, 2, 6, 11].includes(apartBy(a, b)) ? 'clash' : [5, 10].includes(apartBy(a, b)) ? 'open' : 'blend'
+
+const notesIn = (id: string) => nameOf(id).split('-').slice(1).map(Number)
+
+// The instrument changes with every used round, and it is no part of what makes a round new.
+// The lowest note changes while an unused round allows it.
+function drawPair(names: readonly string[], used: readonly string[], random: () => number): KeyExample {
+  const lowest = (id: string) => Math.min(...notesIn(id).slice(0, 2))
+  const before = used.length ? lowest(used.at(-1)!) : undefined
+  const { id } = unheard(names, used, random, name => lowest(name) !== before)
+  return { id, voice: players[used.length % players.length]!, notes: notesIn(id) }
+}
+
+// The lowest note is one of the first six keys of an octave for every distance that fits, so it
+// tells nothing about the answer, and a fifth above it is still on screen.
+const lowestNotes = (size: number) =>
+  [60, 72].flatMap(low => Array.from({ length: Math.min(5, 12 - size) + 1 }, (_, i) => low + i))
+const pairsOf = (...sizes: number[]) => sizes.flatMap(size => lowestNotes(size).map(low => `blend-${low}-${low + size}`))
+export const blendRounds: Record<BirdStep, Record<'blend' | 'clash', readonly string[]>> = {
+  1: { blend: pairsOf(12, 7), clash: pairsOf(1) },
+  2: { blend: pairsOf(4, 9), clash: pairsOf(2, 11) },
+  3: { blend: pairsOf(3, 8), clash: pairsOf(2, 6) },
+}
+
+// `counted` are the counted rounds of the open set. Every full set holds three blends and three clashes.
+export function freshBlend(step: BirdStep, counted: readonly Trial[], used: readonly string[], random = Math.random) {
+  const heard = counted.map(({ id }) => effectOf(...notesIn(id) as [number, number]))
+  const left = (effect: Effect) => 3 - heard.filter(other => other === effect).length
+  const blends = random() * (left('blend') + left('clash')) < left('blend')
+  return drawPair(blendRounds[step][blends ? 'blend' : 'clash'], used, random)
+}
+
+export const reviewBlend = (day: ReviewDay, used: readonly string[], random = Math.random) => {
+  const { blend, clash } = blendRounds[day === 1 ? 1 : day === 3 ? 2 : 3]
+  return drawPair(random() < .5 ? blend : clash, used, random)
+}
+// A round without a score.
+export const openBlend = (used: readonly string[], random = Math.random) => drawPair(pairsOf(5, 10), used, random)
+// A fifth and a minor second from one lowest note, in random order.
+export const easierBlend = (used: readonly string[], random = Math.random) =>
+  drawPair(lowestNotes(7).flatMap(low => [[7, 1], [1, 7]].map(([a, b]) => `blends-${low}-${low + a!}-${low}-${low + b!}`)), used, random)
+
+// The 13 keys of Settle the clash.
+const octave = Array.from({ length: 13 }, (_, i) => 60 + i)
+const keysWith = (stays: number, effect: Effect) => octave.filter(key => key !== stays && effectOf(stays, key) === effect)
+export const settling = (stays: number) => keysWith(stays, 'blend')
+export const closest = (keys: readonly number[], to: number) =>
+  keys.reduce((best, key) => apartBy(key, to) < apartBy(best, to) ? key : best)
+
+// Every clash as the note that stays, then the one that moves.
+export const settleRounds = (...sizes: number[]) => octave.flatMap(stays =>
+  keysWith(stays, 'clash').filter(moves => sizes.includes(apartBy(stays, moves))).map(moves => `settle-${stays}-${moves}`))
+const clashes = settleRounds(1, 2, 6, 11)
+export const freshSettle = (used: readonly string[], random = Math.random) => drawPair(clashes, used, random)
+export const reviewSettle = (day: ReviewDay, used: readonly string[], random = Math.random) =>
+  drawPair(settleRounds(...day === 1 ? [1] : day === 3 ? [2, 11] : [6]), used, random)
+
+// The same clash and three keys: the first one settles it, the other two clash.
+export function easierSettle({ voice, notes: [stays, moves] }: KeyExample, used: readonly string[], random = Math.random): KeyExample {
+  const wrong = keysWith(stays!, 'clash').filter(key => key !== moves)
+  const names = settling(stays!).flatMap(right => wrong.flatMap((a, i) => wrong.slice(i + 1).map(b => ['settles', stays, moves, right, a, b].join('-'))))
+  return { ...drawPair(names, used, random), voice }
+}
+
+// A clash and the key that settles it, without the two notes of the question.
+export function exampleSettle(question: readonly number[], random = Math.random) {
+  const all = clashes.map(notesIn).map(([stays, moves]) => [stays!, moves!, closest(settling(stays!), moves!)] as const)
+  return pick(all.filter(notes => !notes.some(note => question.includes(note))), random)
+}

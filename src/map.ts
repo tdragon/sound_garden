@@ -1,5 +1,5 @@
 import type { GardenAction, Place } from './garden'
-import { keyStages, pitchStages, type Exercise, type Stage } from './review'
+import { blendStages, keyStages, pitchStages, type Exercise, type Stage } from './review'
 
 export type Activity = Place | 'Birds'
 export type Opening = 'Birds' | 'Walk' | 'Woodpecker' | 'Concert'
@@ -17,6 +17,10 @@ const cards = [
   ['Follow the tune', 'Follow the tune', 'Hearing a tune rise, fall or stay'],
   ['Named notes', 'Named notes', 'Naming notes on keys and staff'],
   ['Intervals', 'Intervals', 'Hearing the size of a leap'],
+  ['Blend or clash', 'Blend or clash', 'Hearing if two notes fit together'],
+  ['Slide two tones', 'Slide two tones', 'Hearing two tones move apart'],
+  ['Hidden notes', 'Hidden notes', 'Hearing the quiet notes in a note'],
+  ['Settle the clash', 'Settle the clash', 'Leading a clash to a calm sound'],
   ['Mix', 'Mix', 'Arranging the parts'],
   ['Play the keys', 'Play the keys', 'Playing any note you like'],
   ['Review', 'Review', 'Remembering an earlier level'],
@@ -37,6 +41,8 @@ const row = 'Tap a bird or press 1 to 4, then Move left, Move right and Confirm'
 const piano = 'Tap a key or press A W S E D F T G Y H U J K, from left to right'
 const answers = `${piano}. Tap a name and a place, then Confirm`
 const leap = `${piano}. Tap the name of the leap, then Confirm`
+const effect = 'Tap Blend or Clash or press 1 / 2, then Choose'
+const settling = `${piano}. Then Choose`
 const moves = 'Up, Same or Down for each move, then Confirm'
 
 const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
@@ -63,6 +69,14 @@ const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
     'You learn what a note is called and where it is written'],
   Intervals: ['Two notes, the second one higher', 'Find the second key, then choose the name of the leap', leap,
     'You learn to hear how far apart two notes are'],
+  'Blend or clash': ['Two notes together, twice', 'Say if they blend or clash', effect,
+    'You learn to hear how two notes sound together'],
+  'Slide two tones': ['Two steady tones that start on the same pitch', 'Move the second tone up slowly and stay where the sound changes',
+    'The slider, − and + or the arrow keys', 'You hear what happens between two close tones'],
+  'Hidden notes': ['A low note, then two pairs of notes', 'Play every hidden note, then both pairs, and tap the marks', 'The buttons, or Tab and Enter',
+    'You get to know the inside of a note'],
+  'Settle the clash': ['An example, then two notes that clash', 'Keep one note and find a new key for the other, until the pair sounds calm', settling,
+    'You learn to lead a tense sound to a calm one'],
   Mix: ['Your garden in a loop', 'Change, mute or solo a creature', 'The buttons beside each creature',
     'You hear how parts fit together'],
   'Play the keys': ['Only the keys you play', 'Play and hold any keys. Choose the sound and the octave', piano,
@@ -131,6 +145,19 @@ const reviews: Record<Stage, Record<Exercise['day'], Lines>> = {
     7: ['Two leaps on higher keys, each with its own answer', 'Find the second key of each leap, then choose its name', leap,
       'You check that a leap keeps its size on other keys'],
   },
+  'Blend or clash': {
+    1: ['Two notes together, twice', 'Say if they blend or clash', effect, 'You check that you still hear a clear blend or clash'],
+    3: ['Two new notes together, twice', 'Say if they blend or clash', effect, 'You check that you still tell closer pairs apart'],
+    7: ['Another two notes together, twice', 'Say if they blend or clash', effect, 'You check that you still hear a small difference'],
+  },
+  'Settle the clash': {
+    1: ['Two notes that clash', 'Keep one note and find a new key for the other, until the pair sounds calm', settling,
+      'You check that you still find a calm pair'],
+    3: ['Two notes with a new clash', 'Keep one note and find a new key for the other, until the pair sounds calm', settling,
+      'You check that you still settle another clash'],
+    7: ['Two notes with one more clash', 'Keep one note and find a new key for the other, until the pair sounds calm', settling,
+      'You check that you still settle any clash'],
+  },
 }
 
 const goals: Partial<Record<Activity, string>> = {
@@ -142,6 +169,8 @@ const goals: Partial<Record<Activity, string>> = {
   'Follow the tune': 'You need 5 right answers in a set of 6 rounds.',
   'Named notes': 'You need 8 right notes in a set of 10. A round has two notes.',
   Intervals: 'Part 1 needs 5 right answers in a set of 6 rounds, part 2 needs 7 right answers in a set of 8.',
+  'Blend or clash': 'You need 5 right answers in a set of 6 rounds.',
+  'Settle the clash': 'You need 5 right answers in a set of 6 rounds.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
@@ -152,18 +181,21 @@ const lessons = {
   'Named notes': 'Your very first two rounds are practice too.',
   Intervals: 'The first three leaps, and the first two of part 2, are practice too.',
 }
+const listening = 'After each set one listening round has no score.'
+const experiment = 'An experiment has no score and no review.'
 const timing = 'Taps are scored only after Timing is set up.'
 
 const tapped = (to: Activity) => to === 'Stage 2' || to === 'Stage 3'
 const sung = (to: Activity) => pitchStages.some(stage => stage === to)
 const keyed = (to: Activity) => keyStages.find(stage => stage === to)
+const mixed = (to: Activity) => blendStages.some(stage => stage === to)
 
 export function instruction(to: Activity, review?: Exercise & { stage: Stage }) {
   if (to === 'Review' && review) {
     return {
       title: `Review: ${names[review.stage]}`, lines: reviews[review.stage][review.day],
       notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : [],
-        ...keyed(review.stage) ? [trying] : []],
+        ...keyed(review.stage) || review.stage === 'Settle the clash' ? [trying] : []],
     }
   }
   const goal = goals[to]
@@ -172,7 +204,9 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
     title: names[to], lines: lines[to as keyof typeof lines],
     notes: [...goal ? [goal, practice] : [], ...to === 'Stage 3' ? [warmup] : [],
       ...tapped(to) ? [timing] : [], ...sung(to) ? [easier] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
-      ...keys ? [lessons[keys], easier, trying] : []],
+      ...keys ? [lessons[keys], easier, trying] : [], ...mixed(to) ? [easier] : [],
+      ...to === 'Blend or clash' ? [listening] : [], ...to === 'Settle the clash' ? [trying] : [],
+      ...to === 'Slide two tones' || to === 'Hidden notes' ? [experiment] : []],
   }
 }
 

@@ -5,6 +5,7 @@ import type { TapProgress } from './lessons/taps'
 import type { PitchProgress } from './lessons/pitch'
 import type { LeapProgress } from './lessons/intervals'
 import type { KeyProgress } from './lessons/notes'
+import type { BlendProgress } from './lessons/blend'
 import type { MixChoices } from './mixer'
 import type { Schedules } from './review'
 
@@ -17,6 +18,8 @@ export interface Saved {
   tune?: PitchProgress
   notes?: KeyProgress
   intervals?: LeapProgress
+  blend?: BlendProgress
+  settle?: KeyProgress
   reviews?: Schedules
   mix?: MixChoices
   vibration?: boolean

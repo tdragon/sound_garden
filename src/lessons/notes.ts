@@ -1,10 +1,10 @@
-import { keyGain, type Cue } from '../audio'
+import { keyGain, pairGain, type Cue } from '../audio'
 import { beat } from '../calibration'
 import type { KeyAnswer, KeysView, Marks, mountGarden, Place } from '../garden'
 import type { Interruption } from '../interruption'
 import { namesOf, staffPitches, staffPlaces } from '../keyboard'
 import { label } from '../map'
-import type { Exercise, KeyStage, Round } from '../review'
+import type { BlendStage, Exercise, KeyStage, Round } from '../review'
 import { callLength, type Player } from '../sounds'
 import { Assessment, cardText, reviewNote, type Progress } from './assessment'
 import { easierNotes, firstNotes, freshNotes, reviewNotes, type KeyExample } from './examples'
@@ -20,27 +20,36 @@ export interface KeyProgress extends Progress {
   taught: number
 }
 
-// A counted round, a practice round of the first visit or an easier retry.
-export type Kind = 'round' | 'first' | 'easier'
+// A counted round, a practice round of the first visit, an easier retry or a round without a score.
+export type Kind = 'round' | 'first' | 'easier' | 'open'
 export type Task = KeysView & { question: string }
-// A note at a beat, for one call or longer.
-export interface Tone { pitch: number, at: number, length?: number }
+// A note at a beat, for one call or longer. `beside` is the other note of its pair, and `says` the
+// caption from there on.
+export interface Tone { pitch: number, at: number, length?: number, beside?: number, says?: string }
+
+// Both notes of a pair at once, then one after the other.
+export const together = (one: number, two: number, at: number, says?: string): Tone[] =>
+  [{ pitch: one, beside: two, at, says }, { pitch: two, beside: one, at }]
+export const apart = (one: number, two: number, at: number): Tone[] =>
+  [{ pitch: one, beside: two, at }, { pitch: two, beside: one, at: at + 1 }]
 
 export const listed = (parts: readonly string[]) => parts.join(', ').replace(/, ([^,]+)$/, ' and $1')
 
-// What Named notes and Intervals share: hear notes, answer on the keys, compare.
+// What the levels at the piano share: hear notes, answer on the keys, compare.
 export abstract class KeyLesson {
   protected example!: KeyExample
   protected kind: Kind = 'round'
   protected round?: Round
   protected taught: number
   private answers: KeyAnswer[] = []
-  private guided = false
+  protected guided = false
+  // The first round of a visit, until its notes sound.
+  private visiting = false
   // Whether each answer of the round was right, once all are in.
   private results?: readonly boolean[]
 
   constructor(
-    protected stageName: KeyStage, private onward: Place, private garden: KeyGarden, private play: Play,
+    protected stageName: KeyStage | BlendStage, private onward: Place, private garden: KeyGarden, private play: Play,
     private interruption: Interruption, private host: KeyHost, progress?: KeyProgress,
   ) {
     this.taught = progress?.taught ?? 0
@@ -57,24 +66,32 @@ export abstract class KeyLesson {
   // What plays before the answer, or with every right note after it.
   protected abstract heard(after: boolean): Tone[]
   protected abstract played(answers: readonly KeyAnswer[]): Tone[]
+  // What plays before the first round of a visit.
+  protected lead(): Tone[] { return [] }
   protected abstract judge(answers: readonly KeyAnswer[]): boolean[]
   // One sentence on what was right or wrong. Without answers it only tells the solution.
   protected abstract explain(answers?: readonly KeyAnswer[]): string
   protected abstract marks(answers?: readonly KeyAnswer[]): Marks
 
   get voice() { return this.example.voice }
+  // The note that sounds with every key the player tries.
+  get beside(): number | undefined { return undefined }
   get count() { return this.assessment.count }
   get card() { return cardText(this.count) }
   protected get used() { return this.assessment.snapshot().used }
   protected get summary() { return this.assessment.summary }
 
-  stage(count = false) {
+  stage(count = false) { this.advance(count, true) }
+
+  private advance(count = false, visiting = false) {
     this.round = undefined
+    this.visiting = visiting
     this.start(...this.fresh(), count)
   }
 
   recall(exercise: Exercise, count = false) {
     this.round = { exercise, answered: false, more: false, helped: this.garden.slow }
+    this.visiting = false
     this.start(this.review(exercise), 'round', count)
   }
 
@@ -83,7 +100,7 @@ export abstract class KeyLesson {
       if (this.kind === 'first') this.start(this.example, 'first')
       else this.start(this.easier(), 'easier')
     } else if (this.round) this.host.go(this.round.more ? 'Review' : this.stageName)
-    else this.stage()
+    else this.advance()
   }
 
   private start(example: KeyExample, kind: Kind, count = false) {
@@ -108,9 +125,9 @@ export abstract class KeyLesson {
   }
 
   restart(fresh: boolean) {
-    if (!fresh || this.results || this.kind !== 'round') this.present(true)
+    if (!fresh || this.results || this.kind === 'first' || this.kind === 'easier') this.present(true)
     else if (this.round) this.recall(this.round.exercise, true)
-    else this.stage(true)
+    else this.advance(true)
   }
 
   again(preserveCount = false) {
@@ -150,7 +167,7 @@ export abstract class KeyLesson {
     if (this.kind === 'round') this.assessment.finish(results, guided)
     this.finished()
     this.publish()
-    if (right) host.completed(stageName)
+    if (right && this.kind !== 'open') host.completed(stageName)
   }
 
   protected finished() {}
@@ -159,31 +176,43 @@ export abstract class KeyLesson {
   private present(count = false, preserveCount = false) {
     const { garden, results, guided, example: { voice }, answers } = this
     const tasks = this.tasks()
+    const task = tasks[answers.length]!
+    const lead = this.visiting && !results ? this.lead() : []
+    const opening = guided ? 'Listen with me.' : this.opening
     if (results) {
       this.interruption.phrase(fresh => this.restart(fresh))
       garden.showKeys('feedback', guided ? 'Listen again.' : 'What you heard.', this.result())
-      garden.verdict(guided ? '' : results.includes(false) ? 'Not quite' : 'Right')
-    } else garden.showKeys('visitor', guided ? 'Listen with me.' : this.opening, tasks[answers.length]!)
+      garden.verdict(guided || this.kind === 'open' ? '' : results.includes(false) ? 'Not quite' : 'Right')
+    } else if (lead.length) garden.showKeys('visitor', 'First an example.', { low: task.low, active: [], confirm: task.confirm })
+    else garden.showKeys('visitor', opening, task)
     this.host.prepare(voice, tasks[0]!.low)
-    const sing = (tones: readonly Tone[], from = 0) => tones.map(({ pitch, at, length = callLength() }): Cue =>
-      ({ at: (from + at) * beat, sound: { voice, pitch }, sustain: length, gain: keyGain }))
+    const sing = (tones: readonly Tone[], from = 0) => tones.map(({ pitch, at, length = callLength(), beside, says }): Cue => ({
+      at: (from + at) * beat, sound: { voice, pitch, ...beside !== undefined && { beside } }, sustain: length,
+      gain: beside === undefined ? keyGain : pairGain, ...says && { draw: () => garden.caption(says) },
+    }))
     const heard = this.heard(!!results)
-    const cues = sing(heard)
-    // The first note is given, so only the next one gives the round away.
+    const cues = sing(heard, lead.length && lead.at(-1)!.at + 3)
+    // The first note is given or sounds with the next one, which gives the round away.
     cues[1]!.draw = () => this.interruption.heardTarget()
+    if (lead.length) {
+      cues[0]!.draw = () => {
+        this.visiting = false
+        garden.showKeys('visitor', opening, task)
+      }
+      cues.unshift(...sing(lead))
+    }
     if (results && !guided) {
-      const mine = sing(this.played(answers), heard.at(-1)!.at + 2)
-      mine[0]!.draw = () => garden.caption('Your answer.')
-      cues.push(...mine)
+      const mine = this.played(answers)
+      cues.push(...sing(mine.map((tone, i) => i ? tone : { says: 'Your answer.', ...tone }), heard.at(-1)!.at + 2))
     }
     this.play([...cues, { at: cues.at(-1)!.at + beat, draw: () => results || guided ? this.finish() : this.ask() }], count, preserveCount)
   }
 
   protected get opening() { return 'Listen.' }
 
-  private ask() {
+  protected ask(message?: string) {
     const task = this.tasks()[this.answers.length]!
-    this.garden.showKeys('question', task.question, task)
+    this.garden.showKeys('question', message ?? task.question, task)
   }
 
   private result(): KeysView {

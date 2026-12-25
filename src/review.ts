@@ -2,7 +2,9 @@ export const pitchStages = ['Higher or lower', 'Order the notes', 'Follow the tu
 export type PitchStage = typeof pitchStages[number]
 export const keyStages = ['Named notes', 'Intervals'] as const
 export type KeyStage = typeof keyStages[number]
-export type Stage = 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage
+export const blendStages = ['Blend or clash', 'Settle the clash'] as const
+export type BlendStage = typeof blendStages[number]
+export type Stage = 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | BlendStage
 export const reviewDays = [1, 3, 7] as const
 export type ReviewDay = typeof reviewDays[number]
 
@@ -39,7 +41,7 @@ export function dateAfter(date: Date, days = 0) {
   return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
 }
 
-const stages: readonly Stage[] = ['Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages]
+const stages: readonly Stage[] = ['Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, ...blendStages]
 // The last pulse review walks at two speeds, the last one of Intervals copies two leaps.
 const exercises = (stage: Stage, day: ReviewDay) => (stage === 'Stage 2' || stage === 'Intervals') && day === 7 ? 2 : 1
 

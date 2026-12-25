@@ -33,6 +33,10 @@ Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Liste
 | Follow the tune | Hearing a tune rise, fall or stay | Right answers in this set, 5 of 6 needed |
 | Named notes | Naming notes on keys and staff | Right notes in this set, 8 of 10 needed |
 | Intervals | Hearing the size of a leap | Part 1: 5 of 6 needed. Part 2: 7 of 8 needed |
+| Blend or clash | Hearing if two notes fit together | Right answers in this set, 5 of 6 needed |
+| Slide two tones | Hearing two tones move apart | Experiment, no score |
+| Hidden notes | Hearing the quiet notes in a note | Experiment, no score |
+| Settle the clash | Leading a clash to a calm sound | Right answers in this set, 5 of 6 needed |
 | Mix | Arranging the parts | Free play |
 | Play the keys | Playing any note you like | Free play |
 
@@ -46,9 +50,11 @@ In Higher or lower, tap a nest or press 1 or 2, then **Choose**. In Order the no
 
 On the piano, touch or click a key, or press A W S E D F T G Y H U J K for the keys from left to right. The letters follow the place on the keyboard, not the language. A key sounds until you let go, and several can sound together. Left and Right move along the keys, and Space holds the one in focus. While the piano is on screen S plays a note, so Slower is Shift+S there.
 
+In Blend or clash, tap **Blend** or **Clash** or press 1 or 2, then **Choose**. In Settle the clash, try keys and press **Choose**. In Slide two tones, move the slider, tap **−** or **+**, or use the arrow keys. In Hidden notes every sound has its own button.
+
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the eight counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
+A result says **Right** or **Not quite** first, then what differed. In the ten counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
@@ -77,6 +83,18 @@ In both levels trying keys is free. The last key you play is your answer, and **
 **Intervals:** two notes go up, and the first key is marked. Find the second key and name the leap. Part 1 has the major second and the perfect fifth and needs 5 of 6. Part 2 opens after that, adds the minor third and the major third and needs 7 of 8. The easier retry plays two leaps from C and asks which one was the leap you missed.
 
 **Play the keys:** play anything you like. Choose flute, clarinet, violin or trumpet, switch between the two octaves from C4 to C6, and turn the note names on or off. Nothing is asked or counted.
+
+## Blend, clash and rest
+
+In both games the pair plays again after the answer, together and then one note at a time, and is shown on the keys with its names. Again, Slower, Play with me and the easier retry are practice.
+
+**Blend or clash:** two notes sound together, twice. Say if they blend or clash. You need 5 right answers in a set of 6 rounds. Step 1 is an octave or a fifth against a minor second, step 2 a major third or a major sixth against a major second or a major seventh, and step 3 a minor third or a minor sixth against a major second or a tritone. Two counted right answers in a row move up one step, and a counted miss moves the next new round one step down. After each finished set one listening round has no score. The easier retry plays a fifth and a minor second and asks which one clashes.
+
+**Settle the clash:** two notes clash, and their keys are marked Stays and Moves. Try other keys in place of the moving note until the pair sounds calm. Trying is free, and the last key you play is your answer. You need 5 right answers in a set of 6 rounds. Some keys are open, neither right nor wrong, and you choose again. The easier retry has three keys.
+
+**Slide two tones:** an experiment without a score. Move the second of two steady tones from 440 to 600 Hz, listen, and watch the wave of both. A short text appears after about two seconds in each range.
+
+**Hidden notes:** an experiment without a score. Find the five quiet notes inside a low note. Then play two pairs of notes and tap the marks to hear which hidden notes match and which rub.
 
 ## Pulse and rhythm
 
@@ -123,6 +141,8 @@ npm run e2e -- tests/e2e/pitch.spec.ts
 npm test -- tests/keys.test.ts tests/sounds.test.ts
 npm test -- tests/notes.test.ts tests/intervals.test.ts
 npm run e2e -- tests/e2e/keys.spec.ts
+npm test -- tests/blend.test.ts
+npm run e2e -- tests/e2e/blend.spec.ts
 npm run e2e -- tests/e2e/try-again.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts

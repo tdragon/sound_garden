@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { freshPattern, patterns } from '../src/lessons/examples'
 import { instruction } from '../src/map'
-import { keyStages, pitchStages } from '../src/review'
+import { blendStages, keyStages, pitchStages } from '../src/review'
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const section = (text: string, heading: string) => text.split(`\n${heading}\n`)[1]?.split(/^#{2,3} /m)[0] ?? ''
@@ -31,10 +31,11 @@ const setups = [
   ['P6', 'keyboard / Bluetooth', 'touch / speakers'],
 ]
 const ids = setups.map(([id]) => id)
+const experiments = ['Slide two tones', 'Hidden notes'] as const
 
 it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the instruction, the count and the bird steps', path => {
   const text = read(path)
-  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, 'Mix', 'Play the keys'] as const) {
+  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, ...blendStages, ...experiments, 'Mix', 'Play the keys'] as const) {
     expect(text).toContain(instruction(to).title)
   }
   expect(text).toMatch(/what you will hear, what to do, the control and why/i)
@@ -130,21 +131,21 @@ describe('the piano in the documents', () => {
     }
   })
 
-  it('the design lists fourteen activities, the keys and only stages 7 and 8 for later', () => {
+  it('the design lists 18 activities, the keys and only stages 8 and 9 for later', () => {
     const map = part(design, '## Map, instructions and answers')
-    expect(map).toContain('lists fourteen activities')
+    expect(map).toContain('lists 18 activities')
     for (const name of [...keyStages, 'Play the keys']) expect(map).toContain(`**${name}**`)
     const controls = part(design, '## Controls and listening comfort')
     for (const text of ['A W S E D F T G Y H U J K', 'Space to hold and release', 'Shift+S is Slower']) expect(controls).toContain(text)
     const release = part(design, '## First release')
-    expect(release).toContain('Ship stages 1–6')
-    expect(release).toContain('Keep only stages 7 and 8 for later')
-    expect(read(design)).not.toMatch(/eleven activities|stages 5–8/)
+    expect(release).toContain('Ship stages 1–7')
+    expect(release).toContain('Keep only stages 8 and 9 for later')
+    expect(read(design)).not.toMatch(/eleven activities|fourteen activities|stages 5–8|stages 7 and 8 for later/)
   })
 
   it('the README has the cards, goals, controls and checks', () => {
     const rows = table(part('README.md', '## Controls'), 'Activity')
-    expect(rows).toHaveLength(15)
+    expect(rows).toHaveLength(19)
     expect(rows.find(([name]) => name === 'Named notes')![2]).toContain('8 of 10')
     expect(rows.find(([name]) => name === 'Intervals')![2]).toBe('Part 1: 5 of 6 needed. Part 2: 7 of 8 needed')
     expect(rows.find(([name]) => name === 'Play the keys')![2]).toBe('Free play')
@@ -160,6 +161,57 @@ describe('the piano in the documents', () => {
     const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
     for (const text of ['In Named notes', 'In Intervals', 'In Play the keys', '8 right notes in a set of 10', '5 right answers in a set of 6 rounds. Part 2',
       '7 of 8', 'after 1, 3 and 7 days', '<dt>A W S E D F T G Y H U J K</dt>', '<dt>← / → on the piano</dt>', '<dt>Space on the piano</dt>', '<dt>Shift+S</dt>']) {
+      expect(help).toContain(text)
+    }
+  })
+})
+
+describe('Blend, clash and rest in the documents', () => {
+  const design = 'docs/sound-garden.md'
+
+  it('stage 7 stands between Intervals and the scales, with both games and both experiments', () => {
+    const headings = [...read(design).matchAll(/^### (Stage \d\. .*)$/gm)].map(match => match[1])
+    expect(headings.slice(-4)).toEqual(['Stage 6. Intervals', 'Stage 7. Blend, clash and rest', 'Stage 8. Major and natural minor scales', 'Stage 9. A familiar phrase by ear'])
+    const stage = part(design, '### Stage 7. Blend, clash and rest')
+    for (const name of [...blendStages, ...experiments]) expect(stage).toContain(`#### ${name}\n`)
+    for (const [name, retry, review] of [
+      ['Blend or clash', 'A fifth and a minor second from the same lowest note', 'Day 1, a pair from step 1. Day 3, step 2. Day 7, step 3.'],
+      ['Settle the clash', 'The same clash with only three active keys. One settles it and two clash.', 'Day 1, a minor second. Day 3, a major second or a major seventh. Day 7, a tritone.'],
+    ]) {
+      const game = part(design, `#### ${name}`)
+      for (const text of ['**Mini-game:**', '**Feedback:**', `**Easier retry:** ${retry}`, '**Mastery:** 5 of 6 right in one set.', `**Review:** ${review}`]) expect(game).toContain(text)
+    }
+    for (const name of experiments) expect(part(design, `#### ${name}`)).toContain('An experiment without a score.')
+  })
+
+  it('the map, the controls and the release cover the four activities', () => {
+    const map = part(design, '## Map, instructions and answers')
+    for (const name of [...blendStages, ...experiments]) expect(map).toContain(`**${name}**`)
+    const controls = part(design, '## Controls and listening comfort')
+    for (const name of [...blendStages, ...experiments]) expect(controls).toContain(name)
+    expect(part(design, '## First release')).toContain('stage 7 with its two games and two experiments')
+  })
+
+  it('the README has the cards, goals, controls and checks', () => {
+    const rows = table(part('README.md', '## Controls'), 'Activity')
+    const names = rows.map(([name]) => name)
+    expect(names.slice(names.indexOf('Intervals'), names.indexOf('Mix') + 1)).toEqual(['Intervals', 'Blend or clash', 'Slide two tones', 'Hidden notes', 'Settle the clash', 'Mix'])
+    for (const name of blendStages) expect(rows.find(row => row[0] === name)![2]).toContain('5 of 6')
+    for (const name of experiments) expect(rows.find(row => row[0] === name)![2]).toBe('Experiment, no score')
+    const controls = part('README.md', '## Controls')
+    for (const text of ['**Blend** or **Clash** or press 1 or 2', '**−** or **+**', 'arrow keys']) expect(controls).toContain(text)
+    expect(part('README.md', '## Answers and the count')).toContain('In the ten counted levels (')
+    const games = part('README.md', '## Blend, clash and rest')
+    for (const name of [...blendStages, ...experiments]) expect(games).toContain(`**${name}:**`)
+    expect(games.match(/You need 5 right answers in a set of 6 rounds\./g)).toHaveLength(2)
+    const checks = part('README.md', '## Focused checks')
+    for (const file of ['npm test -- tests/blend.test.ts', 'npm run e2e -- tests/e2e/blend.spec.ts']) expect(checks).toContain(file)
+  })
+
+  it('the garden guide covers the four activities, their goals, reviews and keys', () => {
+    const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
+    for (const text of ['In Blend or clash', 'In Settle the clash', 'Slide two tones and Hidden notes are experiments without a score', 'Stays and Moves', 'one listening round has no score',
+      'Each game needs 5 right answers in a set of 6 rounds, and both come back for a review after 1, 3 and 7 days', '<dt>1 / 2 in Blend or clash</dt>', '<dt>← / → on a slider</dt>']) {
       expect(help).toContain(text)
     }
   })

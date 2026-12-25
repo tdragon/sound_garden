@@ -38,12 +38,14 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 ## Map, instructions and answers
 
-**Map** is always on screen and lists fourteen activities with a name, what each trains, its progress and a start button. Nothing is locked.
+**Map** is always on screen and lists 18 activities with a name, what each trains, its progress and a start button. Nothing is locked.
 
 - **Meet the birds**, **Walk with the beetle**, **Echo the woodpecker** and **Concert** are the opening. They show Played or Not played yet. Played means that the activity reached its end with an answer or with Play with me.
 - **Find the bird**, **Keep the beat** and **Echo the rhythm** are stages 1 to 3 below. They show the right answers in the open set and how many the set needs, or Mastered.
 - **Higher or lower**, **Order the notes** and **Follow the tune** are the three games of stage 4. They show the same count.
 - **Named notes** and **Intervals** are stages 5 and 6. Named notes counts right notes instead of rounds. Intervals shows its open part and the count of that part.
+- **Blend or clash** and **Settle the clash** are the two games of stage 7. They show the right answers in the open set and how many the set needs, or Mastered.
+- **Slide two tones** and **Hidden notes** are the two experiments of stage 7. They show “Experiment, no score”.
 - **Mix** and **Play the keys** are free play.
 - **Review** joins them while a review is due and leaves after one finished review in a visit.
 
@@ -233,7 +235,64 @@ In Higher or lower and Order the notes two counted right answers in a row move u
 
 **Review:** Day 1, copy and name a major second. Day 3, a perfect fifth from a first note other than C. Day 7, two leaps of different size between C5 and C6, from the leaps already met.
 
-### Stage 7. Major and natural minor scales
+### Stage 7. Blend, clash and rest
+
+Two counted games and two experiments show why some notes sound good together. Each idea is explained only after the player has heard it. On the map they stand after Intervals in this order: Blend or clash, Slide two tones, Hidden notes, Settle the clash.
+
+**Pairs:** The octave, the perfect fifth, both thirds and both sixths blend. Both seconds, the tritone and the major seventh clash. People and styles differ on the perfect fourth and the minor seventh, so no round judges them.
+
+**Sound:** One piano instrument plays both notes of a round with one length and one level. Shared overtones can add up or cancel out, so a factor on both notes makes all pairs of an instrument equally loud within 1 dB (A-weighted). The instrument changes from round to round, and so does the lowest note while an unused round allows it.
+
+**Before the answer:** No name, lit key, colour, movement or text hints at the answer, also not in the text for screen readers. Only Settle the clash marks its two given keys.
+
+**After the answer:** The pair plays again, together and then one note at a time, and stands on the keys with note names.
+
+**Practice and new rounds:** Again, Slower, Play with me and the easier retry do not count. A round is new when its mix of distance and notes is new. A used one returns only after the whole pool, with a new id. A round that was heard but not answered is replaced.
+
+#### Blend or clash
+
+**Mini-game:** Two notes sound together, twice. Pick Blend or Clash, then Choose. Every counted set holds three blends and three clashes in random order, and the screen never says so.
+
+**Steps:** 1. An octave or a fifth against a minor second. 2. A major third or a major sixth against a major second or a major seventh. 3. A minor third or a minor sixth against a major second or a tritone. Two counted right answers in a row move up one step. A counted miss moves the next new round down one step. Practice, listening and review rounds move nothing. The result says when the step changes.
+
+**Listening round:** After each finished set one round plays a perfect fourth or a minor seventh. The screen says first that it has no score. The player says what they hear, and then the text says that people and styles differ on it.
+
+**Feedback:** One sentence names the notes and the distance, for example “C and G blend. This distance is a perfect fifth.” After a miss a clear example of the chosen answer follows from the same lowest note: a fifth for Blend, a minor second for Clash. The result of the first finished set adds that blending also depends on habit, style and the music around it.
+
+**Easier retry:** A fifth and a minor second from the same lowest note, one after the other in random order. “Which one clashes, first or second?”
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, a pair from step 1. Day 3, step 2. Day 7, step 3.
+
+#### Settle the clash
+
+**Mini-game:** Each visit starts with an example on other notes: a clash moves to a calm pair. Then a new clash plays, and its two keys are marked Stays and Moves. The moving note can lie above or below. Try other keys in its place: each one sounds together with the staying note, and trying shows no judgement. The last key tried is the answer, and Choose confirms it. All notes lie between C4 and C5. There are no steps.
+
+**Answers:** Every key on screen that is an octave, a fifth, a third or a sixth from the staying note is right. A key that clashes with it is wrong. A key a perfect fourth or a minor seventh away is open: the text says so, and the player chooses again in the same round.
+
+**Feedback:** The clash plays, then the player's pair. After a miss the closest accepted key plays too. The keys show all accepted answers. After the first finished round the result says that a clash is not a mistake: it makes tension, and the calm sound after it feels like rest.
+
+**Easier retry:** The same clash with only three active keys. One settles it and two clash.
+
+**Mastery:** 5 of 6 right in one set.
+
+**Review:** Day 1, a minor second. Day 3, a major second or a major seventh. Day 7, a tritone.
+
+#### Slide two tones
+
+An experiment without a score. Two steady generated tones start together at 440 Hz. A slider moves the second one up to 600 Hz in steps of 1 Hz, and the screen shows its pitch and how many Hz the two are apart. The combined wave of the last half second is drawn live. With reduced motion a still picture changes only when the slider moves.
+
+Three texts appear one by one, each after two seconds in its range: the sound swells and fades (1 to 10 Hz apart), it sounds rough (20 to 60 Hz), most people hear two notes (120 Hz or more). The tones stop on pause, mute, the map, an open window or a tab switch.
+
+#### Hidden notes
+
+An experiment without a score. Its generated tone is a base note with five quieter, higher notes at two to six times the pitch.
+
+- **Inside one note:** C3 plays. Five buttons each play one hidden note alone and then the whole low note. Only then the note appears on the keys: C4, G4, C5, E5 and G5. The text says that E5 is only close to its key and that the hidden notes are called overtones.
+- **Two notes side by side:** Play a fifth (C4 and G4) and a minor second (C4 and C♯4). After a pair has sounded, the first six notes inside each tone stand in two columns at their heights. Up to 15 cents apart is a match, more than that and up to 150 cents is a rub (equal temperament, A4 = 440 Hz). The two marks differ in shape and colour, with a legend and a text description. A tap on a mark plays just its two notes. The fifth has two matches, the minor second six rubs.
+
+### Stage 8. Major and natural minor scales
 
 **Mini-game:** Hear C–D–E–F–G–A–B–C and C–D–E♭–F–G–A♭–B♭–C. Copy the beginnings, then name major and natural minor. Listen for changes at steps 3, 6 and 7 and rebuild each octave from the supplied root.
 
@@ -245,7 +304,7 @@ In Higher or lower and Order the notes two counted right answers in a row move u
 
 **Review:** Day 1, compare thirds. Day 3, restore degrees 6 and 7. Day 7, rebuild a scale in a fresh key.
 
-### Stage 8. A familiar phrase by ear
+### Stage 9. A familiar phrase by ear
 
 **Mini-game:** Play the opening of “Twinkle, Twinkle, Little Star” without its title or notation. Invite a hum or a keyboard echo from C4. After the attempt reveal the title and C C G G | A A G held for two beats. Ask where the big leap happened.
 
@@ -273,6 +332,10 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Echo the beat | Touch down on the stump | Space on the focused stump |
 | Play a piano key or hold it | Press and release a key. Several fingers hold several keys, and a finger that slides stays on its key | A W S E D F T G Y H U J K by their place on the keyboard, from left to right. Or Left and Right to focus, Space to hold and release |
 | Answer in Named notes and Intervals | Tap a name or a staff place, then Confirm | Tab to a choice, then Enter |
+| Answer in Blend or clash | Tap Blend or Clash, then Choose | 1 for Blend or 2 for Clash, then Tab to Choose and Enter |
+| Try a key and answer in Settle the clash | Press a key, then Choose | The letters of the piano or Left, Right and Space, then Tab to Choose and Enter |
+| Move the second tone in Slide two tones | Drag the slider, or tap − or + | Arrow keys on the slider, or Tab to − or +, then Enter |
+| Play a hidden note, a pair or a mark in Hidden notes | Tap its button | Tab to the button, then Enter |
 | Choose the sound, the octave and the note names in Play the keys | Tap the button | Tab to the button, then Enter |
 | Replay or toggle slow playback | Tap Again (Replay in the concert) or Slower | R or S. While the piano is on screen S plays a note and Shift+S is Slower |
 | Hear the comparison after an answer in a beat activity | Tap Hear it again | R |
@@ -296,7 +359,7 @@ Use visible focus, large separated targets and text alongside icons. Offer capti
 
 ## First release
 
-Ship stages 1–6, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys. Keep only stages 7 and 8 for later, with scales and phrase assessment. The first release needs no account or microphone.
+Ship stages 1–7, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments. Keep only stages 8 and 9 for later, with scales and phrase assessment. The first release needs no account or microphone.
 
 ## Six-beginner playtest
 
