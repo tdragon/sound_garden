@@ -1,11 +1,11 @@
 import type { Interruption } from '../interruption'
 import type { Song } from '../garden'
+import { sentences, type Line } from '../language'
 import type { TuneNote } from '../scoring'
-import { better, notesOnly, TakeLesson, type Judged, type Outcome, type Piece, type TuneGarden, type TuneHost } from './tunes'
+import { better, marked, TakeLesson, type Judged, type Outcome, type Piece, type TuneGarden, type TuneHost } from './tunes'
 
 export interface Tune {
   id: TuneId
-  title: string
   // The first note of its major scale.
   home: 60 | 65
   // Beats in one box of Add the chords.
@@ -30,27 +30,27 @@ function read(text: string): TuneNote[] {
     return { pitch: letters[letter!]!, at: at - length, length }
   })
 }
-const tune = (id: TuneId, title: string, home: 60 | 65, box: 2 | 4, order: string, phrases: readonly (readonly [string, string])[]): Tune => ({
-  id, title, home, box, order: [...order].map(phrase => Number(phrase) - 1),
+const tune = (id: TuneId, home: 60 | 65, box: 2 | 4, order: string, phrases: readonly (readonly [string, string])[]): Tune => ({
+  id, home, box, order: [...order].map(phrase => Number(phrase) - 1),
   phrases: phrases.map(([notes]) => read(notes)), chords: phrases.map(([, chords]) => [...chords].map(Number)),
 })
 
 // docs/tune-sources.md names the score that each melody was checked against.
 export const tunes: readonly Tune[] = [
-  tune('twinkle', 'Twinkle, Twinkle, Little Star', 60, 2, '123312', [
+  tune('twinkle', 60, 2, '123312', [
     ['C C G G A A G2', '1141'], ['F F E E D D C2', '4151'], ['G G F F E E D2', '1415'],
   ]),
-  tune('mary', 'Mary Had a Little Lamb', 60, 4, '1234', [
+  tune('mary', 60, 4, '1234', [
     ['E D C D E E E2', '11'], ['D D D2 E G G2', '51'], ['E D C D E E E E', '11'], ['D D E D C4', '51'],
   ]),
-  tune('moon', 'Au clair de la lune', 65, 4, '12123412', [
+  tune('moon', 65, 4, '12123412', [
     ['F F F G A2 G2', '11'], ['F A G G F4', '51'], ['G G G G D2 D2', '54'], ['G F E D C4', '55'],
   ]),
-  tune('joy', 'Ode to Joy', 65, 4, '12134513', [
+  tune('joy', 65, 4, '12134513', [
     ['A A Bb C+ C+ Bb A G', '11'], ['F F G A A1.5 G.5 G2', '15'], ['F F G A G1.5 F.5 F2', '11'],
     ['G G A F G A.5 Bb.5 A F', '11'], ['G A.5 Bb.5 A G F G C2', '55'],
   ]),
-  tune('jacques', 'Frère Jacques', 65, 4, '11223344', [
+  tune('jacques', 65, 4, '11223344', [
     ['F G A F', '1'], ['A Bb C+2', '1'], ['C+.5 D+.5 C+.5 Bb.5 A F', '1'], ['F C F2', '1'],
   ]),
 ]
@@ -106,9 +106,11 @@ export type SongbookProgress = Partial<Record<TuneId, Learned>>
 export const learned = ({ id, phrases }: Tune, progress: SongbookProgress = {}) =>
   !!progress[id]?.whole && phrases.every((_, i) => progress[id]!.phrases[i])
 
-const told = (judged?: Judged | boolean) => !judged ? 'not yet' : judged === 'notes' ? `yes, ${notesOnly}` : 'yes'
-export const tuneCard = (done: number, what: string, judged: readonly (Judged | undefined)[] = []) =>
-  `${done} of ${tunes.length} ${what}${judged.includes('notes') ? `, ${notesOnly}` : ''}`
+// 'Whole tune: yes'. The first word is a key of the texts.
+export const told = (what: 'whole' | 'chords' | 'band' | 'learnedPhrase' | 'playedRight', judged?: Judged | boolean): Line => ({ songbook }) =>
+  songbook[what] + (!judged ? songbook.notYet : judged === 'notes' ? songbook.yesNotes : songbook.yes)
+// How many tunes are done, with the mark of a take without timing.
+export const tuneCard = (line: Line, judged: readonly (Judged | undefined)[] = []) => marked(line, judged.includes('notes'))
 
 export class SongbookLesson extends TakeLesson {
   private progress: SongbookProgress
@@ -130,7 +132,8 @@ export class SongbookLesson extends TakeLesson {
   get saved() { return this.progress }
   get done() { return tunes.filter(tune => learned(tune, this.progress)).length }
   get card() {
-    return tuneCard(this.done, 'tunes learned', Object.values(this.progress).flatMap(({ phrases, whole }) => [...Object.values(phrases), whole]))
+    const { done } = this
+    return tuneCard(t => t.songbook.learned(done, tunes.length), Object.values(this.progress).flatMap(({ phrases, whole }) => [...Object.values(phrases), whole]))
   }
 
   stage(count = false) {
@@ -140,7 +143,7 @@ export class SongbookLesson extends TakeLesson {
 
   private of(tune: Tune): Learned { return this.progress[tune.id] ?? { phrases: {} } }
 
-  private list(message: string, songs: readonly Song[], back = false) {
+  private list(message: Line, songs: readonly Song[], back = false) {
     this.rest()
     this.outcome = undefined
     this.host.stop()
@@ -152,13 +155,12 @@ export class SongbookLesson extends TakeLesson {
   // All tunes.
   contents() {
     this.tune = undefined
-    this.list('Pick a tune.', tunes.map(tune => {
+    this.list(t => t.songbook.pick, tunes.map((tune): Song => {
       const { phrases, whole } = this.of(tune)
       const { chords, band } = this.others(tune.id)
       const known = Object.values(phrases)
-      return { title: tune.title, done: learned(tune, this.progress), lines: [
-        `Phrases: ${known.length} of ${tune.phrases.length}${known.includes('notes') ? `, ${notesOnly}` : ''}`,
-        `Whole tune: ${told(whole)}`, `Chords: ${told(chords)}`, `Band: ${told(band)}`,
+      return { title: t => t.tunes[tune.id], done: learned(tune, this.progress), lines: [
+        marked(t => t.songbook.phrases(known.length, tune.phrases.length), known.includes('notes')), told('whole', whole), told('chords', chords), told('band', band),
       ] }
     }))
   }
@@ -166,9 +168,9 @@ export class SongbookLesson extends TakeLesson {
   private openTune(tune: Tune) {
     this.tune = tune
     const { phrases, whole } = this.of(tune)
-    this.list(`${tune.title}: pick a phrase or the whole tune.`, [
-      ...tune.phrases.map((_, i) => ({ title: `Phrase ${i + 1}`, done: !!phrases[i], lines: [`Learned: ${told(phrases[i])}`] })),
-      { title: 'Whole tune', done: !!whole, lines: [`Played right: ${told(whole)}`] },
+    this.list(t => t.songbook.pickPhrase(t.tunes[tune.id]), [
+      ...tune.phrases.map((_, i): Song => ({ title: t => t.next.phrase(i + 1), done: !!phrases[i], lines: [told('learnedPhrase', phrases[i])] })),
+      { title: t => t.next.wholeTune, done: !!whole, lines: [told('playedRight', whole)] },
     ], true)
   }
 
@@ -188,11 +190,15 @@ export class SongbookLesson extends TakeLesson {
     this.open({ ...piece, notes, beats, rows: [{ at: 0, beats }] })
   }
 
-  protected get opening() {
-    return this.item === 'whole' ? `Listen to the whole tune: ${this.tune!.title}.` :
-      `Listen to ${this.easier === 'half' ? 'the first half of ' : ''}phrase ${this.item + 1}.`
+  protected get opening(): Line {
+    const { item, easier } = this
+    const { id } = this.tune!
+    if (item === 'whole') return t => t.songbook.listenWhole(t.tunes[id])
+    return easier === 'half' ? t => t.songbook.listenHalf(item + 1) : t => t.songbook.listenPhrase(item + 1)
   }
-  protected override get controls() { return { again: true, retry: !this.easier, list: true } }
+  // The main button of the result leads to the list, so the list needs no button of its own.
+  private get finished() { return this.outcome!.right && !this.easier && this.following === undefined }
+  protected override get controls() { return { again: true, retry: !this.easier, list: !this.finished } }
 
   protected record(outcome: Outcome) {
     const { right, alone, timed } = outcome
@@ -234,11 +240,12 @@ export class SongbookLesson extends TakeLesson {
     if (!easier) this.missed = item
     const right = outcome!.right
     const open = this.following
-    const next = !right ? easier ? 'Try again' : 'Easier retry' : easier === 'half' ? 'Whole phrase' :
-      easier ? this.missed === 'whole' ? 'Whole tune' : 'Try without help' : open === undefined ? 'All tunes' : open === 'whole' ? 'Whole tune' : `Phrase ${open + 1}`
-    const practice = !outcome!.alone || easier ? 'Practice: this take does not count. ' : ''
+    const next: Line = !right ? easier ? t => t.next.tryAgain : t => t.next.easier : easier === 'half' ? t => t.next.wholePhrase :
+      easier ? this.missed === 'whole' ? t => t.next.wholeTune : t => t.next.alone : open === undefined ? t => t.next.allTunes : open === 'whole' ? t => t.next.wholeTune : t => t.next.phrase(open + 1)
+    const practice = !outcome!.alone || !!easier
     const known = Object.keys(this.of(this.tune!).phrases).length
+    const [{ phrases }, { done }] = [this.tune!, this]
     this.conclude(this.explain(), next, 'Add the chords',
-      `${practice}${known} of ${this.tune!.phrases.length} phrases learned. ${this.done} of ${tunes.length} tunes learned.`)
+      sentences(practice && (t => t.common.practiceTake), t => t.songbook.count(known, phrases.length, done, tunes.length)))
   }
 }

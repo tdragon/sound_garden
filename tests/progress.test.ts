@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
+import type { Line } from '../src/language'
 import { Interruption } from '../src/interruption'
 import { BirdLesson } from '../src/lessons/birds'
 import { Assessment, cardText, countText } from '../src/lessons/assessment'
@@ -18,7 +19,7 @@ import { BandLesson, HarmonyLesson, type BandProgress, type HarmonyProgress } fr
 import { SongbookLesson, type SongbookProgress } from '../src/lessons/songbook'
 import { EarLesson, type EarProgress } from '../src/lessons/tunes'
 import { resultsOf, Stats, weakAreas } from '../src/stats'
-import { keysOpen, tunesOpen } from './lesson'
+import { keysOpen, said, tunesOpen } from './lesson'
 
 function memory() {
   const items = new Map<string, string>()
@@ -128,7 +129,7 @@ describe('a save from before the map', () => {
     const captions: string[] = []
     const garden = {
       showPair(_phase: string, pair: readonly string[]) { nests = pair },
-      showConcert() {}, parts() {}, caption(text: string) { captions.push(text) }, slow: false,
+      showConcert() {}, parts() {}, caption(text: Line) { captions.push(said(text)) }, slow: false,
     } as unknown as ReturnType<typeof mountGarden>
     const interruption = new Interruption({ pause() {} } as GardenAudio)
     const birds = new BirdLesson(garden, () => {}, interruption, saved => store.set('birds', saved),
@@ -181,8 +182,8 @@ it('loads a save from before the pitch games unchanged and starts the new levels
   for (const name of ['birds', 'pulse', 'rhythm', 'reviews', 'place', 'mix', 'played', 'vibration'] as const) {
     expect(store.get(name)).toEqual(current[name])
   }
-  expect(cardText(new Assessment(6, 5, store.get('birds')).count)).toBe('4 right in this set, 5 of 6 needed')
-  expect(cardText(new Assessment(5, 4, store.get('rhythm')).count)).toBe('1 right in this set, 4 of 5 needed')
+  expect(said(cardText(new Assessment(6, 5, store.get('birds')).count))).toBe('4 right in this set, 5 of 6 needed')
+  expect(said(cardText(new Assessment(5, 4, store.get('rhythm')).count))).toBe('1 right in this set, 4 of 5 needed')
   expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
   const none = () => {}
   const garden = { showPair: none, showBoard: none } as unknown as PitchGarden
@@ -190,7 +191,7 @@ it('loads a save from before the pitch games unchanged and starts the new levels
     expect(store.get(name)).toBeUndefined()
     const lesson = new PitchLesson(pitchStages[i]!, garden, none, new Interruption({ pause() {} } as GardenAudio),
       saved => store.set(name, saved), { go: none, completed: none, recalled: () => false, answered: none }, store.get(name))
-    expect(cardText(lesson.count)).toBe('0 right in this set, 5 of 6 needed')
+    expect(said(cardText(lesson.count))).toBe('0 right in this set, 5 of 6 needed')
     return { name, lesson }
   })
   for (const { lesson } of levels) lesson.stage()
@@ -217,8 +218,8 @@ it('loads a save from before the piano unchanged and starts both new levels at z
     new NotesLesson(garden, play, interruption, saved => store.set('notes', saved), host, store.get('notes')))
   const intervals = keysOpen<LeapProgress>((garden, play, interruption, _save, host) =>
     new IntervalsLesson(garden, play, interruption, saved => store.set('intervals', saved), host, store.get('intervals')))
-  expect(notes.lesson.card).toBe('0 right notes in this set, 8 of 10 needed')
-  expect(intervals.lesson.card).toBe('Part 1: 0 right in this set, 5 of 6 needed')
+  expect(said(notes.lesson.card)).toBe('0 right notes in this set, 8 of 10 needed')
+  expect(said(intervals.lesson.card)).toBe('Part 1: 0 right in this set, 5 of 6 needed')
   notes.lesson.stage()
   intervals.lesson.stage()
   const { notes: one, intervals: two, ...rest } = JSON.parse(storage.items.get(key)!)
@@ -242,8 +243,8 @@ it('loads a save from before Blend or clash unchanged and starts both new games 
   storage.items.set(key, JSON.stringify(beforeBlend))
   const store = new Store(() => storage)
   for (const [name, value] of Object.entries(beforeBlend)) expect(store.get(name as 'birds')).toEqual(value)
-  expect(cardText(new Assessment(10, 8, store.get('notes'), 'note').count)).toBe('2 right notes in this set, 8 of 10 needed')
-  expect(cardText(new Assessment(6, 5, store.get('intervals')).count)).toBe('1 right in this set, 5 of 6 needed')
+  expect(said(cardText(new Assessment(10, 8, store.get('notes'), 'note').count))).toBe('2 right notes in this set, 8 of 10 needed')
+  expect(said(cardText(new Assessment(6, 5, store.get('intervals')).count))).toBe('1 right in this set, 5 of 6 needed')
   expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
   expect([store.get('blend'), store.get('settle')]).toEqual([undefined, undefined])
   const blend = keysOpen<BlendProgress>((garden, play, interruption, _save, host) =>
@@ -251,7 +252,7 @@ it('loads a save from before Blend or clash unchanged and starts both new games 
   const settle = keysOpen<KeyProgress>((garden, play, interruption, _save, host) =>
     new SettleLesson(garden, play, interruption, saved => store.set('settle', saved), host, store.get('settle')))
   for (const { lesson } of [blend, settle]) {
-    expect(lesson.card).toBe('0 right in this set, 5 of 6 needed')
+    expect(said(lesson.card)).toBe('0 right in this set, 5 of 6 needed')
     lesson.stage()
   }
   const { blend: one, settle: two, ...rest } = JSON.parse(storage.items.get(key)!)
@@ -275,7 +276,7 @@ it('loads a save from before Scales unchanged and starts all four new levels at 
   const store = new Store(() => storage)
   for (const [name, value] of Object.entries(beforeScales)) expect(store.get(name as 'birds')).toEqual(value)
   for (const [name, right] of [['blend', 2], ['settle', 1]] as const) {
-    expect(cardText(new Assessment(6, 5, store.get(name)).count)).toBe(`${right} right in this set, 5 of 6 needed`)
+    expect(said(cardText(new Assessment(6, 5, store.get(name)).count))).toBe(`${right} right in this set, 5 of 6 needed`)
   }
   expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
   const added = {
@@ -285,7 +286,7 @@ it('loads a save from before Scales unchanged and starts all four new levels at 
     expect(store.get(name)).toBeUndefined()
     const { lesson } = keysOpen<KeyProgress>((garden, play, interruption, _save, host) =>
       new Lesson(garden, play, interruption, saved => store.set(name, saved), host, store.get(name)))
-    expect(lesson.card).toBe(`0 right in this set, ${goal} needed`)
+    expect(said(lesson.card)).toBe(`0 right in this set, ${goal} needed`)
     lesson.stage()
   }
   const { scales, chords, build, changes, ...rest } = JSON.parse(storage.items.get(key)!)
@@ -309,9 +310,9 @@ it('loads a save from before the tune games unchanged and starts all four at zer
   storage.items.set(key, JSON.stringify(beforeTunes))
   const store = new Store(() => storage)
   for (const [name, value] of Object.entries(beforeTunes)) expect(store.get(name as 'birds')).toEqual(value)
-  expect(cardText(new Assessment(4, 3, store.get('scales')).count)).toBe('1 right in this set, 3 of 4 needed')
+  expect(said(cardText(new Assessment(4, 3, store.get('scales')).count))).toBe('1 right in this set, 3 of 4 needed')
   for (const name of ['chords', 'build', 'changes'] as const) {
-    expect(cardText(new Assessment(6, 5, store.get(name)).count)).toBe('1 right in this set, 5 of 6 needed')
+    expect(said(cardText(new Assessment(6, 5, store.get(name)).count))).toBe('1 right in this set, 5 of 6 needed')
   }
   expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
   expect((['ear', 'songbook', 'harmony', 'band'] as const).map(name => store.get(name))).toEqual(Array(4).fill(undefined))
@@ -319,7 +320,7 @@ it('loads a save from before the tune games unchanged and starts all four at zer
   const songbook = tunesOpen<SongbookProgress, SongbookLesson>((garden, host, interruption) => new SongbookLesson(garden, host, interruption, saved => store.set('songbook', saved), store.get('songbook')))
   const harmony = tunesOpen<HarmonyProgress, HarmonyLesson>((garden, host, interruption) => new HarmonyLesson(garden, host, interruption, saved => store.set('harmony', saved), store.get('harmony')))
   const band = tunesOpen<BandProgress, BandLesson>((garden, host, interruption) => new BandLesson(garden, host, interruption, saved => store.set('band', saved), store.get('band')))
-  expect([ear, songbook, harmony, band].map(({ lesson }) => lesson.card)).toEqual([
+  expect([ear, songbook, harmony, band].map(({ lesson }) => said(lesson.card))).toEqual([
     '0 right in this set, 2 of 3 needed', '0 of 5 tunes learned', '0 of 5 tunes with chords', '0 of 5 tunes with the band'])
   ear.lesson.stage()
   const { ear: added, ...rest } = JSON.parse(storage.items.get(key)!)
@@ -333,9 +334,9 @@ it('counts a set the same way for the result and the map', () => {
     set.begin(`bird-${set.snapshot().used.length}`)
     if (help) set.help()
     set.finish(correct)
-    return [set.summary, cardText(set.count)]
+    return [said(set.summary), said(cardText(set.count))]
   }
-  expect([set.summary, cardText(set.count)]).toEqual([
+  expect([said(set.summary), said(cardText(set.count))]).toEqual([
     '0 right so far. 5 more needed, 6 rounds left in this set.', '0 right in this set, 5 of 6 needed'])
   round(true)
   round(true)
@@ -351,7 +352,7 @@ it('counts a set the same way for the result and the map', () => {
     'That set ended with 4 right, 5 needed. New set: 0 right so far. 5 more needed, 6 rounds left in this set.',
     '0 right in this set, 5 of 6 needed'])
   for (let i = 0; i < 5; i++) round(true)
-  expect(countText(set.count)).toBe('5 right so far. No more needed, 1 round left in this set.')
+  expect(said(countText(set.count))).toBe('5 right so far. No more needed, 1 round left in this set.')
   expect(set.mastered).toBe(false)
   expect(round(false)).toEqual(['Mastered: at least 5 of 6 right in one set.', 'Mastered'])
   expect(round(false)[1]).toBe('Mastered')
@@ -439,8 +440,8 @@ describe('a save from before Your results', () => {
     const { stats } = visit()
     const wrong = { right: false, help: false, review: false, asked: ['window'], slips: ['window'] }
     for (let i = 0; i < 3; i++) stats.add('Stage 1', wrong)
-    expect(resultsOf(read().stats).skills[0]).toMatchObject({ text: '9 of 13 right without help.', games: [{ lines: ['9 of the latest 13 right.', 'Latest answer: 2 March 2026.'] }] })
+    expect(said(resultsOf(read().stats).skills[0])).toMatchObject({ text: '9 of 13 right without help.', games: [{ lines: ['9 of the latest 13 right.', 'Latest answer: 2 March 2026.'] }] })
     // 9 of 13 is below 70%, and the three slips have a base of three.
-    expect(weakAreas(read().stats)).toMatchObject([{ game: 'Stage 1', misses: 4, of: 13, text: '9 of your latest 13 answers in Find the bird were right.' }])
+    expect(said(weakAreas(read().stats))).toMatchObject([{ game: 'Stage 1', misses: 4, of: 13, text: '9 of your latest 13 answers in Find the bird were right.' }])
   })
 })

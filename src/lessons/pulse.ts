@@ -2,6 +2,7 @@ import type { Cue } from '../audio'
 import { beat } from '../calibration'
 import { firstSlip, marks, overlay, type Attempt, type Slip } from '../comparison'
 import type { Interruption } from '../interruption'
+import { sentences, type Line } from '../language'
 import type { Exercise } from '../review'
 import { beatMs } from '../timing'
 import type { Progress } from './assessment'
@@ -33,8 +34,6 @@ export function walkPasses(attempt: Attempt) {
   return !!attempt.score && slips.length <= 1 && !slips.some(({ kind }) => kind === 'extra')
 }
 
-const rule = 'One step may be missed, early or late, but no extra tap.'
-
 // The error a walk's text names: the first extra tap when the other slips are allowed, else the earliest error.
 function namedSlip(attempt: Attempt): Pick<Slip, 'kind' | 'step' | 'early'> | undefined {
   const slips = slipsOf(attempt)
@@ -43,17 +42,9 @@ function namedSlip(attempt: Attempt): Pick<Slip, 'kind' | 'step' | 'early'> | un
     ? { kind: 'extra', step: extras[0]!.step, early: false } : firstSlip(attempt)
 }
 
-export function walkText(attempt: Attempt) {
+export function walkText(attempt: Attempt): Line | undefined {
   const slip = namedSlip(attempt)
-  if (!slip) return
-  const step = `step ${slip.step + 1}`
-  switch (slip.kind) {
-    case 'none': return 'Tap the stump with each step.'
-    case 'drift': return `Your taps began to ${slip.early ? 'run ahead' : 'fall behind'} at ${step}.`
-    case 'displaced': return `Your tap at ${step} came ${slip.early ? 'early' : 'late'}.`
-    case 'missing': return `There was no tap at ${step}. Keep walking.`
-    default: return `There was an extra tap near ${step}.`
-  }
+  return slip && (t => t.pulse.slip({ ...slip, step: slip.step + 1 }))
 }
 
 export class PulseLesson extends TapLesson<Walk> {
@@ -83,11 +74,9 @@ export class PulseLesson extends TapLesson<Walk> {
     const onsets = Array.from({ length: item.beats }, (_, i) => i)
     if (guided) cues.push(...onsets.map((i): Cue => ({ at: (4 + i) * interval, sound: 'click' })))
     cues.push(
-      { at: 0, draw: () => garden.caption(guided ? 'Listen with me.' : 'Can you walk with the beetle?') },
-      { at: 3 * interval, draw: () => garden.caption(guided ? 'I tap with each step.' :
-        item === practiceWalk ? 'Tap the next eight steps.' :
-        item.silent ? 'Tap along. Keep going when the steps stop.' :
-        item.beats === 8 ? 'Tap along. Keep going as the steps fade.' : 'Tap the next four steps.') },
+      { at: 0, draw: () => garden.caption(guided ? t => t.common.withMe : t => t.pulse.invite) },
+      { at: 3 * interval, draw: () => garden.caption(guided ? t => t.pulse.guide : item === practiceWalk ? t => t.pulse.eight :
+        item.silent ? t => t.pulse.silent : item.beats === 8 ? t => t.pulse.fading : t => t.pulse.four) },
     )
     // The four lead-in steps are the count-in.
     cues.push(...numbers.map((number, i): Cue => ({ at: i * interval, draw: () => garden.sign(number) })), this.turn(4 * interval, interval))
@@ -130,19 +119,15 @@ export class PulseLesson extends TapLesson<Walk> {
   protected show() {
     const { garden, outcome, item } = this
     const responded = outcome === 'guided' || this.attempts[0]!.taps.length > 0
-    const slip = outcome === 'passed' && slipsOf(this.compared)[0]?.kind
-    const text = outcome === 'passed' ? 'You walked with the beetle.' +
-      (slip ? ` One ${slip} ${slip === 'missed' ? 'step' : 'tap'} is still right.` : '') :
-      outcome === 'guided' ? 'We kept the same space between steps.' :
-      [walkText(this.compared), outcome === 'missed' && rule].filter(Boolean).join(' ') || undefined
-    if (item === this.opening) {
-      const message = [text, responded && 'That steady step is the pulse.'].filter(Boolean).join(' ')
-      return garden.result(message, 'Echo the woodpecker', undefined, this.extras)
-    }
-    const name = this.named || !responded ? '' : ' That steady spacing is the pulse.'
+    const slip = outcome === 'passed' ? slipsOf(this.compared)[0]?.kind : undefined
+    const rule = outcome === 'missed' && ((t => t.pulse.rule) as Line)
+    const text = outcome === 'passed' ? sentences(t => t.pulse.right, (slip === 'early' || slip === 'late' || slip === 'missed') && (t => t.pulse.allowed[slip])) :
+      outcome === 'guided' ? (t => t.pulse.together) as Line : walkText(this.compared) && sentences(walkText(this.compared), rule)
+    if (item === this.opening) return garden.result(sentences(text, responded && (t => t.pulse.steady)), t => t.names.Woodpecker, undefined, this.extras)
+    const name = !this.named && responded && ((t => t.pulse.spacing) as Line)
     this.named ||= responded
-    garden.result((text ?? 'Did your taps stay with the steps?') + name,
-      this.following(item.practice ? undefined : 'Easier walk', 'Next walk', 'Walk again'),
+    garden.result(sentences(text ?? (t => t.pulse.unsure), name),
+      this.following(item.practice ? undefined : t => t.next.easierWalk, t => t.next.walk, t => t.next.masteredWalk),
       this.retriable ? undefined : 'Stage 3', this.extras)
   }
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
+import type { Line } from '../src/language'
 import { Interruption } from '../src/interruption'
 import { Assessment } from '../src/lessons/assessment'
 import { BirdLesson, comparison, listen, matches, stepOf, type BirdProgress } from '../src/lessons/birds'
@@ -8,6 +9,7 @@ import { easierBird, freshBird, visitor, type BirdExample } from '../src/lessons
 import type { Exercise } from '../src/review'
 import { noteOf, type Voice } from '../src/sounds'
 import { taken } from './recordings'
+import { said } from './lesson'
 
 function sequence(...draws: number[]) {
   return () => draws.shift() ?? 0
@@ -42,7 +44,7 @@ describe('bird calls', () => {
         const example = freshBird([], sequence(0, 0, window * .8, nest * .8))
         expect(example.window).toBe(window)
         const labels: string[] = []
-        const cues = listen(example, text => labels.push(text))
+        const cues = listen(example, text => labels.push(said(text)))
         cues.forEach(cue => cue.draw?.())
         expect(labels).toEqual(['First window','Listen…','Second window','Listen…'])
         expect(cues.map(cue => cue.at)).toEqual([0,750,1500,2250])
@@ -114,11 +116,11 @@ describe('bird results', () => {
         state.nests = nests
         if (phase === 'visitor') state.verdict = ''
       },
-      ask() {}, reveal() {}, caption(text: string) { captions.push(text) },
+      ask() {}, reveal() {}, caption(text?: Line) { captions.push(said(text) ?? '') },
       sing(who?: number | 'visitor') { if (who !== undefined) marked.push(who) },
       verdict(text: string) { state.verdict = text },
-      result(text: string, next: string, _onward?: string, extras: { count?: string } = {}) {
-        Object.assign(state, { result: text, next, count: extras.count ?? '' })
+      result(text: Line, next: Line, _onward?: string, extras: { count?: Line } = {}) {
+        Object.assign(state, { result: said(text), next: said(next), count: said(extras.count) ?? '' })
       },
       slow: false,
     } as unknown as ReturnType<typeof mountGarden>
@@ -313,12 +315,12 @@ describe('notes from round to round', () => {
 
   function open(progress?: BirdProgress) {
     let cues: Cue[] = []
-    const said: string[] = []
+    const texts: string[] = []
     let saved = progress
     const garden = {
-      showPair(_phase: string, _nests: Voice[], text: string) { said.push(text) },
-      caption(text: string) { said.push(text) },
-      ask() {}, reveal() {}, verdict() {}, result(text: string) { said.push(text) }, slow: false,
+      showPair(_phase: string, _nests: Voice[], text?: Line) { texts.push(said(text) ?? '') },
+      caption(text?: Line) { texts.push(said(text) ?? '') },
+      ask() {}, reveal() {}, verdict() {}, result(text: Line) { texts.push(said(text)) }, slow: false,
     } as unknown as ReturnType<typeof mountGarden>
     const interruption = new Interruption({ pause() {} } as GardenAudio)
     const lesson = new BirdLesson(garden, next => { cues = next }, interruption,
@@ -335,7 +337,7 @@ describe('notes from round to round', () => {
       interruption.pause()
       interruption.resume()
     }
-    return { lesson, interrupt, play, said, get saved() { return saved } }
+    return { lesson, interrupt, play, texts, get saved() { return saved } }
   }
 
   // Runs one visit with many draws and checks every two rounds in a row.
@@ -456,24 +458,24 @@ describe('notes from round to round', () => {
       (lesson: BirdLesson) => lesson.wake(false), (lesson: BirdLesson) => lesson.stage(),
       ...([1, 3, 7] as const).map(day => (lesson: BirdLesson) => lesson.recall({ day, step: 0 })),
     ]) {
-      const { lesson, play, said } = open()
+      const { lesson, play, texts } = open()
       enter(lesson)
       const take = play()
       lesson.again()
       expect(play()).toBe(take)
       lesson.again(true)
       expect(play()).toBe(take)
-      expect(said.join(' ')).not.toMatch(/\b[DEGAC]\b/)
+      expect(texts.join(' ')).not.toMatch(/\b[DEGAC]\b/)
       lesson.choose()
       expect(play()).toBe(take)
-      expect(said.at(-1)).toMatch(new RegExp(`\\b${noteOf(take!).name}\\b`))
+      expect(texts.at(-1)).toMatch(new RegExp(`\\b${noteOf(take!).name}\\b`))
       lesson.next()
-      said.length = 0
+      texts.length = 0
       expect(play()).toBe(take)
       lesson.assist()
-      expect(said.join(' ')).not.toMatch(/\b[DEGAC]\b/)
+      expect(texts.join(' ')).not.toMatch(/\b[DEGAC]\b/)
       expect(play()).toBe(take)
-      expect(said.at(-1)).toMatch(new RegExp(`\\b${noteOf(take!).name}\\b`))
+      expect(texts.at(-1)).toMatch(new RegExp(`\\b${noteOf(take!).name}\\b`))
     }
   })
 })

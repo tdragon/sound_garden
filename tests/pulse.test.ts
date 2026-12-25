@@ -4,9 +4,10 @@ import { freshWalk, reviewWalk } from '../src/lessons/examples'
 import type { Progress } from '../src/lessons/assessment'
 import { PulseLesson, walkPasses, walkText } from '../src/lessons/pulse'
 import { scoreTaps } from '../src/scoring'
+import { en } from '../src/texts/en'
 import { instruction } from '../src/map'
 import { reviewDays } from '../src/review'
-import { at, setup } from './lesson'
+import { at, said, setup } from './lesson'
 
 function attempt(taps: number[], beat = 750, beats = 8): Attempt {
   const onsets = Array.from({ length: beats }, (_, i) => i)
@@ -162,9 +163,9 @@ describe('Stage 2 walks', () => {
 
   it('names the step where a drift begins, either way, and a single early tap', () => {
     expect(firstSlip(shifted([5,-10,0,-45,-80,-130,-170,-220]))).toMatchObject({ kind: 'drift', step: 3, early: true })
-    expect(walkText(shifted([0,0,0,-45,-80,-130,-170,-220]))).toBe('Your taps began to run ahead at step 4.')
-    expect(walkText(shifted([0,0,40,70,120,160,200,240]))).toBe('Your taps began to fall behind at step 3.')
-    expect(walkText(shifted([0,0,-140,0,0,0,0,0]))).toBe('Your tap at step 3 came early.')
+    expect(said(walkText(shifted([0,0,0,-45,-80,-130,-170,-220])))).toBe('Your taps began to run ahead at step 4.')
+    expect(said(walkText(shifted([0,0,40,70,120,160,200,240])))).toBe('Your taps began to fall behind at step 3.')
+    expect(said(walkText(shifted([0,0,-140,0,0,0,0,0])))).toBe('Your tap at step 3 came early.')
   })
 
   it.each([
@@ -174,15 +175,15 @@ describe('Stage 2 walks', () => {
     ['a late tap at the same step', attempt([...even.map((at, i) => i === 2 ? at + late : at), 1800]), 3],
     ['a late step, before another extra tap', attempt([...even.map((at, i) => i === 2 ? at + late : at), 2550, 4050]), 4],
   ])('names the first extra tap after %s', (_, walk, step) => {
-    expect(walkText(walk)).toBe(`There was an extra tap near step ${step}.`)
+    expect(said(walkText(walk))).toBe(`There was an extra tap near step ${step}.`)
   })
 
   it('keeps naming the earliest error with two slips, no extra tap, no taps or no score', () => {
     const two = even.map((at, i) => i === 2 || i === 4 ? at + late : at)
-    for (const taps of [two, [...two, 4050]]) expect(walkText(attempt(taps))).toBe('Your tap at step 3 came late.')
-    expect(walkText(attempt(even.slice(1)))).toBe('There was no tap at step 1. Keep walking.')
-    expect(walkText(attempt([]))).toBe('Tap the stump with each step.')
-    expect(walkText({ ...attempt([...even, 4050]), score: undefined })).toBeUndefined()
+    for (const taps of [two, [...two, 4050]]) expect(said(walkText(attempt(taps)))).toBe('Your tap at step 3 came late.')
+    expect(said(walkText(attempt(even.slice(1))))).toBe('There was no tap at step 1. Keep walking.')
+    expect(said(walkText(attempt([])))).toBe('Tap the stump with each step.')
+    expect(said(walkText({ ...attempt([...even, 4050]), score: undefined }))).toBeUndefined()
   })
 
   it('replays steps with taps at their actual places', () => {
@@ -610,12 +611,12 @@ describe('the practice walk of Keep the beat', () => {
     run.play([...eight.map((at, i) => i === 2 ? at + 150 : at), 9.4 * 750])
     expect(run.state.verdict).toBe('Not quite')
     expect(run.state.graph!.marks.filter(({ kind }) => kind !== 'on time')).toMatchObject([{ kind: 'late', step: 2 }, { kind: 'extra', step: 5 }])
-    const said: { at: number, text: string }[] = []
+    const told: { at: number, text: string }[] = []
     const from = run.state.now
-    run.garden.caption = text => said.push({ at: run.state.now - from, text })
+    run.garden.caption = text => told.push({ at: run.state.now - from, text: said(text)! })
     run.play()
     // The replay starts with one empty beat.
-    expect(said).toEqual([{ at: 6 * 750, text: 'There was an extra tap near step 6.' }])
+    expect(told).toEqual([{ at: 6 * 750, text: 'There was an extra tap near step 6.' }])
     expect(run.state.result.text).toBe(`There was an extra tap near step 6. ${rule} That steady spacing is the pulse.`)
   })
 
@@ -672,11 +673,11 @@ describe('the words about the rule of a walk', () => {
   const asked = 'Tap inside the band at each step. One step may be missed, early or late. An extra tap makes the round not right.'
 
   it('the instructions of both walks and all three reviews say it', () => {
-    expect(instruction('Walk').notes).toContain(asked)
-    expect(instruction('Stage 2').notes).toContain(asked)
-    expect(instruction('Stage 2').notes).toContain('Your very first walk is practice too, and its steps keep their sound.')
-    for (const day of reviewDays) expect(instruction('Review', { stage: 'Stage 2', day, step: 0 }).notes).toContain(asked)
-    for (const to of ['Woodpecker', 'Stage 3'] as const) expect(instruction(to).notes).not.toContain(asked)
+    expect(instruction(en, 'Walk').notes).toContain(asked)
+    expect(instruction(en, 'Stage 2').notes).toContain(asked)
+    expect(instruction(en, 'Stage 2').notes).toContain('Your very first walk is practice too, and its steps keep their sound.')
+    for (const day of reviewDays) expect(instruction(en, 'Review', { stage: 'Stage 2', day, step: 0 }).notes).toContain(asked)
+    for (const to of ['Woodpecker', 'Stage 3'] as const) expect(instruction(en, to).notes).not.toContain(asked)
   })
 
   const wrong: [string, number[]][] = [

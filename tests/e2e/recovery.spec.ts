@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import type { Saved } from '../../src/progress'
 import {
   calibrate, count, echoRound, enter, go, guideScript, hide, keyboardPlayer, leaveTiming, named, pattern, players, resume, saved,
   touchPlayer, walkRound, type Player,
 } from './fixtures'
 import {
-  bar, birds, caption, clear, enter as begin, listen, open, opening, play, run, space, starts, toConcert,
+  bar, birds, caption, clear, enter as begin, listen, open, opening, play, run, space, starts, toConcert, test,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })

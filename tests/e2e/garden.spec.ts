@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { inEnglish, test } from './visit'
 import type { GardenAction } from '../../src/garden'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -162,6 +163,7 @@ test('early auditions cannot interrupt the visitor or either reply', async ({ pa
 
 test('anonymous startup and activation never request microphone access or credentials', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
+  await inEnglish(context)
   try {
     await context.grantPermissions([])
     const requests: string[] = []
@@ -391,6 +393,10 @@ test('desktop keyboard layout, visible focus, slider arrows, shortcuts and focus
   await page.goto('/')
   await page.keyboard.press('Tab')
   await expect(button(page, 'Map')).toBeFocused()
+  for (const name of ['ENG, English', 'RUS, Русский']) {
+    await page.keyboard.press('Tab')
+    await expect(button(page, name)).toBeFocused()
+  }
   await page.keyboard.press('Tab')
   const decrease = button(page, 'Decrease volume')
   await expect(decrease).toBeFocused()

@@ -3,6 +3,7 @@ import { beat } from '../calibration'
 import type { Position } from '../controls'
 import type { mountGarden } from '../garden'
 import type { Interruption } from '../interruption'
+import { sentences, type Line } from '../language'
 import { label } from '../map'
 import type { Exercise, Round } from '../review'
 import { callLength, noteOf, type Voice } from '../sounds'
@@ -26,13 +27,13 @@ export function call(example: BirdExample, voice: Voice, at = 0): Cue {
 // Who sounds: a nest by its place, or the visitor. Nobody clears the mark.
 type Sing = (who?: Position | 'visitor') => void
 
-export function listen(example: BirdExample, caption: (text: string) => void, sing?: Sing): Cue[] {
+export function listen(example: BirdExample, caption: (text: Line) => void, sing?: Sing): Cue[] {
   const { target, nests, window, easier } = example
   const interval = beat * (easier ? 3 : 2)
   if (window === undefined) {
     const cues: Cue[] = [
       call(example, target), call(example, target, interval),
-      { at: interval + beat, draw: () => caption('Now listen to the left bird, then the right.') },
+      { at: interval + beat, draw: () => caption(t => t.birds.now) },
       call(example, nests[0], interval * 2), call(example, nests[1], interval * 3),
       { at: interval * 3 + beat },
     ]
@@ -50,8 +51,8 @@ export function listen(example: BirdExample, caption: (text: string) => void, si
     const at = index * interval
     return [
       { ...(index === window ? call(example, target, at) : { at }),
-        draw: () => caption(index === 0 ? 'First window' : 'Second window') },
-      { at: at + beat, draw: () => caption('Listen…') },
+        draw: () => caption(t => t.birds.window(index as Position)) },
+      { at: at + beat, draw: () => caption(t => t.common.listening) },
     ]
   })
 }
@@ -61,27 +62,20 @@ export function matches(example: BirdExample, position?: Position, window?: Posi
   return voice && window === example.window
 }
 
-const sounds: Record<Voice, string> = {
-  flute: 'a flute', clarinet: 'a clarinet', violin: 'a violin', trumpet: 'a trumpet', maraca: 'a maraca',
-}
-const ordinal = ['first', 'second'] as const
-
 // Only the call has a note when the other bird is a maraca.
-export function difference({ take, target, nests, windowOnly }: BirdExample, named = true) {
+export function difference({ take, target, nests, windowOnly }: BirdExample, named = true): Line {
   const { name } = noteOf(take)
-  if (windowOnly) return `The bird sang ${name}.`
+  if (windowOnly) return t => t.birds.sang(name)
   const other = nests[0] === target ? nests[1] : nests[0]
-  const voices = other === 'maraca' ? `The call was ${sounds[target]} on ${name}, the other bird ${sounds[other]}.` :
-    `Both birds sang ${name}. The call was ${sounds[target]}, the other bird ${sounds[other]}.`
-  return named ? `${voices} That difference is called timbre.` : voices
+  return sentences(t => t.birds.difference(name, target, other), named && (t => t.birds.timbre))
 }
 
 // Names the part of an answer that was wrong.
-export function mistake(example: BirdExample, voice: boolean, window: boolean) {
-  const place = example.window === undefined ? '' : ordinal[example.window]
-  if (!voice && !window) return `The window and the bird's voice were wrong. The call was in the ${place} window.`
-  if (!window) return `${example.windowOnly ? 'The window was wrong' : 'The bird was right, the window was wrong'}. The call was in the ${place} window.`
-  return place ? "The window was right, the bird's voice was wrong." : "The bird's voice was wrong."
+export function mistake({ window: place, windowOnly }: BirdExample, voice: boolean, window: boolean): Line {
+  if (place === undefined) return t => t.birds.voiceWrong
+  if (!voice && !window) return t => t.birds.bothWrong(place)
+  if (!window) return t => windowOnly ? t.birds.windowWrong(place) : t.birds.onlyWindowWrong(place)
+  return t => t.birds.onlyVoiceWrong
 }
 
 // The saved answers decide how close the next voices are. Two counted right answers
@@ -100,7 +94,7 @@ export function stepOf(trials: readonly Trial[], top: BirdStep = 3) {
   return step
 }
 
-export function comparison(example: BirdExample, chosen: Voice, caption: (text: string) => void, guided = false): Cue[] {
+export function comparison(example: BirdExample, chosen: Voice, caption: (text: Line) => void, guided = false): Cue[] {
   const stage = example.window !== undefined
   const cues = stage ? listen(example, caption) : []
   if (example.windowOnly) return cues
@@ -108,8 +102,7 @@ export function comparison(example: BirdExample, chosen: Voice, caption: (text: 
   return [
     ...cues,
     { ...call(example, stage ? chosen : example.target, start),
-      draw: () => caption(!stage ? 'Hear them side by side.' :
-        guided ? 'The matching bird, then the visitor.' : 'Your bird, then the visitor.') },
+      draw: () => caption(!stage ? t => t.birds.sideBySide : guided ? t => t.birds.matching : t => t.birds.yours) },
     call(example, stage ? example.target : chosen, start + beat * 1.5),
     { at: start + beat * 2.5 },
   ]
@@ -123,7 +116,7 @@ export class BirdLesson {
   private assessment: Assessment
   private example = visitor('flute')
   private guided = false
-  private response?: { voice: Voice, correct: boolean, mistake?: string }
+  private response?: { voice: Voice, correct: boolean, mistake?: Line }
   private step: BirdStep = 1
   private round?: Round
   // The take of the round heard last.
@@ -254,7 +247,7 @@ export class BirdLesson {
     let cues: Cue[]
     if (response || guided) {
       const success = response?.correct ?? true
-      garden.showPair(response ? 'feedback' : 'visitor', example.nests, guided ? 'Listen with me.' : 'Listen again.')
+      garden.showPair(response ? 'feedback' : 'visitor', example.nests, guided ? t => t.common.withMe : t => t.common.again)
       if (response) garden.verdict(guided ? '' : response.correct ? 'Right' : 'Not quite')
       if (stage || !success) {
         cues = comparison(example, response?.voice ?? example.target, garden.caption, guided)
@@ -265,11 +258,11 @@ export class BirdLesson {
       if (success && !example.windowOnly) cues[cues.length - 2]!.draw = reveal
       cues.at(-1)!.draw = () => this.finish(success)
     } else {
-      garden.showPair('visitor', example.nests, stage ? 'Listen through two windows.' : 'Listen to our visitor.',
+      garden.showPair('visitor', example.nests, stage ? t => t.birds.windows : t => t.birds.visitor,
         example.windowOnly ? 'window' : stage ? 'both' : 'nest')
       // Only Meet the birds marks who sounds. Its day 3 review also has no window.
       cues = listen(example, garden.caption, round ? undefined : garden.sing)
-      cues.at(-1)!.draw = garden.ask
+      cues.at(-1)!.draw = () => garden.ask()
     }
     const mark = (cue: Cue, heard: () => void) => {
       const { draw } = cue
@@ -299,20 +292,20 @@ export class BirdLesson {
     const opening = example.window === undefined && !round
     const voices = difference(example, !opening || (success && example.id === 'trumpet'))
     if (opening) {
-      if (!success) garden.result(`${response!.mistake} ${voices}`, 'Easier retry')
-      else if (example.id === 'flute') garden.result(`That bird sang it back! ${voices}`, 'Next pair')
+      if (!success) garden.result(sentences(response!.mistake, voices), t => t.next.easier)
+      else if (example.id === 'flute') garden.result(sentences(t => t.birds.right, voices), t => t.next.pair)
       else {
         this.host.completed('Stage 1')
         this.host.played('Birds')
-        garden.result(voices, 'Walk with the beetle', 'Stage 1')
+        garden.result(voices, t => t.names.Walk, 'Stage 1')
       }
       return
     }
-    const silence = example.window === undefined ? undefined : `The ${ordinal[example.window === 0 ? 1 : 0]} window held silence.`
-    const change = round || example.window === undefined ? 0 : stepOf(assessment.snapshot().trials) - this.step
-    const next = change > 0 ? ' The next two voices are closer.' :
-      change < 0 ? ' In the next new round the voices are easier to tell apart.' : ''
-    garden.result([response?.mistake ?? silence, voices].filter(Boolean).join(' '), !success ? 'Easier retry' : round ? label('Stage 1') :
-      assessment.mastered ? 'Mastered · Play again' : 'Next pair', 'Stage 2', { count: round ? reviewNote : assessment.summary + next })
+    const { window } = example
+    const silence: Line | undefined = window === undefined ? undefined : t => t.birds.silence(window ? 0 : 1)
+    const change = round || window === undefined ? 0 : stepOf(assessment.snapshot().trials) - this.step
+    const next: Line | undefined = change > 0 ? t => t.birds.closer : change < 0 ? t => t.birds.easier : undefined
+    garden.result(sentences(response?.mistake ?? silence, voices), !success ? t => t.next.easier : round ? label('Stage 1') :
+      assessment.mastered ? t => t.next.mastered : t => t.next.pair, 'Stage 2', { count: round ? reviewNote : sentences(assessment.summary, next) })
   }
 }

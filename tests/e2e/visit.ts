@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 import type { TapProgress } from '../../src/lessons/taps'
 
 declare global {
@@ -7,6 +7,25 @@ declare global {
     taps: Record<string, TapProgress>
     practiced: number
     run: (ms: number) => void
+  }
+}
+
+// Without a saved choice the page speaks the language of its markup. The change before the game starts
+// leaves the storage alone, because some tests look at an empty one.
+export const inEnglish = (target: BrowserContext | Page) => target.addInitScript(() =>
+  document.addEventListener('readystatechange', () => { document.documentElement.lang = 'en' }, { once: true }))
+export const test = base.extend({
+  async context({ context }, use) {
+    await inEnglish(context)
+    await use(context)
+  },
+})
+
+// Checks the screen in Russian and then in English. The press moves no focus.
+export async function inBoth(page: Page, check: (language: string) => Promise<void>) {
+  for (const language of ['ru', 'en']) {
+    await page.locator(`.languages [value=${language}]`).evaluate((node: HTMLElement) => node.click())
+    await check(language)
   }
 }
 
@@ -176,7 +195,8 @@ export async function targetsAreClear(page: Page) {
 }
 
 // Everything a player needs is on screen, and no two parts overlap.
-export async function fits(page: Page, plot: '#steps' | '#graph') {
+export const fits = (page: Page, plot: '#steps' | '#graph') => inBoth(page, language => fitsIn(page, plot, language))
+async function fitsIn(page: Page, plot: '#steps' | '#graph', language: string) {
   for (const [width, height] of [[360, 800], [844, 390], [820, 1180]] as const) {
     await page.setViewportSize({ width, height })
     await expect(page.locator(plot)).toBeVisible()
@@ -190,7 +210,7 @@ export async function fits(page: Page, plot: '#steps' | '#graph') {
       return { name: node.id || node.textContent!.trim(), button: node.tagName === 'BUTTON', left, right, top, bottom }
     }))
     for (const [i, a] of parts.entries()) {
-      const where = `${a.name} at ${width}x${height}`
+      const where = `${a.name} at ${width}x${height} in ${language}`
       expect(a.left, where).toBeGreaterThanOrEqual(0)
       expect(a.top, where).toBeGreaterThanOrEqual(0)
       expect(a.right, where).toBeLessThanOrEqual(width)

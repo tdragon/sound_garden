@@ -1,10 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { readPitch } from '../../src/lessons/examples'
 import { solution } from '../../src/lessons/pitch'
 import type { Saved } from '../../src/progress'
 import { pitchStages, type PitchStage } from '../../src/review'
 import { back, enter, hide, keyboardPlayer, named, players, resume, saved, visit, type Player } from './fixtures'
-import { caption, run, targetsAreClear } from './visit'
+import { caption, inEnglish, run, targetsAreClear, test } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -191,6 +191,7 @@ for (const stage of pitchStages) {
     // The next round starts on another note than the last used one, so the notes differ and nothing else does.
     for (const last of [60, 64]) {
       const context = await browser.newContext()
+      await inEnglish(context)
       const page = await context.newPage()
       const id = `${key}-violin-${last}${tail}`
       await garden(page, leftKeys, { [key]: { used: [id], trials: [], mastered: false } })

@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { back, calibrate, enter, go, keyboardPlayer, leaveTiming, resume, saved, visit, walkRound } from './fixtures'
-import { caption, run, space } from './visit'
+import { caption, run, space, test } from './visit'
 
 const player = keyboardPlayer
 const status = (page: Page) => page.locator('#timing-status')

@@ -1,8 +1,8 @@
-import { expect, test, type CDPSession, type Page } from '@playwright/test'
+import { expect, type CDPSession, type Page } from '@playwright/test'
 import { leapOf, leapRounds, noteRounds, readKeys } from '../../src/lessons/examples'
 import type { Saved } from '../../src/progress'
 import { enter, keyboardPlayer, named, saved, touchPlayer, visit, type Player } from './fixtures'
-import { caption, run } from './visit'
+import { caption, inBoth, inEnglish, run, test } from './visit'
 
 declare global {
   interface Window { live: Set<AudioBufferSourceNode> }
@@ -302,6 +302,7 @@ test('two rounds that differ only in their hidden notes show the same page befor
   ] as const) {
     const seen = await Promise.all(ids.map(async (id, i) => {
       const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
+      await inEnglish(page)
       await garden(page, touchPlayer, { ...ready, [level]: { ...ready[level]!, used: but(all, id) } })
       await page.evaluate(draw => { Math.random = () => draw }, draws[i]!)
       await visit(page, touchPlayer, name)
@@ -344,7 +345,8 @@ test('a round left unanswered after its notes were heard is replaced', async ({ 
 })
 
 // The piano, the texts and every button are on screen and apart.
-async function fits(page: Page, state: string) {
+const fits = (page: Page, state: string) => inBoth(page, language => fitsIn(page, `${state} in ${language}`))
+async function fitsIn(page: Page, state: string) {
   await page.evaluate(() => scrollTo(0, 0))
   const { width, height } = page.viewportSize()!
   const parts = await page.locator('#claviature, #score:visible, #key-legend:visible, #verdict:visible, #caption, #count:visible, #placed:visible h3, #named:visible h3, h1, .volume, button:visible')

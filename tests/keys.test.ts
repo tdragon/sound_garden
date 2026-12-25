@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GardenAudio, keyGain } from '../src/audio'
 import { bindPiano, Holds, isBlack, keys, keysFrom, letters, tuneLetters } from '../src/keyboard'
 import { callLength, nearest, players, type Player } from '../src/sounds'
+import { en } from '../src/texts/en'
 import { cents, jump, level, peak, rate, recording, sung } from './recordings'
 
 const pitches = Array.from({ length: 26 }, (_, i) => 60 + i)
@@ -248,7 +249,7 @@ describe('the piano on the page', () => {
 
   it('has 8 white and 5 black keys with neutral places, played by 13 letters from left to right', () => {
     expect(keys.map(({ black }) => black ? 'b' : 'w').join('')).toBe('wbwbwwbwbwbww')
-    expect(keys.filter(({ black }) => !black).map(({ place }) => place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(i => `White key ${i}`))
+    expect(keys.filter(({ black }) => !black).map(({ place }) => en.garden.whiteKey(place))).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(i => `White key ${i}`))
     expect(letters.map(code => code.slice(3)).join(' ')).toBe('A W S E D F T G Y H U J K')
     letters.forEach((code, i) => {
       key('keydown', code, { key: 'ф' })

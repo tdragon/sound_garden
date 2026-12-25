@@ -3,10 +3,12 @@ import { beat } from '../calibration'
 import { birdMarks, type BirdMark, type Position } from '../controls'
 import type { Drawing, mountGarden, Place } from '../garden'
 import type { Interruption } from '../interruption'
+import { sentences, type Line } from '../language'
 import { label } from '../map'
 import type { Exercise, PitchStage, Round } from '../review'
-import { callLength, pitchNames, type Pitch } from '../sounds'
+import { callLength, type Pitch } from '../sounds'
 import { gapOf, mixUp } from '../stats'
+import type { Move, Side } from '../texts/en'
 import { Assessment, reviewNote, type Progress } from './assessment'
 import { stepOf } from './birds'
 import { easierPitch, freshPitch, freshTune, movesOf, pitchRounds, readPitch, reviewPitch, type BirdStep, type PitchExample } from './examples'
@@ -39,55 +41,46 @@ export function tone({ voice }: PitchExample, pitch: Pitch, at = 0): Cue {
   return { at, sound: { voice, pitch }, sustain: callLength() }
 }
 
-const sides = ['left', 'right'] as const
-const words: Record<number, string> = { 1: 'Up', 0: 'Same', [-1]: 'Down' }
-const paths: Record<number, string> = { 1: 'went up', 0: 'stayed the same', [-1]: 'went down' }
-const listed = (parts: string[]) => parts.join(', ').replace(/, ([^,]+)$/, ' and $1')
-
 // One sentence on what was right or wrong. Without an answer it only tells the solution.
-export function explain(stage: PitchStage, example: PitchExample, answer?: Answer) {
+export function explain(stage: PitchStage, example: PitchExample, answer?: Answer): Line {
   const { notes, asked } = example
-  const name = (bird: number) => pitchNames[notes[bird]!]
   const right = solution(stage, example)
   const missed = answer && !accepts(stage, example, answer)
   if (stage === 'Higher or lower') {
-    const bird = right[0]!
-    const start = missed ? `You chose the ${sides[answer[0] as Position]} bird, but the` : 'The'
-    return `${start} ${sides[bird as Position]} bird sang ${asked}: ${name(bird)} is ${asked === 'higher' ? 'above' : 'below'} ${name(1 - bird)}.`
+    const bird = right[0] as Side
+    return t => t.pitch.pair(asked!, bird, notes[bird]!, notes[1 - bird]!, missed ? answer[0] as Side : undefined)
   }
   if (stage === 'Order the notes') {
-    if (!missed) return `From lowest to highest the birds sang ${listed(right.map(name))}.`
+    if (!missed) return t => t.pitch.row(right.map(bird => notes[bird]!))
     const slip = answer.findIndex((bird, i) => i > 0 && notes[bird]! < notes[answer[i - 1]!]!)
-    return `In your row ${name(answer[slip - 1]!)} comes before ${name(answer[slip]!)}, but ${name(answer[slip]!)} is lower.`
+    return t => t.pitch.rowWrong(notes[answer[slip - 1]!]!, notes[answer[slip]!]!)
   }
-  const tune = right.every(move => !move) ? 'the tune stayed on one note' : `the tune ${paths[right[0]!]}, then ${paths[right[1]!]}`
-  if (!missed) return `T${tune.slice(1)}.`
-  const wrong = right.flatMap((move, i) => move === answer[i] ? [] : [i])
-  if (wrong.length > 1) return `Both moves were wrong: ${tune}.`
+  const moves = right as readonly Move[]
+  if (!missed) return t => t.pitch.tune(moves)
+  const wrong = moves.flatMap((move, i) => move === answer[i] ? [] : [i as Side])
+  if (wrong.length > 1) return t => t.pitch.bothWrong(moves)
   const move = wrong[0]!
-  return `The ${move ? 'second' : 'first'} move was wrong: there the tune ${
-    right[move] ? `${paths[right[move]!]}, from ${name(move)} to ${name(move + 1)}` : `stayed on ${name(move)}`}.`
+  return t => t.pitch.moveWrong(move, moves[move]!, notes[move]!, notes[move + 1]!)
 }
 
 // The notes at their heights in semitones above low C, beside the answer, also in words.
 export function drawing(stage: PitchStage, example: PitchExample, marks: readonly BirdMark[], answer?: Answer): Drawing {
   const { notes } = example
-  const name = (bird: number) => pitchNames[notes[bird]!]
-  const point = (bird: number) => ({ height: notes[bird]! - 60, name: name(bird) })
+  const point = (bird: number) => ({ height: notes[bird]! - 60, name: (t => t.sungLabel[notes[bird]!]) as Line })
   const right = solution(stage, example)
   if (stage === 'Higher or lower') {
-    const chosen = answer?.[0]
+    const chosen = answer?.[0] as Side | undefined
     return {
-      text: `The left bird sang ${name(0)}, the right bird ${name(1)}.${chosen === undefined ? '' : ` Your answer: the ${sides[chosen as Position]} bird.`}`,
-      panels: [{ heading: 'What you heard', points: [0, 1].map(bird => ({ ...point(bird), chosen: bird === chosen })), labels: ['Left', 'Right'] }],
+      text: t => t.pitch.pairDrawn(notes[0]!, notes[1]!, chosen),
+      panels: [{ heading: t => t.pitch.heard, points: [0, 1].map(bird => ({ ...point(bird), chosen: bird === chosen })), labels: [t => t.pitch.left, t => t.pitch.right] }],
     }
   }
   if (stage === 'Order the notes') {
-    const row = (birds: Answer) => ({ points: birds.map(point), labels: birds.map(bird => marks[bird]!) })
-    const told = (birds: Answer) => listed(birds.map(bird => `${marks[bird]} ${name(bird)}`))
+    const row = (birds: Answer) => ({ points: birds.map(point), labels: birds.map((bird): Line => t => t.marks[marks[bird]!]) })
+    const told = (birds: Answer) => birds.map(bird => [marks[bird]!, notes[bird]!] as const)
     return {
-      text: `From lowest to highest: ${told(right)}.${answer ? ` Your row: ${told(answer)}.` : ''}`,
-      panels: [{ heading: 'Lowest to highest', ...row(right) }, ...answer ? [{ heading: 'Your row', ...row(answer) }] : []],
+      text: t => t.pitch.rowDrawn(told(right), answer && told(answer)),
+      panels: [{ heading: t => t.pitch.sorted, ...row(right) }, ...answer ? [{ heading: (t => t.pitch.yourRow) as Line, ...row(answer) }] : []],
     }
   }
   const path = (moves: Answer) => {
@@ -95,14 +88,16 @@ export function drawing(stage: PitchStage, example: PitchExample, marks: readonl
     const middle = 6 - (Math.min(...heights) + Math.max(...heights)) / 2
     return heights.map(height => ({ height: height + middle }))
   }
-  const told = (moves: Answer) => moves.map(move => words[move]!)
+  const labels = (moves: Answer) => moves.map((move): Line => t => t.pitch.moves[move as Move])
   return {
-    text: `The tune: ${notes.map((_, i) => name(i)).join(', ')}. Its moves: ${told(right).join(', ')}.${
-      answer ? ` Your answer: ${told(answer).join(', ')}.` : ''}`,
-    panels: [{ heading: 'The tune', points: notes.map((_, i) => point(i)), labels: told(right) },
-      ...answer ? [{ heading: 'Your answer', points: path(answer), labels: told(answer) }] : []],
+    text: t => t.pitch.tuneDrawn(notes, right as readonly Move[], answer as readonly Move[] | undefined),
+    panels: [{ heading: t => t.pitch.theTune, points: notes.map((_, i) => point(i)), labels: labels(right) },
+      ...answer ? [{ heading: (t => t.pitch.yourAnswer) as Line, points: path(answer), labels: labels(answer) }] : []],
   }
 }
+
+// The moves of a tune in a save.
+const saved: Record<number, string> = { 1: 'up', 0: 'same', [-1]: 'down' }
 
 // What a round asks for and what went wrong in it, for Your results.
 export function noted(stage: PitchStage, example: PitchExample, answer: Answer) {
@@ -119,20 +114,10 @@ export function noted(stage: PitchStage, example: PitchExample, answer: Answer) 
       slips: wrong ? [gapOf(notes[answer[slip - 1]!]!, notes[answer[slip]!]!)] : [],
     }
   }
-  const name = (move: number) => words[move]!.toLowerCase()
   const right = solution(stage, example)
-  return { asked: right.map(name), slips: [...new Set(right.flatMap((move, i) => move === answer[i] ? [] : [mixUp(name(move), name(answer[i]!))]))] }
+  return { asked: right.map(move => saved[move]!), slips: [...new Set(right.flatMap((move, i) => move === answer[i] ? [] : [mixUp(saved[move]!, saved[answer[i]!]!)]))] }
 }
 
-const openings: Record<PitchStage, string> = {
-  'Higher or lower': 'The left bird sings, then the right.',
-  'Order the notes': 'The birds sing from left to right.',
-  'Follow the tune': 'Listen to the tune.',
-}
-const levels: Record<Exclude<PitchStage, 'Follow the tune'>, Record<BirdStep, string>> = {
-  'Higher or lower': { 1: 'two notes far apart', 2: 'two notes closer together', 3: 'two neighbouring notes' },
-  'Order the notes': { 1: 'three notes far apart', 2: 'three neighbouring notes', 3: 'four neighbouring notes' },
-}
 const onward: Record<PitchStage, Place> = {
   'Higher or lower': 'Order the notes', 'Order the notes': 'Follow the tune', 'Follow the tune': 'Mix',
 }
@@ -270,7 +255,7 @@ export class PitchLesson {
     const { example, garden, response, guided, stageName } = this
     if (response) this.interruption.phrase(fresh => this.restart(fresh))
     const phase = response ? 'feedback' : 'visitor'
-    const message = response ? 'Listen again.' : guided ? 'Listen with me.' : openings[stageName]
+    const message: Line = response ? t => t.common.again : guided ? t => t.common.withMe : t => t.pitch.openings[stageName]
     if (stageName === 'Higher or lower') garden.showPair(phase, [example.voice, example.voice], message, 'nest', true)
     else garden.showBoard(phase, message, stageName === 'Order the notes' ? this.marks : undefined)
     const { notes } = example
@@ -284,9 +269,9 @@ export class PitchLesson {
         const sorted = solution(stageName, example)
         cues = sing(response.answer ?? sorted)
         if (!response.correct) {
-          cues[0]!.draw = () => garden.caption('Your row.')
+          cues[0]!.draw = () => garden.caption(t => t.pitch.hearRow)
           const second = sing(sorted, (notes.length + 1) * beat)
-          second[0]!.draw = () => garden.caption('Now from lowest to highest.')
+          second[0]!.draw = () => garden.caption(t => t.pitch.hearSorted)
           cues.push(...second)
         }
       }
@@ -301,8 +286,8 @@ export class PitchLesson {
 
   private ask() {
     const { garden, stageName, example: { asked } } = this
-    if (stageName === 'Higher or lower') garden.ask(`Which bird sang ${asked}?`, asked)
-    else garden.ask(stageName === 'Order the notes' ? 'Put the birds in order, from lowest to highest.' : 'How did the tune move?')
+    if (stageName === 'Higher or lower') garden.ask(t => t.pitch.which(asked!), t => t.pitch.asked[asked!])
+    else garden.ask(stageName === 'Order the notes' ? t => t.pitch.order : t => t.pitch.move)
   }
 
   private finish() {
@@ -314,16 +299,17 @@ export class PitchLesson {
     }
     const { answer, correct } = this.response!
     garden.result(explain(stageName, example, answer),
-      !correct ? 'Easier retry' : round ? label(stageName) : assessment.mastered ? 'Mastered · Play again' : 'Next round',
-      onward[stageName], { count: round ? reviewNote : assessment.summary + this.change })
+      !correct ? t => t.next.easier : round ? label(stageName) : assessment.mastered ? t => t.next.mastered : t => t.next.round,
+      onward[stageName], { count: round ? reviewNote : sentences(assessment.summary, this.change) })
     this.shown = true
   }
 
-  private get change() {
-    if (this.round || this.stageName === 'Follow the tune') return ''
+  private get change(): Line | undefined {
+    const { stageName } = this
+    if (this.round || stageName === 'Follow the tune') return
     const step = stepOf(this.assessment.snapshot().trials)
-    if (step === this.step) return ''
-    const what = levels[this.stageName][step]
-    return step > this.step ? ` Up to step ${step}: ${what}.` : ` The next new round goes back to step ${step}: ${what}.`
+    if (step === this.step) return
+    const up = step > this.step
+    return t => t.common[up ? 'stepUp' : 'stepDown'](step, t.pitch.levels[stageName][step])
   }
 }

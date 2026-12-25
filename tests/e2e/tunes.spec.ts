@@ -1,11 +1,12 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { ownChords } from '../../src/lessons/band'
 import { phraseRounds, readPhrase } from '../../src/lessons/examples'
 import { boxesOf, tunes, wholeTune, type Learned } from '../../src/lessons/songbook'
 import type { Saved } from '../../src/progress'
 import type { TuneNote } from '../../src/scoring'
+import { en } from '../../src/texts/en'
 import { calibrate, enter, go, hide, keyboardPlayer, leaveTiming, named, players, saved, touchPlayer, visit, type Player } from './fixtures'
-import { caption, run } from './visit'
+import { caption, inBoth, inEnglish, run, test } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -86,7 +87,7 @@ for (const player of players) {
 
       await go(page, player, page.locator('#onward'), 'Songbook')
       await expect(page.locator('#songs button')).toHaveCount(5)
-      await pick(page, player, twinkle.title)
+      await pick(page, player, en.tunes.twinkle)
       await pick(page, player, 'Phrase 1')
       await tried(page)
       await take(page, player, twinkle.phrases[0]!, 8)
@@ -102,7 +103,7 @@ for (const player of players) {
     test('plays Add the chords and Lead the band from the map to a result', async ({ page }) => {
       await garden(page, player, { songbook: { mary: learned(4) } })
       await visit(page, player, 'Add the chords')
-      await pick(page, player, mary.title)
+      await pick(page, player, en.tunes.mary)
       await expect(page.locator('#boxes button')).toHaveCount(8)
       await expect(page.locator('#check')).toBeDisabled()
       const steps = ownChords(mary)
@@ -117,7 +118,7 @@ for (const player of players) {
       await inMap(page, player, 'Add the chords', '1 of 5 tunes with chords')
 
       await go(page, player, page.locator('#onward'), 'Lead the band')
-      await pick(page, player, mary.title)
+      await pick(page, player, en.tunes.mary)
       const { notes, beats } = wholeTune(mary)
       // The take can start before the tune was heard to its end.
       await take(page, player, notes, beats)
@@ -139,6 +140,7 @@ test.describe('on a narrow phone', () => {
     const pages: string[][] = []
     for (const id of ['climb-60', 'arch-60']) {
       const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
+      await inEnglish(page)
       // The open round is the only phrase that was not used. The last one had another starting key.
       const used = [...phraseRounds.filter(other => other !== id && other.endsWith('-60')), ...phraseRounds.filter(other => !other.endsWith('-60'))]
       await garden(page, touchPlayer, { ear: { ...ear, used } })
@@ -172,7 +174,7 @@ test.describe('on a narrow phone', () => {
   test('draws a wrong, early, late, missed and extra note with its own shape and in words', async ({ page }) => {
     await garden(page, touchPlayer)
     await visit(page, touchPlayer, 'Songbook')
-    await pick(page, touchPlayer, twinkle.title)
+    await pick(page, touchPlayer, en.tunes.twinkle)
     await pick(page, touchPlayer, 'Whole tune')
     const { notes, beats } = wholeTune(twinkle)
     const short = notes.map(note => ({ ...note, length: .3 }))
@@ -210,7 +212,7 @@ test.describe('on a narrow phone', () => {
   test('without timing judges the notes only and says so until a right take with timing', async ({ page }) => {
     await garden(page, touchPlayer, {}, false)
     await visit(page, touchPlayer, 'Songbook')
-    await pick(page, touchPlayer, twinkle.title)
+    await pick(page, touchPlayer, en.tunes.twinkle)
     await pick(page, touchPlayer, 'Phrase 1')
     await tried(page)
     await page.locator('#take').tap()
@@ -228,7 +230,7 @@ test.describe('on a narrow phone', () => {
 
     await calibrate(page, touchPlayer)
     await leaveTiming(page, touchPlayer)
-    await pick(page, touchPlayer, twinkle.title)
+    await pick(page, touchPlayer, en.tunes.twinkle)
     await pick(page, touchPlayer, 'Phrase 1')
     await tried(page)
     await take(page, touchPlayer, twinkle.phrases[0]!, 8)
@@ -261,8 +263,8 @@ test('the list shows phrases, whole tune, chords and band take of each tune', as
   }, false)
   await visit(page, keyboardPlayer, 'Songbook')
   const rows = page.locator('#songs button')
-  await expect(rows.nth(0)).toHaveText(`${twinkle.title}Phrases: 3 of 3 Whole tune: yes Chords: yes Band: yes, notes only`)
-  await expect(rows.nth(1)).toHaveText(`${mary.title}Phrases: 1 of 4, notes only Whole tune: not yet Chords: not yet Band: not yet`)
+  await expect(rows.nth(0)).toHaveText(`${en.tunes.twinkle}Phrases: 3 of 3 Whole tune: yes Chords: yes Band: yes, notes only`)
+  await expect(rows.nth(1)).toHaveText(`${en.tunes.mary}Phrases: 1 of 4, notes only Whole tune: not yet Chords: not yet Band: not yet`)
   await inMap(page, keyboardPlayer, 'Songbook', '1 of 5 tunes learned, notes only')
 })
 
@@ -299,7 +301,7 @@ for (const [name, { leave, back }] of Object.entries(breaks)) {
   test(`${name} stops a band take, which then starts again with a count-in`, async ({ page }) => {
     await garden(page, keyboardPlayer, {}, false)
     await visit(page, keyboardPlayer, 'Lead the band')
-    await pick(page, keyboardPlayer, mary.title)
+    await pick(page, keyboardPlayer, en.tunes.mary)
     await page.click('#take')
     await run(page, 6000)
     await page.keyboard.down('KeyD')
@@ -336,7 +338,7 @@ for (const [name, { leave, back }] of Object.entries(breaks)) {
 test('stops a replay in the middle, offers it again, and forgets it after the map', async ({ page }) => {
   await garden(page, keyboardPlayer, {}, false)
   await visit(page, keyboardPlayer, 'Lead the band')
-  await pick(page, keyboardPlayer, mary.title)
+  await pick(page, keyboardPlayer, en.tunes.mary)
   await take(page, keyboardPlayer, wholeTune(mary).notes, 32)
   const replay = page.locator('#replay-take')
   await replay.click()
@@ -355,7 +357,7 @@ test('stops a replay in the middle, offers it again, and forgets it after the ma
   await visit(page, keyboardPlayer, 'Lead the band')
   await expect(page.locator('#songs button')).toHaveCount(5)
   await expect(replay).toBeHidden()
-  await pick(page, keyboardPlayer, mary.title)
+  await pick(page, keyboardPlayer, en.tunes.mary)
   await expect(replay).toBeHidden()
   expect(JSON.stringify((await saved(page)).band)).toBe('{"mary":"notes"}')
 })
@@ -407,7 +409,7 @@ test('fits the keys and all buttons on small screens', async ({ page }) => {
 
   await visit(page, keyboardPlayer, 'Songbook')
   await clear(page, 'tunes')
-  await pick(page, keyboardPlayer, twinkle.title)
+  await pick(page, keyboardPlayer, en.tunes.twinkle)
   await clear(page, 'phrases')
   await pick(page, keyboardPlayer, 'Whole tune')
   await clear(page, 'whole tune', true)
@@ -418,7 +420,7 @@ test('fits the keys and all buttons on small screens', async ({ page }) => {
   await clear(page, 'result of a whole tune')
 
   await visit(page, keyboardPlayer, 'Add the chords')
-  await pick(page, keyboardPlayer, twinkle.title)
+  await pick(page, keyboardPlayer, en.tunes.twinkle)
   await clear(page, 'boxes')
   for (const _ of boxesOf(twinkle)) await page.keyboard.press('5')
   await page.click('#check')
@@ -426,7 +428,7 @@ test('fits the keys and all buttons on small screens', async ({ page }) => {
 
   await visit(page, keyboardPlayer, 'Lead the band')
   await clear(page, 'tunes of the band')
-  await pick(page, keyboardPlayer, twinkle.title)
+  await pick(page, keyboardPlayer, en.tunes.twinkle)
   await clear(page, 'band', true)
   await page.click('#take')
   await run(page, 4000)
@@ -440,16 +442,16 @@ for (const [name, trials] of [['the first visit', undefined], ['the end of a set
   test(`the text stays off the keys and the picture on low screens on ${name}`, async ({ page }) => {
     await garden(page, keyboardPlayer, trials ? { ear: { ...ear, trials: trials.map((correct, i) => ({ id: `climb-${60 + i}`, correct, guided: false, independent: true })) } } : { ear: undefined }, false)
     await visit(page, keyboardPlayer, 'Tune by ear')
-    const apart = async (panel: string) => {
+    const apart = (panel: string) => inBoth(page, async language => {
       for (const [width, height] of [[360, 800], [667, 375], [740, 360], [780, 360], [844, 390], [820, 1180]] as const) {
         await page.setViewportSize({ width, height })
         const boxes = await page.evaluate(panel => ['.master', '.bubble', panel].map(part => document.querySelector(part)!.getBoundingClientRect().toJSON()), panel)
         const [header, bubble, below] = boxes as [DOMRect, DOMRect, DOMRect]
-        expect(bubble.top, `header at ${width}x${height}`).toBeGreaterThanOrEqual(header.bottom)
-        expect(below.top, `${panel} at ${width}x${height}`).toBeGreaterThanOrEqual(bubble.bottom)
-        expect(below.bottom, `${panel} at ${width}x${height}`).toBeLessThanOrEqual(height)
+        expect(bubble.top, `header at ${width}x${height} in ${language}`).toBeGreaterThanOrEqual(header.bottom)
+        expect(below.top, `${panel} at ${width}x${height} in ${language}`).toBeGreaterThanOrEqual(bubble.bottom)
+        expect(below.bottom, `${panel} at ${width}x${height} in ${language}`).toBeLessThanOrEqual(height)
       }
-    }
+    })
     await tried(page)
     await apart('#piano')
     await page.click('#take')

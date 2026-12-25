@@ -6,7 +6,8 @@ import { changeRounds, chordOn, freshChanges, freshTriad, triadOf, triadRounds, 
 import type { KeyProgress } from '../src/lessons/notes'
 import { nameIn } from '../src/lessons/intervals'
 import { balance, callLength, players, type Note } from '../src/sounds'
-import { keysOpen, seeded } from './lesson'
+import { en } from '../src/texts/en'
+import { keysOpen, said, seeded } from './lesson'
 import { level, peak, rate, sung } from './recordings'
 
 // Every chord by hand, from C4 to B4.
@@ -24,7 +25,6 @@ const triads = [...triadRounds[1], ...triadRounds[2]]
 const changes = Object.values(changeRounds).flat()
 const numbersOf = (id: string) => id.split('/')[0]!.split('-').slice(1).map(Number)
 const kindOf = ([low, middle]: readonly number[]): Quality => middle! - low! === 4 ? 'major' : 'minor'
-const nameOf = (quality: Quality) => quality === 'major' ? 'Major' : 'Minor'
 const other = (quality: Quality): Quality => quality === 'major' ? 'minor' : 'major'
 const start: KeyProgress = { used: [], trials: [], mastered: false, taught: 0 }
 
@@ -39,11 +39,11 @@ function open(name: Game, progress: KeyProgress = start) {
   const round = () => numbersOf(game.state.saved!.used.at(-1)!)
   const right = (): KeyAnswer => {
     const [first, ...rest] = round()
-    return name === 'Major or minor' ? { name: nameOf(kindOf([first!, ...rest])) } : { keys: name === 'Chord changes' ? rest : [first!, ...rest] }
+    return name === 'Major or minor' ? { name: kindOf([first!, ...rest]) } : { keys: name === 'Chord changes' ? rest : [first!, ...rest] }
   }
   const wrong = (): KeyAnswer => {
     const { name: chosen, keys } = right()
-    if (chosen) return { name: chosen === 'Major' ? 'Minor' : 'Major' }
+    if (chosen) return { name: chosen === 'major' ? 'minor' : 'major' }
     if (name === 'Chord changes') return { keys: [...keys!].reverse().map((step, i) => i || step !== keys![0] ? step : step === 1 ? 4 : 1) }
     return { keys: triadOf(keys![0]!, other(kindOf(keys!))) }
   }
@@ -163,9 +163,9 @@ describe('the accepted answer', () => {
       const heard = listen().map(({ pitch }) => pitch)
       expect(heard).toEqual([...notes, ...notes])
       expect(new Set(state.cues.filter(cue => cue.sound).map(({ at }) => at)).size).toBe(triadStep(notes) === 1 ? 4 : 2)
-      expect(state).toMatchObject({ caption: 'Is the chord major or minor?', view: { low: notes[0], given: notes[0], names: { choices: ['Major', 'Minor'], numbered: true } } })
+      expect(state).toMatchObject({ caption: 'Is the chord major or minor?', view: { low: notes[0], given: notes[0], names: { choices: [{ id: 'major', text: 'Major' }, { id: 'minor', text: 'Minor' }], numbered: true } } })
       const mine = triadOf(notes[0]!, chosen)
-      expect(confirm({ name: nameOf(chosen) })).toEqual([...notes, ...notes, ...mine, ...mine])
+      expect(confirm({ name: chosen })).toEqual([...notes, ...notes, ...mine, ...mine])
       expect(state.verdict).toBe(chosen === kindOf(notes) ? 'Right' : 'Not quite')
       expect(state.view!.marks!.keys.filter(({ kind }) => kind === 'yours').map(({ pitch }) => pitch)).toEqual(mine)
     }
@@ -242,9 +242,9 @@ describe('the results', () => {
 
   it('name the difference in Major or minor and Build the chord', () => {
     const [major, minor] = ['chord-60-64-67', 'chord-60-63-67'] as const
-    expect(told('Major or minor', major, { name: 'Major' })).toBe('This was C major: C, E and G.')
-    expect(told('Major or minor', major, { name: 'Minor' })).toBe('This was C major: C, E and G, but you chose minor, where the middle note is one key lower: E♭.')
-    expect(told('Major or minor', minor, { name: 'Major' })).toBe('This was C minor: C, E♭ and G, but you chose major, where the middle note is one key higher: E.')
+    expect(told('Major or minor', major, { name: 'major' })).toBe('This was C major: C, E and G.')
+    expect(told('Major or minor', major, { name: 'minor' })).toBe('This was C major: C, E and G, but you chose minor, where the middle note is one key lower: E♭.')
+    expect(told('Major or minor', minor, { name: 'major' })).toBe('This was C minor: C, E♭ and G, but you chose major, where the middle note is one key higher: E.')
     expect(told('Build the chord', minor, { keys: [60, 67, 63] })).toBe('This was C minor: C, E♭ and G.')
     expect(told('Build the chord', minor, { keys: [60, 64, 67] })).toBe('This was C minor: C, E♭ and G, but you played E instead of E♭.')
     expect(told('Build the chord', major, { keys: [60, 66, 63] })).toBe('This was C major: C, E and G, but you played E♭ and F♯ or G♭ instead of E and G.')
@@ -265,10 +265,10 @@ describe('the results', () => {
       expect(mine.map(note => shown.get(note)!.split(' ').includes(wrong[mine.indexOf(note)]!)), id).toEqual([true, true, true])
       // Only a key with two names shows two.
       expect([...shown.values()].some(text => text.includes(' ')), id).toBe(right[0] !== wrong[0])
-      expect(state.result.text.includes(`${nameOf(other(quality))} is written ${wrong[0]}, ${wrong[1]} and ${wrong[2]}.`), id).toBe(right[0] !== wrong[0])
+      expect(state.result.text.includes(`${en.quality[other(quality)]} is written ${wrong[0]}, ${wrong[1]} and ${wrong[2]}.`), id).toBe(right[0] !== wrong[0])
     }
     const [major, minor] = ['chord-61-65-68', 'chord-68-71-75'] as const
-    expect(told('Major or minor', major, { name: 'Minor' })).toBe(
+    expect(told('Major or minor', major, { name: 'minor' })).toBe(
       'This was D♭ major: D♭, F and A♭, but you chose minor, where the middle note is one key lower: E. Minor is written C♯, E and G♯.')
     expect(told('Build the chord', minor, { keys: [68, 75, 72] })).toBe(
       'This was G♯ minor: G♯, B and D♯, but you played C instead of B. Major is written A♭, C and E♭.')
@@ -416,7 +416,7 @@ describe('the steps and the goal', () => {
       }
       expect(lesson.count.mastered).toBe(mastered)
       expect(state.saved!.mastered).toBe(mastered)
-      expect(lesson.card).toBe(mastered ? 'Mastered' : '0 right in this set, 5 of 6 needed')
+      expect(said(lesson.card)).toBe(mastered ? 'Mastered' : '0 right in this set, 5 of 6 needed')
     }
   })
 })

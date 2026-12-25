@@ -3,6 +3,7 @@ import { GardenAudio, type Cue } from './audio'
 import { beat, Calibration, total, warmups } from './calibration'
 import { mountGarden, type GardenAction, type Place } from './garden'
 import { Interruption } from './interruption'
+import { say, sentences, speak, type Language, type Line } from './language'
 import { HiddenNotes, SlideTones } from './experiments'
 import { KeyPlay } from './keyboard'
 import { Take, type WalkRecord } from './scoring'
@@ -35,6 +36,13 @@ const input = document.querySelector<HTMLSelectElement>('#input-route')!
 const output = document.querySelector<HTMLSelectElement>('#output-route')!
 const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
 const store = new Store()
+speak(store.get('language') ?? document.documentElement.lang as Language)
+let told: Line = t => t.timing.check
+function tell(line: Line) {
+  told = line
+  status.textContent = say(line)
+}
+tell(told)
 const stats = new Stats(store)
 const setupBefore = store.get('timing')
 const calibration = new Calibration(setupBefore?.input ?? 'pointer', setupBefore?.output ?? 'speakers',
@@ -43,7 +51,6 @@ const garden = mountGarden(handle, store.get('vibration'))
 const map = mountMap(handle, closeMap, () => stats.results)
 const audio = new GardenAudio(interrupt)
 const interruption = new Interruption(audio)
-const varied = "The timing varied. Let's listen together. Try a practice walk, then compare speakers and Bluetooth with the same input. Tapping or playback can vary."
 let volume = .1
 let needsCount = false
 let counting: { remaining: number, last?: number, next: number } | undefined
@@ -130,23 +137,6 @@ const stages = {
   Scales: scales, 'Major or minor': majorMinor, 'Build the chord': build, 'Chord changes': changes, 'Tune by ear': ear,
 }
 const tuneGames = { Songbook: songbook, 'Add the chords': harmony, 'Lead the band': band }
-const invitations: Record<Stage, string> = {
-  'Stage 1': 'The birds have a new call. Try Review.',
-  'Stage 2': 'The beetle has a new walk. Try Review.',
-  'Stage 3': 'The woodpecker has a new knock. Try Review.',
-  'Higher or lower': 'Two birds have new notes. Try Review.',
-  'Order the notes': 'A row of birds has new notes. Try Review.',
-  'Follow the tune': 'The birds have a new tune. Try Review.',
-  'Named notes': 'The keys have new notes. Try Review.',
-  Intervals: 'The keys have a new leap. Try Review.',
-  'Blend or clash': 'Two notes wait together. Try Review.',
-  'Settle the clash': 'The keys have a new clash. Try Review.',
-  Scales: 'The keys have a new scale. Try Review.',
-  'Major or minor': 'Three notes wait together. Try Review.',
-  'Build the chord': 'The keys have a new chord. Try Review.',
-  'Chord changes': 'The chords have a new order. Try Review.',
-  'Tune by ear': 'The keys have a phrase for you. Try Review.',
-}
 const conductor: Conductor = {
   play(cues) {
     stopPulse()
@@ -239,16 +229,16 @@ function arrive({ to, start }: NonNullable<typeof heading>) {
 }
 
 function openMap() {
-  const done = (activity: Opening) => store.played(activity) ? 'Played' : 'Not played yet'
+  const done = (activity: Opening): Line => t => store.played(activity) ? t.map.played : t.map.notPlayed
   const level = (stage: Stage) => cardText(stages[stage].count)
   map.open({
     Birds: done('Birds'), Walk: done('Walk'), Woodpecker: done('Woodpecker'), Concert: done('Concert'),
     'Stage 1': level('Stage 1'), 'Stage 2': level('Stage 2'), 'Stage 3': level('Stage 3'),
     'Higher or lower': level('Higher or lower'), 'Order the notes': level('Order the notes'), 'Follow the tune': level('Follow the tune'),
     'Named notes': notes.card, Intervals: intervals.card,
-    'Blend or clash': blend.card, 'Slide two tones': 'Experiment, no score', 'Hidden notes': 'Experiment, no score', 'Settle the clash': settle.card,
+    'Blend or clash': blend.card, 'Slide two tones': t => t.map.experiment, 'Hidden notes': t => t.map.experiment, 'Settle the clash': settle.card,
     Scales: scales.card, 'Major or minor': majorMinor.card, 'Build the chord': build.card, 'Chord changes': changes.card,
-    'Tune by ear': ear.card, Songbook: songbook.card, 'Add the chords': harmony.card, 'Lead the band': band.card, Mix: 'Free play', 'Play the keys': 'Free play', ...dueReview() && { Review: 'A review is due' },
+    'Tune by ear': ear.card, Songbook: songbook.card, 'Add the chords': harmony.card, 'Lead the band': band.card, Mix: t => t.map.free, 'Play the keys': t => t.map.free, ...dueReview() && { Review: (t => t.map.due) as Line },
   }, garden.muted)
 }
 
@@ -307,7 +297,7 @@ function go(to: Activity, count = false) {
 // Entry offers one due review, then the latest activity. A master mute returns to the open one.
 function welcome() {
   const due = dueReview()
-  if (due && (!place || place === 'Review')) garden.previewReady('Review', invitations[due.stage])
+  if (due && (!place || place === 'Review')) garden.previewReady('Review', t => t.map.invitations[due.stage])
   else garden.previewReady(place ?? store.get('place'))
 }
 
@@ -317,23 +307,23 @@ function clearTake() {
   pattern = undefined
   button('knock').hidden = button('rest').hidden = true
   // Keep the activity over its underlying question until audio restarts.
-  if (!garden.paused) garden.activity('')
+  if (!garden.paused) garden.activity()
 }
 
 function interrupt(reason: 'stall' | 'latency' | 'interrupted' | 'route') {
   if (reason === 'latency' && calibration.uncertain && capture?.kind !== 'calibration') {
     calibration.suspend()
-    status.textContent = varied + ' Two consistent checks are needed.'
+    tell(sentences(t => t.timing.varied, t => t.timing.twoNeeded))
     return
   }
   if (reason !== 'interrupted') {
     routeChanged = true
     if (reason === 'route') {
       calibration.recheck()
-      status.textContent = 'Check timing again for this setup.'
+      tell(t => t.timing.again)
     } else {
       calibration.suspend()
-      status.textContent = varied + ' Two consistent checks are needed.'
+      tell(sentences(t => t.timing.varied, t => t.timing.twoNeeded))
     }
   }
   if (garden.phase !== 'entry' && !garden.muted) garden.pause()
@@ -374,13 +364,12 @@ function changeRoute() {
   calibration.change(input.value === 'keyboard' ? 'keyboard' : 'pointer', sink)
   const outdated = calibration.outdated(audio.latency)
   showRoute()
-  if (outdated) status.textContent = 'Check timing again for this setup.'
+  if (outdated) tell(t => t.timing.again)
 }
 
 function showRoute() {
-  status.textContent = calibration.uncertain ? varied + ' Repeat two consistent checks.' :
-    calibration.correction !== undefined ? 'Using the remembered timing for this setup. Calibrate replaces it.' :
-    'Check timing for this setup. Practice is always available.'
+  tell(calibration.uncertain ? sentences(t => t.timing.varied, t => t.timing.repeat) :
+    calibration.correction !== undefined ? t => t.timing.remembered : t => t.timing.available)
 }
 
 // The delay can differ from the one of a remembered result, for example on the next visit.
@@ -388,7 +377,7 @@ function checkRoute(changed = false) {
   if (changed) calibration.recheck()
   else if (!calibration.outdated(audio.latency)) return
   routeChanged = true
-  status.textContent = 'Check timing again for this setup.'
+  tell(t => t.timing.again)
 }
 
 input.onchange = changeRoute
@@ -407,17 +396,17 @@ function startCalibration() {
   // The output may have changed in silence without a device event.
   if (audio.synchronize()) {
     calibration.recheck()
-    status.textContent = 'Check timing again for this setup.'
+    tell(t => t.timing.again)
   }
   setup.close()
-  garden.activity('Listen for four clicks.', true)
+  garden.activity(t => t.timing.fourClicks, true)
   interruption.startActivity(startCalibration)
   const taps: number[] = []
   const clicks: Cue[] = Array.from({ length: total }, (_, i) => ({
     at: i * beat, sound: 'click',
     draw() {
       garden.beat(i < warmups)
-      if (i === warmups - 1) garden.activity('Tap along from the next click.', true)
+      if (i === warmups - 1) garden.activity(t => t.timing.tapAlong, true)
     },
   }))
   capture = { record: time => taps.push(time), kind: 'calibration' }
@@ -426,11 +415,8 @@ function startCalibration() {
     draw() {
       const result = calibration.finish(start, taps, audio.latency)
       publish('garden-calibration')({ input: calibration.input, output: calibration.output, ...result })
-      status.textContent = result.correction !== undefined ? 'Timing ready for this setup.' :
-        result.valid ? 'One more consistent check on this setup will confirm the timing.' :
-        varied + ' Repeat two consistent checks or play untimed.'
-      const comparison = calibration.compareOutputs()
-      if (comparison) status.textContent += ' ' + comparison
+      tell(sentences(result.correction !== undefined ? t => t.timing.ready : result.valid ? t => t.timing.oneMore :
+        sentences(t => t.timing.varied, t => t.timing.repeatOrUntimed), calibration.compareOutputs()))
       openSetup()
     },
   }])
@@ -448,7 +434,7 @@ function replayPractice() {
   if (!practice) return
   setup.close()
   interruption.startActivity(replayPractice)
-  garden.activity('Listen to your steps.')
+  garden.activity(t => t.timing.yourSteps)
   const scale = beat / (practice.walk?.beat ?? beat)
   const cues = practice.cues.map(cue => ({ ...cue, at: cue.at * scale + 4 * beat }))
   audio.play([...steps(4, true), ...cues, {
@@ -460,7 +446,7 @@ button('replay-practice').onclick = replayPractice
 
 function walk() {
   setup.close()
-  garden.activity('Listen for four steps.', true)
+  garden.activity(t => t.timing.fourSteps, true)
   interruption.startActivity(walk)
   const interval = garden.slow ? 2 * beat : beat
   const delay = calibration.correction
@@ -469,7 +455,7 @@ function walk() {
   const cues = [...steps(4, true, interval), ...response]
   cues[3]!.draw = () => {
     garden.beat(true)
-    garden.activity('Tap the next four steps.', true)
+    garden.activity(t => t.timing.tapFour, true)
   }
   const start = audio.play([...cues, {
     at: 8 * interval + Math.max(0, delay ?? 0),
@@ -508,7 +494,7 @@ button('untimed').onclick = untimed
 
 function enterSteps(done: (hits: boolean[]) => void) {
   pattern = { hits: [], done }
-  garden.activity('Step 1 of 4')
+  garden.activity(t => t.timing.step(1))
   button('knock').hidden = button('rest').hidden = false
   button('knock').focus()
   // The page can still be scrolled down to the stump, with these buttons under the header.
@@ -523,7 +509,8 @@ function enter(knock: boolean) {
     clearTake()
     done(hits)
   } else {
-    garden.activity(`Step ${hits.length + 1} of 4`)
+    const next = hits.length + 1
+    garden.activity(t => t.timing.step(next))
     button(knock ? 'knock' : 'rest').focus()
     if (knock) audio.sound({ at: audio.reading().audio, sound: 'knock' })
   }
@@ -634,14 +621,14 @@ function activate(preview: boolean) {
       openSetup()
     } else {
       // Clears 'Resuming…'. A practice activity sets its own caption again.
-      garden.activity('')
+      garden.activity()
       interruption.resume()
       if (!capture) garden.restoreFocus()
     }
   }, () => {
     // After the chirp a chosen activity shows its instruction again.
     if (heading) heading.start = false
-    garden.reset('Sound unavailable. Try Listen again.')
+    garden.reset(t => t.timing.unavailable)
   })
 }
 
@@ -668,6 +655,12 @@ function handle(action: GardenAction) {
         }
       } else if (action.type === 'mute') audio.level(volume, false)
       else if (!garden.muted && garden.phase !== 'entry') activate(false)
+      break
+    case 'language':
+      store.set('language', action.value)
+      speak(action.value)
+      tell(told)
+      garden.redraw()
       break
     case 'vibration':
       store.set('vibration', action.value)

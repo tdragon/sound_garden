@@ -3,7 +3,7 @@ import { countText } from '../src/lessons/assessment'
 import { freshNotes, noteRounds, readKeys, reviewNotes } from '../src/lessons/examples'
 import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
 import { players } from '../src/sounds'
-import { keysOpen, seeded } from './lesson'
+import { keysOpen, said, seeded } from './lesson'
 
 const letters: Record<number, string> = { 60: 'C', 62: 'D', 64: 'E', 65: 'F', 67: 'G' }
 const lines: Record<number, string> = {
@@ -36,7 +36,7 @@ describe('a round of Named notes', () => {
     const [one, two] = hidden() as [number, number]
     expect(one).not.toBe(two)
     expect(state).toMatchObject({ phase: 'question', caption: 'First note: find its key, name and staff place.' })
-    expect(state.view).toMatchObject({ low: 60, active: [60, 62, 64, 65, 67], names: { choices: ['C', 'D', 'E', 'F', 'G'] }, places: true })
+    expect(state.view).toMatchObject({ low: 60, active: [60, 62, 64, 65, 67], names: { choices: [{ text: 'C' }, { text: 'D' }, { text: 'E' }, { text: 'F' }, { text: 'G' }] }, places: true })
     lesson.confirm(right(one))
     expect(state.caption).toBe('Second note: find its key, name and staff place.')
     expect(state.result.text).toBe('')
@@ -91,8 +91,8 @@ describe('a round of Named notes', () => {
       rounds(lesson, 5, missed)
       expect(lesson.lesson.count.mastered).toBe(mastered)
       expect(lesson.state.saved!.mastered).toBe(mastered)
-      expect(lesson.lesson.card).toBe(mastered ? 'Mastered' : '0 right notes in this set, 8 of 10 needed')
-      expect(countText(lesson.lesson.count)).toBe(mastered ? 'Mastered: at least 8 of 10 notes right in one set.' :
+      expect(said(lesson.lesson.card)).toBe(mastered ? 'Mastered' : '0 right notes in this set, 8 of 10 needed')
+      expect(said(countText(lesson.lesson.count))).toBe(mastered ? 'Mastered: at least 8 of 10 notes right in one set.' :
         'That set ended with 7 right notes, 8 needed. New set: 0 right notes so far. 8 more needed, 10 notes left in this set.')
     }
   })

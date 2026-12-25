@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { keyGain } from '../src/audio'
 import { boxesOf, lengthOf, placedPhrases, SongbookLesson, tunes, wholeTune, type SongbookProgress } from '../src/lessons/songbook'
 import type { TuneNote } from '../src/scoring'
-import { notesOf, tunesOpen } from './lesson'
+import { notesOf, said, titleOf, tunesOpen } from './lesson'
 
 const beat = 750
 // Every bar of every tune as pitch:beats. C4 is 60.
@@ -53,14 +53,14 @@ const phrases = (n: number, judged: 'timed' | 'notes' = 'timed') => Object.fromE
 
 describe('the five tunes', () => {
   it('have exactly these notes, full bars, and stay between C4 and D5', () => {
-    expect(tunes.map(({ title }) => title)).toEqual(Object.keys(written))
+    expect(tunes.map(titleOf)).toEqual(Object.keys(written))
     for (const tune of tunes) {
-      const { key, bars, phrases, notes } = written[tune.title as keyof typeof written]
+      const { key, bars, phrases, notes } = written[titleOf(tune) as keyof typeof written]
       const expected = notes.split('|').map(bar => bar.trim().split(/\s+/).map(note => note.split(':').map(Number) as [number, number]))
       expect(expected).toHaveLength(bars)
       for (const bar of expected) expect(bar.reduce((sum, [, length]) => sum + length, 0)).toBe(4)
       const whole = wholeTune(tune)
-      expect(whole.notes.map(({ pitch, length }) => [pitch, length]), tune.title).toEqual(expected.flat())
+      expect(whole.notes.map(({ pitch, length }) => [pitch, length]), titleOf(tune)).toEqual(expected.flat())
       let at = 0
       for (const note of whole.notes) {
         expect(note.at).toBe(at)
@@ -76,7 +76,7 @@ describe('the five tunes', () => {
 
   it('each have a source with origin, first publication, checked score with a link, and changes', () => {
     const text = readFileSync(new URL('../docs/tune-sources.md', import.meta.url), 'utf8')
-    for (const { title } of tunes) {
+    for (const title of tunes.map(titleOf)) {
       const entry = text.split(`## ${title}\n`)[1]?.split('\n## ')[0]
       expect(entry, title).toBeDefined()
       for (const part of ['Origin', 'First publication', 'Checked against', 'Changes']) expect(entry, title).toMatch(new RegExp(`^- \\*\\*${part}:\\*\\* .{12,}`, 'm'))
@@ -146,7 +146,7 @@ describe('Songbook', () => {
       expect(game.state.result.next).toBe(next)
       if (next !== 'All tunes') game.lesson.next()
     }
-    expect(game.lesson.card).toBe('1 of 5 tunes learned')
+    expect(said(game.lesson.card)).toBe('1 of 5 tunes learned')
     expect(game.state.result.onward).toBe('Add the chords')
     const early = open()
     pick(early, 0, 3)
@@ -224,10 +224,10 @@ describe('Songbook', () => {
     const progress: SongbookProgress = { twinkle: { phrases: phrases(3, 'notes'), whole: 'timed' }, mary: { phrases: { 1: 'timed' } } }
     const game = open(progress, 0, id => id === 'twinkle' ? { chords: true, band: 'notes' } : { chords: false })
     const { songs } = game.state.view!
-    expect(songs!.map(({ title }) => title)).toEqual(tunes.map(({ title }) => title))
+    expect(songs!.map(({ title }) => title)).toEqual(tunes.map(titleOf))
     expect(songs![0]).toMatchObject({ done: true, lines: ['Phrases: 3 of 3, notes only', 'Whole tune: yes', 'Chords: yes', 'Band: yes, notes only'] })
     expect(songs![1]).toMatchObject({ done: false, lines: ['Phrases: 1 of 4', 'Whole tune: not yet', 'Chords: not yet', 'Band: not yet'] })
-    expect(game.lesson.card).toBe('1 of 5 tunes learned, notes only')
+    expect(said(game.lesson.card)).toBe('1 of 5 tunes learned, notes only')
   })
 
   it('says notes only after a take without timing, until a later right take with timing', () => {
@@ -240,11 +240,11 @@ describe('Songbook', () => {
     expect(game.state.result.count).toMatch(/^Notes only: /)
     expect(game.state.graph!.note).toBe('Notes only. Timing was not judged.')
     expect(game.state.saved).toEqual({ twinkle: { phrases: { 0: 'notes' } } })
-    expect(game.lesson.card).toBe('0 of 5 tunes learned, notes only')
+    expect(said(game.lesson.card)).toBe('0 of 5 tunes learned, notes only')
     game.state.correction = 0
     game.lesson.tryAgain()
     game.perform(twinkle.phrases[0]!)
     expect(game.state.saved).toEqual({ twinkle: { phrases: { 0: 'timed' } } })
-    expect(game.lesson.card).toBe('0 of 5 tunes learned')
+    expect(said(game.lesson.card)).toBe('0 of 5 tunes learned')
   })
 })

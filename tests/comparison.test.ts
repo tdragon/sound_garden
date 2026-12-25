@@ -4,6 +4,7 @@ import { graphOf } from '../src/lessons/taps'
 import { walkPasses } from '../src/lessons/pulse'
 import { barPasses } from '../src/lessons/rhythm'
 import { scoreTaps } from '../src/scoring'
+import { said } from './lesson'
 
 // Taps are in beats from the first step.
 function attempt(onsets: number[], taps: number[], { beats = 4, first = 0, start = 5000, beat = 750 } = {}): Attempt {
@@ -72,22 +73,22 @@ describe('marks', () => {
 
 describe('graph', () => {
   it('names every mark in words', () => {
-    expect(graphOf(attempt([0, 2, 3], [.3, 1, 2]), true, 'Normal take')).toMatchObject({
+    expect(said(graphOf(attempt([0, 2, 3], [.3, 1, 2]), true, () => 'Normal take'))).toMatchObject({
       heading: 'Normal take', note: undefined, onsets: [0, 2, 3],
       text: 'Expected taps on steps 1, 3 and 4. Step 1 late. Extra tap near step 2. Step 3 on time. Step 4 missed.',
     })
   })
 
   it('describes a half that is all rests', () => {
-    expect(graphOf(attempt([], [1], { beats: 2, first: 2 }), true).text).toBe('No expected taps. Extra tap near step 4.')
+    expect(said(graphOf(attempt([], [1], { beats: 2, first: 2 }), true)).text).toBe('No expected taps. Extra tap near step 4.')
   })
 
   it('keeps unscored taps neutral and says when the device may shift them', () => {
-    const entered = graphOf(attempt([0, 1], [0, 1.4], { beats: 2, first: 2 }), false)
+    const entered = said(graphOf(attempt([0, 1], [0, 1.4], { beats: 2, first: 2 }), false))
     expect(entered.marks.map(({ kind }) => kind)).toEqual(['tap', 'tap'])
     expect(entered.text).toBe('Expected taps on steps 3 and 4. Your tap near step 3. Your tap near step 4.')
     expect(entered.note).toBeUndefined()
-    const raw = graphOf({ ...attempt([0], []), score: undefined }, false)
+    const raw = said(graphOf({ ...attempt([0], []), score: undefined }, false))
     expect(raw).toMatchObject({ note: 'Your device may shift these places.', text: 'Expected tap on step 1. No taps.' })
   })
 })

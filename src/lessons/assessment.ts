@@ -1,3 +1,5 @@
+import { sentences, type Line } from '../language'
+
 export interface Trial {
   id: string
   correct: boolean
@@ -24,24 +26,9 @@ export interface Count {
   unit?: 'note'
 }
 
-const several = (n: number, unit = 'round') => `${n} ${unit}${n === 1 ? '' : 's'}`
-const rightOf = (right: number, unit?: 'note') => unit ? `${right} right ${right === 1 ? unit : unit + 's'}` : `${right} right`
-
-export function countText({ size, required, right, needed, left, last, mastered, unit }: Count) {
-  if (mastered) return `Mastered: at least ${required} of ${size}${unit ? ` ${unit}s` : ''} right in one set.`
-  const before = last === undefined ? '' : `That set ended with ${rightOf(last, unit)}, ${required} needed. New set: `
-  const so = `${before}${rightOf(right, unit)} so far. ${needed || 'No'} more needed, ${several(left, unit)} left`
-  return needed <= left ? `${so} in this set.` :
-    `${so}: this set can no longer reach its goal. A new set starts after ${left === 1 ? 'that' : 'those'} ${unit ?? 'round'}${left === 1 ? '' : 's'}.`
-}
-
-export function cardText({ size, required, right, needed, left, mastered, unit }: Count) {
-  if (mastered) return 'Mastered'
-  return `${rightOf(right, unit)} in this set, ${required} of ${size} needed` +
-    (needed <= left ? '' : `. Too few ${unit ?? 'round'}s left: a new set starts after ${several(left, unit)}`)
-}
-
-export const reviewNote = "Review: this does not change the level's count."
+export const countText = (count: Count): Line => t => t.count.text(count)
+export const cardText = (count: Count): Line => t => t.count.card(count)
+export const reviewNote: Line = t => t.common.review
 
 export class Assessment {
   private used: Set<string>
@@ -106,7 +93,7 @@ export class Assessment {
 
   // The count line of a result, for the latest round.
   get summary() {
-    return (this.independent ? '' : 'Practice: this round does not count. ') + countText(this.count)
+    return sentences(!this.independent && (t => t.common.practice), countText(this.count))
   }
 
   get mastered() {

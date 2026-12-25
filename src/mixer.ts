@@ -2,12 +2,12 @@ import type { Cue } from './audio'
 import { beat } from './calibration'
 import type { mountGarden } from './garden'
 import type { Interruption } from './interruption'
+import type { Line } from './language'
 import { callLength } from './sounds'
 
+// Saved mixes keep these old names of the flute and the cello.
 export const parts = ['whistle', 'buzz', 'woodpecker'] as const
 export type Part = typeof parts[number]
-// Saved mixes keep the old names of the parts. The player reads these.
-export const shown: Record<Part, string> = { whistle: 'flute', buzz: 'cello', woodpecker: 'woodpecker' }
 
 // Steps from 0 within the bar. The original pattern, then its alternate.
 export const patterns: Record<Part, readonly [readonly number[], readonly number[]]> = {
@@ -126,7 +126,7 @@ export function lights(garden: Pick<ConcertGarden, 'beat'>): Cue[] {
   return Array.from({ length: 4 }, (_, i) => ({ at: i * beat, draw: () => garden.beat(false) }))
 }
 
-const prompt = 'Pick a creature to conduct.'
+const prompt: Line = t => t.mixer.pick
 
 export class Mixer {
   private mix: Mix
@@ -151,9 +151,7 @@ export class Mixer {
     const { swaps, trying, restore } = mix.advance()
     if (swaps.size || restore) this.save(mix.snapshot())
     conductor.open(mix.open, at)
-    const text = trying ? `Hear the ${shown[trying]} try its next pattern. Swap keeps it.` :
-      swaps.size ? `New pattern for the ${[...swaps].map(part => shown[part]).join(' and ')}.` :
-      restore ? 'Everyone is back as they began.' : prompt
+    const text: Line = trying ? t => t.mixer.trying(trying) : swaps.size ? t => t.mixer.fresh([...swaps]) : restore ? t => t.mixer.restored : prompt
     return [
       { at: 0, draw() {
         garden.parts(mix)
@@ -166,20 +164,21 @@ export class Mixer {
 
   conduct(action: PartAction) {
     const { garden, conductor, mix } = this
+    const { selected } = mix
     switch (action.type) {
       case 'part-select': mix.selected = action.part; break
       case 'part-mute': mix.toggleMute(action.part); break
       case 'part-solo': mix.toggleSolo(action.part); break
       case 'try':
         mix.audition()
-        garden.caption(`The ${shown[mix.selected]} tries its next pattern on the next bar.`)
+        garden.caption(t => t.mixer.willTry(selected))
         break
       case 'swap':
-        garden.caption(mix.swap() ? `The ${shown[mix.selected]} changes on the next bar.` : `The ${shown[mix.selected]} keeps its pattern.`)
+        garden.caption(mix.swap() ? t => t.mixer.willChange(selected) : t => t.mixer.keeps(selected))
         break
       case 'restore':
         mix.restore()
-        garden.caption('Everyone returns on the next bar.')
+        garden.caption(t => t.mixer.willReturn)
         break
     }
     if (action.type === 'part-mute' || action.type === 'part-solo') conductor.open(mix.open)

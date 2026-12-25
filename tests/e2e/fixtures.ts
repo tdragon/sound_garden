@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import type { Saved } from '../../src/progress'
-import { bar, caption, listen, open, play, run, space, starts, touch, type Tap } from './visit'
+import { bar, caption, listen, open, play, run, space, starts, type Tap, test, touch } from './visit'
 
 declare global {
   interface Window { contexts: AudioContext[] }

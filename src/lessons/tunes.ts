@@ -3,9 +3,11 @@ import { beat } from '../calibration'
 import { softSteps } from '../comparison'
 import type { KeysView, mountGarden, Place, TuneGraph } from '../garden'
 import type { Interruption } from '../interruption'
+import { sentences, type Line } from '../language'
 import { label } from '../map'
 import { dateAfter, type Exercise, type Round } from '../review'
 import { matchNotes, placeNotes, releaseOf, type NoteMark, type Pressed, type TuneNote } from '../scoring'
+import type { NoteSlip } from '../texts/en'
 import { players, type Note, type Player } from '../sounds'
 import { tolerance } from '../timing'
 import { Assessment, cardText, reviewNote, type Progress } from './assessment'
@@ -25,7 +27,8 @@ export type TuneHost = Pick<Host, 'stop' | 'now' | 'correction' | 'go' | 'comple
 export type Judged = 'notes' | 'timed'
 // A right take with timing stays, whatever comes later.
 export const better = (before: Judged | undefined, now: Judged) => before === 'timed' ? before : now
-export const notesOnly = 'notes only'
+// Adds the mark of a take without timing to a line.
+export const marked = (line: Line, notes: boolean): Line => notes ? t => `${line(t)}, ${t.takes.notesOnly}` : line
 
 // The keys of the tune games, C4 to D5.
 const range = { low: 60, size: 15 }
@@ -75,7 +78,7 @@ export abstract class TakeLesson {
 
   constructor(protected garden: TuneGarden, protected host: TuneHost, protected interruption: Interruption) {}
 
-  protected abstract get opening(): string
+  protected abstract get opening(): Line
   // The buttons of a result, besides the ones that every result has.
   protected get controls(): KeysView['tune'] { return { again: true } }
   protected get extraNotes(): readonly Note[] { return [] }
@@ -93,7 +96,7 @@ export abstract class TakeLesson {
   // Without timing a short phrase has no beat to keep. Everything longer goes on with its steps.
   private get paced() { return this.host.correction !== undefined || !!this.piece.whole || !!this.piece.backing }
   protected get busy() { return this.state === 'taking' }
-  protected name(pitch: number) { return nameIn(this.piece.home, 'major', pitch).replace(' ', ' or ') }
+  protected name(pitch: number) { return nameIn(this.piece.home, 'major', pitch) }
 
   protected view(tune: KeysView['tune'] = {}): KeysView { return { ...range, given: this.piece.notes[0]!.pitch, tune } }
 
@@ -111,7 +114,7 @@ export abstract class TakeLesson {
   protected countIn(): Cue[] {
     return softSteps(4, this.interval, 0, () => this.garden.beat(true)).map((cue, i) => ({ ...cue, draw: () => {
       cue.draw!()
-      this.garden.caption(`Count-in: ${4 - i}`)
+      this.garden.caption(t => t.takes.count(4 - i))
     } }))
   }
   protected steps(at: number) { return softSteps(this.piece.beats, this.interval, at, () => this.garden.beat(false)) }
@@ -123,9 +126,10 @@ export abstract class TakeLesson {
 
   protected hear({ count = false, guided = false } = {}) {
     const { garden, piece, interruption } = this
+    const opening: Line = guided ? t => t.common.withMe : this.opening
     this.state = 'listening'
     garden.score()
-    garden.showKeys('visitor', guided ? 'Listen with me.' : this.opening, this.view({ help: true, take: 'Play it now' }))
+    garden.showKeys('visitor', opening, this.view({ help: true, take: t => t.takes.now }))
     interruption.phrase(heard => heard && !guided ? this.reopened() : this.hear({ count: true, guided }))
     const lead = count || guided ? this.countIn() : []
     const at = lead.length * this.interval
@@ -139,7 +143,7 @@ export abstract class TakeLesson {
         garden.light(piece.notes[i]!.pitch)
       }
     }
-    this.host.play([...lead, ...lead.length ? [{ at, draw: () => garden.caption(guided ? 'Listen with me.' : this.opening) }] : [],
+    this.host.play([...lead, ...lead.length ? [{ at, draw: () => garden.caption(opening) }] : [],
       ...this.steps(at), ...this.backing(at), ...melody, { at: at + piece.beats * this.interval, draw: () => this.ready() }])
   }
 
@@ -148,8 +152,7 @@ export abstract class TakeLesson {
     this.state = 'trying'
     this.interruption.phrase(() => this.ready())
     this.garden.light()
-    this.garden.showKeys('question', this.paced ? 'Try the keys as long as you like. Then press Play it now and wait for the count.' :
-      'Try the keys as long as you like. Then press Play it now and play at your own speed.', this.view({ help: true, take: 'Play it now' }))
+    this.garden.showKeys('question', this.paced ? t => t.takes.try : t => t.takes.tryPaced, this.view({ help: true, take: t => t.takes.now }))
   }
   // Timing may have changed while its window was open.
   settled() { if (this.state === 'trying') this.ready() }
@@ -157,7 +160,7 @@ export abstract class TakeLesson {
   take() {
     if (this.state !== 'taking') this.begin()
     else if (this.pressed.length) this.finish()
-    else this.garden.caption('Play the phrase first, then press Done.')
+    else this.garden.caption(t => t.takes.playFirst)
   }
 
   protected begin() {
@@ -170,12 +173,12 @@ export abstract class TakeLesson {
     this.interruption.phrase(() => this.begin())
     garden.score()
     garden.light()
-    garden.showKeys('taking', paced ? 'Wait for the count.' : 'Your turn. Press Done after the last note.', this.view(paced ? {} : { take: 'Done' }))
+    garden.showKeys('taking', paced ? t => t.takes.wait : t => t.takes.yourTurn, this.view(paced ? {} : { take: t => t.takes.done }))
     const lead = paced ? this.countIn() : []
     const at = lead.length * interval
     const delay = this.timing ?? 0
     const start: number = at + host.play(paced ? [
-      ...lead, { at: at - interval / 2, draw: () => garden.caption('Your turn.') }, ...this.steps(at), ...this.backing(at),
+      ...lead, { at: at - interval / 2, draw: () => garden.caption(t => t.common.yourTurn) }, ...this.steps(at), ...this.backing(at),
       // A little more than the time limit, so a last note that is held too long shows.
       { at: at + (piece.beats + 1.1 * tolerance(1)) * interval + Math.max(0, delay), draw: () => this.finish(start) },
     ] : [], {
@@ -247,25 +250,23 @@ export abstract class TakeLesson {
     const place = note === undefined ? played!.at : notes[note]!.at
     const row = rowAt(rows, place)
     const before = notes.filter(({ at }) => at >= rows[row]!.at && at < place).length
-    return { row, phrase: rows.length > 1 ? `phrase ${row + 1}, ` : '', before }
+    return { row, ...rows.length > 1 && { phrase: row + 1 }, before }
   }
 
-  private describe(mark: NoteMark) {
+  private describe(mark: NoteMark): Line {
     const { phrase, before } = this.spot(mark)
-    const mine = mark.played && this.name(mark.played.pitch)
-    if (mark.note === undefined) return `In ${phrase || 'the phrase, '}you played an extra ${mine} ${before ? `after note ${before}` : 'before the first note'}.`
-    const what = `${phrase ? 'P' + phrase.slice(1) : ''}${phrase ? 'n' : 'N'}ote ${before + 1}`
-    const name = this.name(this.piece.notes[mark.note]!.pitch)
-    return mark.kind === 'wrong' ? `${what} was ${name}, but you played ${mine}.` :
-      mark.kind === 'missed' ? `${what}, ${name}, was missing.` : `${what}, ${name}, came too ${mark.kind}.`
+    const slip: NoteSlip = {
+      kind: mark.kind, phrase, note: mark.note === undefined ? before : before + 1,
+      ...mark.note !== undefined && { name: this.name(this.piece.notes[mark.note]!.pitch) }, ...mark.played && { mine: this.name(mark.played.pitch) },
+    }
+    return t => t.takes.slip(slip)
   }
 
   // One sentence on the first difference.
-  protected explain() {
+  protected explain(): Line {
     const { slips, outcome } = this
     const { release, timed } = outcome!
-    return slips.length ? this.describe(slips[0]!) : release ? `You let go of the last note too ${release}.` :
-      timed ? 'Every note was right and in time.' : 'Every note was right.'
+    return slips.length ? this.describe(slips[0]!) : release ? t => t.takes.letGo(release) : timed ? t => t.takes.rightInTime : t => t.takes.right
   }
   // Where the first slip is, by the row of the picture.
   protected get slipRow() { return this.slips.length ? this.spot(this.slips[0]!).row : 0 }
@@ -276,18 +277,18 @@ export abstract class TakeLesson {
     const drawn = marks.flatMap(({ kind, note, played }) => played ? [{ kind, ...played, name: kind === 'wrong' || kind === 'extra' ? this.name(played.pitch) : undefined }] :
       [{ kind, ...notes[note!]!, name: undefined }])
     const names = notes.map(({ pitch }) => this.name(pitch))
-    const told = [...slips.map(slip => this.describe(slip)), ...release ? [`You let go of the last note too ${release}.`] : []]
+    const told = [...slips.map(slip => this.describe(slip)), ...release ? [(t => t.takes.letGo(release)) as Line] : []]
     return {
       rows: rows.map(({ at, beats: length }, row) => ({
         at, beats: length, notes: notes.flatMap((note, i) => rowAt(rows, note.at) === row ? [{ ...note, name: names[i]! }] : []),
         marks: drawn.filter(({ at }) => rowAt(rows, at) === row),
       })),
-      slips: told, note: timed ? undefined : 'Notes only. Timing was not judged.',
-      text: `Expected notes: ${names.join(', ')}. ${told.length ? told.join(' ') : this.explain()}`,
+      slips: told, note: timed ? undefined : t => t.takes.untimed,
+      text: sentences(t => t.takes.expected(names), ...told.length ? told : [this.explain()]),
     }
   }
 
-  protected showOutcome(message: string, tune: KeysView['tune'] = {}) {
+  protected showOutcome(message: Line | undefined, tune: KeysView['tune'] = {}) {
     this.garden.showKeys('feedback', message, this.view(tune))
     this.garden.verdict(this.outcome!.right ? 'Right' : 'Not quite')
     this.garden.score(this.graph())
@@ -298,18 +299,18 @@ export abstract class TakeLesson {
     const { garden, interval, piece: { notes, beats }, outcome, slips } = this
     const { played, release } = outcome!
     this.interruption.phrase(() => this.compare())
-    this.showOutcome('Listen again.')
-    const says = (at: number, text: string): Cue => ({ at, draw: () => garden.caption(text) })
+    this.showOutcome(t => t.common.again)
+    const says = (at: number, text: Line): Cue => ({ at, draw: () => garden.caption(text) })
     // Room for a first note that came early.
     const second = (beats + 1) * interval
     let end = second + Math.max(beats, ...played.map(({ at, length }) => at + length)) * interval
-    const cues = [says(0, 'The original.'), ...this.steps(0), ...this.sing(notes), says(second - interval / 2, 'Your take.'), ...this.steps(second), ...this.sing(played, second)]
+    const cues = [says(0, t => t.takes.original), ...this.steps(0), ...this.sing(notes), says(second - interval / 2, t => t.takes.yours), ...this.steps(second), ...this.sing(played, second)]
     const slip: NoteMark | undefined = slips[0] ?? (release && { kind: 'wrong', note: notes.length - 1, played: outcome!.marks.at(-1)!.played })
     if (slip) {
       const place = end + interval
       const from = Math.floor(Math.min(...[slip.note === undefined ? [] : notes[slip.note]!.at, slip.played?.at ?? []].flat()))
       const both = [...slip.note === undefined ? [] : [notes[slip.note]!], ...slip.played ? [slip.played] : []]
-      cues.push(says(place - interval / 2, 'The first place that differs.'))
+      cues.push(says(place - interval / 2, t => t.takes.firstPlace))
       end = place
       // Each one starts on a step, so its place in time can be heard.
       for (const note of both) {
@@ -324,13 +325,12 @@ export abstract class TakeLesson {
   // The result with its buttons.
   protected abstract show(): void
 
-  protected conclude(text: string, next: string, onward: Place, count: string) {
+  protected conclude(text: Line, next: Line, onward: Place, count: Line) {
     const { outcome, host, garden } = this
     host.stop()
     this.interruption.complete()
-    this.showOutcome('', this.controls)
-    const untimed = 'Notes only: timing was not judged.'
-    garden.result(text, next, onward, { count: [...outcome!.timed ? [] : [untimed], count].filter(Boolean).join(' '), timing: host.correction === undefined })
+    this.showOutcome(undefined, this.controls)
+    garden.result(text, next, onward, { count: sentences(!outcome!.timed && (t => t.takes.untimedCount), count), timing: host.correction === undefined })
   }
 }
 
@@ -374,7 +374,7 @@ export class EarLesson extends TakeLesson {
   }
 
   get count() { return this.assessment.count }
-  get card() { return cardText(this.count) + (this.best === 'notes' ? `, ${notesOnly}` : '') }
+  get card() { return marked(cardText(this.count), this.best === 'notes') }
   private get used() { return this.assessment.snapshot().used }
   private publish() {
     this.save({ ...this.assessment.snapshot(), mastered: this.assessment.mastered, taught: this.taught, ...this.best && { judged: this.best } })
@@ -424,9 +424,11 @@ export class EarLesson extends TakeLesson {
   }
 
   protected override get extraNotes(): readonly Note[] { return this.piece.backing ? [48, 53].map(pitch => ({ voice: 'cello', pitch })) : [] }
-  protected get opening() {
-    return this.piece.backing ? 'The same phrase, now with the cello and the woodpecker.' :
-      this.kind === 'easier' ? ['Listen to two notes.', 'Listen to the first bar.', 'Listen to both bars.'][this.parts[this.part]!.stage]! : 'Listen to a short phrase.'
+  protected get opening(): Line {
+    if (this.piece.backing) return t => t.ear.band
+    if (this.kind !== 'easier') return t => t.ear.phrase
+    const { stage } = this.parts[this.part]!
+    return t => t.ear.parts[stage]
   }
 
   protected override reopened() {
@@ -439,7 +441,7 @@ export class EarLesson extends TakeLesson {
   private get parts() {
     const { notes } = this.example
     const pairs = Array.from({ length: Math.ceil(notes.length / 2) }, (_, i) => Math.min(2 * i, notes.length - 2))
-    return [...pairs.map(from => ({ stage: 0, notes: notes.slice(from, from + 2) })), { stage: 1, notes: notes.filter(({ at }) => at < 4) }, { stage: 2, notes }]
+    return [...pairs.map(from => ({ stage: 0 as 0 | 1 | 2, notes: notes.slice(from, from + 2) })), { stage: 1 as const, notes: notes.filter(({ at }) => at < 4) }, { stage: 2 as const, notes }]
   }
   private openPart(part: number) {
     this.kind = 'easier'
@@ -490,21 +492,23 @@ export class EarLesson extends TakeLesson {
 
   // The answer to the question about the leap of the first phrase.
   confirm(choice: string) {
-    this.garden.score({ ...this.graph(), question: { ...leapQuestion, chosen: choice } })
-    this.garden.caption(choice === 'C to G' ? 'Yes, from C to G. That leap is a perfect fifth.' : 'The big leap was from C to G. That is a perfect fifth.')
+    this.garden.score({ ...this.graph(), question: { ...leapQuestion!, chosen: choice } })
+    this.garden.caption(choice === 'C G' ? t => t.ear.right : t => t.ear.wrong)
   }
 
   protected show() {
     const { kind, round, outcome, assessment, piece } = this
     this.rest()
     const right = outcome!.right
-    const next = kind === 'easier' ? right ? this.part < this.parts.length - 1 ? 'Next part' : round ? label('Tune by ear') : 'Next round' : 'Try again' :
-      kind === 'first' ? piece.backing ? 'Next round' : 'Play it with the band' :
-      !right ? 'Easier retry' : round ? label('Tune by ear') : assessment.mastered ? 'Mastered · Play again' : 'Next round'
+    const next: Line = kind === 'easier' ? right ? this.part < this.parts.length - 1 ? t => t.next.part : round ? label('Tune by ear') : t => t.next.round : t => t.next.tryAgain :
+      kind === 'first' ? piece.backing ? t => t.next.round : t => t.next.withBand :
+      !right ? t => t.next.easier : round ? label('Tune by ear') : assessment.mastered ? t => t.next.mastered : t => t.next.round
     // The title and the notes come only after the attempt.
-    const told = kind === 'first' && !piece.backing ? ' This is the opening of “Twinkle, Twinkle, Little Star”: C C G G, A A G. Where was the big leap?' : ''
-    this.conclude(this.explain() + told, next, 'Songbook', round ? reviewNote : assessment.summary)
+    const told = kind === 'first' && !piece.backing && ((t => t.ear.opening) as Line)
+    this.conclude(sentences(this.explain(), told), next, 'Songbook', round ? reviewNote : assessment.summary)
     if (told) this.garden.score({ ...this.graph(), question: leapQuestion })
   }
 }
-const leapQuestion = { heading: 'Where was the big leap?', choices: ['C to G', 'G to A', 'A to G'] } as const
+const leapQuestion: TuneGraph['question'] = {
+  heading: t => t.ear.question, choices: (['C G', 'G A', 'A G'] as const).map(id => ({ id, text: t => t.ear.leaps[id] })),
+}

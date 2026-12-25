@@ -1,5 +1,6 @@
 import type { TimingSetup } from './calibration'
 import type { Place } from './garden'
+import type { Language } from './language'
 import type { Opening } from './map'
 import type { BirdProgress } from './lessons/birds'
 import type { TapProgress } from './lessons/taps'
@@ -15,6 +16,7 @@ import type { Schedules } from './review'
 import type { SavedStats } from './stats'
 
 export interface Saved {
+  language?: Language
   birds?: BirdProgress
   pulse?: TapProgress
   rhythm?: TapProgress

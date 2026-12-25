@@ -2,7 +2,8 @@ import type { Cue } from './audio'
 import { beat } from './calibration'
 import type { Place } from './garden'
 import type { Interruption } from './interruption'
-import { bar, countIn, lights, Mix, shown, type ConcertGarden, type Conductor, type PartAction } from './mixer'
+import type { Line } from './language'
+import { bar, countIn, lights, Mix, type ConcertGarden, type Conductor, type PartAction } from './mixer'
 
 // The step names the bar being played, or the action the garden waits for after it.
 type Step = 'full' | 'mute' | 'unmute' | 'finale' | 'done'
@@ -59,18 +60,17 @@ export class Concert {
     return muted.size === 1 && muted.has('woodpecker')
   }
 
-  private get heard() {
-    return !this.mix.muted.size ? 'Everyone plays together.' :
-      this.birdsAlone ? 'Listen to the birds alone.' : 'Listen. What changed?'
+  private get heard(): Line {
+    return !this.mix.muted.size ? t => t.concert.everyone : this.birdsAlone ? t => t.concert.birdsAlone : t => t.concert.changed
   }
 
   private play(count = true) {
     const { garden, conductor, guided, mix, step } = this
     this.playing = true
     this.interruption.phrase(() => this.play())
-    const lead = step === 'full' ? guided ? "I'll bring everyone in." : 'Four steps, then everyone plays.' :
-      step === 'finale' ? guided ? 'I bring it back and press Replay.' : 'Four steps, then all three.' :
-      guided && step === 'mute' ? 'I mute the woodpecker.' : 'Listen again.'
+    const lead: Line = step === 'full' ? guided ? t => t.concert.guideAll : t => t.concert.all :
+      step === 'finale' ? guided ? t => t.concert.guideBack : t => t.concert.three :
+      guided && step === 'mute' ? t => t.concert.guideMutes : t => t.common.again
     // The guide leaves two quiet beats to read what it does.
     const at = count ? bar : guided ? 2 * beat : 0
     garden.showConcert(at ? lead : this.heard, 'playing',
@@ -103,14 +103,11 @@ export class Concert {
 
   private ask() {
     const { garden, step, mix: { muted } } = this
-    const wrong = [...muted].filter(part => part !== 'woodpecker').map(part => shown[part])
-    const text = step === 'unmute' ?
-      !muted.size ? 'Now press Replay to hear all three.' :
-      this.birdsAlone ? 'Bring it back. Now press Replay to hear all three.' :
-      'Bring everyone back. Then press Replay to hear all three.' :
-      !muted.size ? 'Mute the woodpecker. What changes?' :
-      `That was the ${wrong.join(' and the ')}. Unmute ${wrong.length > 1 ? 'both' : 'it'}` +
-        (muted.has('woodpecker') ? ' to hear the birds alone.' : ', then mute the woodpecker.')
+    const wrong = [...muted].filter(part => part !== 'woodpecker')
+    const woodpecker = muted.has('woodpecker')
+    const text: Line = step === 'unmute' ?
+      !muted.size ? t => t.concert.replay : this.birdsAlone ? t => t.concert.bringBack : t => t.concert.bringAll :
+      !muted.size ? t => t.concert.mute : t => t.concert.wrong(wrong, woodpecker)
     garden.showConcert(text, 'waiting', 'mute')
     garden.parts(this.mix)
   }
@@ -130,8 +127,8 @@ export class Concert {
     const first = this.step === 'finale'
     this.step = 'done'
     this.interruption.complete()
-    this.garden.showConcert("That's your garden!", 'waiting', 'none')
-    this.garden.result("That's your garden!", 'Mix', 'Stage 1')
+    this.garden.showConcert(t => t.concert.end, 'waiting', 'none')
+    this.garden.result(t => t.concert.end, t => t.names.Mix, 'Stage 1')
     if (first) this.save({ guided: this.guided })
   }
 }

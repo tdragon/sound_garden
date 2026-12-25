@@ -6,7 +6,8 @@ import { spellScale } from '../src/lessons/intervals'
 import type { KeyProgress } from '../src/lessons/notes'
 import { ScalesLesson } from '../src/lessons/scales'
 import { callLength, players, type Note } from '../src/sounds'
-import { keysOpen, seeded } from './lesson'
+import { en } from '../src/texts/en'
+import { keysOpen, said, seeded } from './lesson'
 import { level, peak, sung } from './recordings'
 
 // Every scale by hand, from C4 to B4.
@@ -25,14 +26,13 @@ const both = ['major', 'minor'] as const
 const all = Object.values(scaleRounds).flatMap(({ major, minor }) => [...major, ...minor])
 const notesOf = (id: string) => id.split('/')[0]!.split('-').slice(1).map(Number)
 const kindOf = (notes: readonly number[]): Quality => notes[2]! - notes[0]! === 4 ? 'major' : 'minor'
-const nameOf = (quality: Quality) => quality === 'major' ? 'Major' : 'Minor'
 const other = (quality: Quality): Quality => quality === 'major' ? 'minor' : 'major'
 const taught = (n: number, more: Partial<KeyProgress> = {}): KeyProgress => ({ used: [], trials: [], mastered: false, taught: n, ...more })
 const only = (id: string) => all.filter(round => round !== id)
 
 function open(progress: KeyProgress = taught(2)) {
   const game = keysOpen<KeyProgress>((garden, play, interruption, save, host) => new ScalesLesson(garden, play, interruption, save, host, progress))
-  const right = (notes: readonly number[]): KeyAnswer[] => [{ name: nameOf(kindOf(notes)) }, { keys: notes }]
+  const right = (notes: readonly number[]): KeyAnswer[] => [{ name: kindOf(notes) }, { keys: notes }]
   // Hears the open round and answers both parts.
   const answer = (correct = true) => {
     const notes = game.listen().map(({ pitch }) => pitch)
@@ -105,7 +105,7 @@ describe('a round of Scales', () => {
         const { lesson, state, listen, confirm } = open(taught(n, { used: only(id) }))
         lesson.stage()
         expect(listen().map(({ pitch }) => pitch)).toEqual(notes)
-        confirm({ name: nameOf(name) }, { keys })
+        confirm({ name: name }, { keys })
         expect(state.verdict, `${id} ${name} ${keys}`).toBe(correct ? 'Right' : 'Not quite')
       }
     }
@@ -116,10 +116,10 @@ describe('a round of Scales', () => {
       const { lesson, state, listen } = open(taught(2, { used: only('scale-60-62-63-65-67-68-70-72') }))
       lesson.stage()
       expect(state.caption).toBe('A whole scale going up.')
-      expect(state.view).toMatchObject({ low: 60, given: 60, active: [], confirm: 'Choose', names: { choices: ['Major', 'Minor'], numbered: true } })
+      expect(state.view).toMatchObject({ low: 60, given: 60, active: [], confirm: 'Choose', names: { choices: [{ id: 'major', text: 'Major' }, { id: 'minor', text: 'Minor' }], numbered: true } })
       listen()
       expect(state).toMatchObject({ phase: 'question', caption: 'Is the scale major or minor?' })
-      lesson.confirm({ name: nameOf(name) })
+      lesson.confirm({ name: name })
       return structuredClone({ ...state, cues: undefined })
     })
     expect(states[0]).toEqual(states[1])
@@ -152,7 +152,7 @@ describe('a round of Scales', () => {
       const notes = notesOf(id)
       const mine = notes.map((note, i) => i === 1 ? note + 1 : note)
       const compared = differing.flatMap(step => both.flatMap(quality => [65, 65 + steps[quality][step]!]))
-      expect(confirm({ name: 'Major' }, { keys: mine })).toEqual([...notes, ...mine, ...compared])
+      expect(confirm({ name: 'major' }, { keys: mine })).toEqual([...notes, ...mine, ...compared])
       const captions: string[] = []
       for (const cue of state.cues) {
         state.caption = ''
@@ -172,11 +172,11 @@ describe('a round of Scales', () => {
     const notes = notesOf(id)
     const slip = notes.map((note, i) => i === 2 ? 64 : note)
     for (const [name, keys, text] of [
-      ['Minor', notes, 'This was C minor: your name and all eight notes were right.'],
-      ['Major', notes, 'This was C minor: your notes were right, but you called it major.'],
-      ['Minor', slip, 'This was C minor: your name was right, but your step 3 was E instead of E♭.'],
-      ['Major', slip, 'This was C minor: you called it major, and your step 3 was E instead of E♭.'],
-      ['Minor', notes.map((note, i) => i === 1 ? 61 : i === 6 ? 71 : note), 'This was C minor: your name was right, but your steps 2 and 7 differed: step 2 was C♯ or D♭ instead of D.'],
+      ['minor', notes, 'This was C minor: your name and all eight notes were right.'],
+      ['major', notes, 'This was C minor: your notes were right, but you called it major.'],
+      ['minor', slip, 'This was C minor: your name was right, but your step 3 was E instead of E♭.'],
+      ['major', slip, 'This was C minor: you called it major, and your step 3 was E instead of E♭.'],
+      ['minor', notes.map((note, i) => i === 1 ? 61 : i === 6 ? 71 : note), 'This was C minor: your name was right, but your steps 2 and 7 differed: step 2 was C♯ or D♭ instead of D.'],
     ] as const) {
       const { lesson, state, listen, confirm } = open(taught(2, { used: only(id) }))
       lesson.stage()
@@ -210,13 +210,13 @@ describe('a round of Scales', () => {
       if (day) lesson.recall({ day, step: 0 })
       else lesson.stage()
       expect(listen().map(({ pitch }) => pitch)).toEqual(notes)
-      if (day) confirm({ name: nameOf(other(quality)) })
-      else confirm({ name: nameOf(other(quality)) }, { keys: mine })
+      if (day) confirm({ name: other(quality) })
+      else confirm({ name: other(quality) }, { keys: mine })
       const shown = state.view!.marks!.names
       const fits = (keys: readonly number[], own: readonly string[]) => keys.every((key, step) => shown.get(key)!.split(' ').includes(own[step]!))
       expect(fits(notes, right) && fits(mine, wrong), `${id} ${[...shown.values()]}`).toBe(true)
       expect([...shown.values()].some(text => text.includes(' ')), id).toBe(right[0] !== wrong[0])
-      const told = `${nameOf(other(quality))} is written ${wrong.slice(0, -1).join(', ')} and ${wrong.at(-1)}.`
+      const told = `${en.quality[other(quality)]} is written ${wrong.slice(0, -1).join(', ')} and ${wrong.at(-1)}.`
       expect(state.result.text.includes(told), id).toBe(right[0] !== wrong[0])
     }
   })
@@ -225,7 +225,7 @@ describe('a round of Scales', () => {
     const { lesson, state, listen } = open()
     lesson.stage()
     const notes = listen().map(({ pitch }) => pitch)
-    lesson.confirm({ name: 'Major' })
+    lesson.confirm({ name: 'major' })
     const before = structuredClone(state.saved)
     lesson.hear(notes.slice(0, 4))
     expect(listen().map(({ pitch }) => pitch)).toEqual(notes.slice(0, 4))
@@ -285,7 +285,7 @@ describe('the lengths of Scales', () => {
         answer(!misses.some(miss => miss === round))
       }
       expect(lesson.count.mastered).toBe(mastered)
-      expect(lesson.card).toBe(mastered ? 'Mastered' : '0 right in this set, 3 of 4 needed')
+      expect(said(lesson.card)).toBe(mastered ? 'Mastered' : '0 right in this set, 3 of 4 needed')
     }
   })
 })
@@ -342,7 +342,7 @@ describe('the rounds of Scales', () => {
       interruption.resume()
       expect(state.saved!.used.at(-1)).toBe(first)
       listen()
-      if (parts) lesson.confirm({ name: 'Major' })
+      if (parts) lesson.confirm({ name: 'major' })
       interruption.resume()
       expect(state.saved!.used.at(-1)).not.toBe(first)
       expect(state.phase).toBe('visitor')

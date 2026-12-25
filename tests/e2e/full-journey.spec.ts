@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import {
   birdRound, calibrate, echoRound, enter, go, guidedOpening, leaveTiming, named, openingBirds, pattern, players, saved,
   walkRound, type Player,
 } from './fixtures'
-import { bar, caption, clear, play, progress, run, starts } from './visit'
+import { bar, caption, clear, play, progress, run, starts, test } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 

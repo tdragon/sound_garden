@@ -5,7 +5,7 @@ import { BandLesson, bandCues, bassNote, chordNotes, HarmonyLesson, harmonyGain,
 import { boxesOf, placedPhrases, tunes, wholeTune, type SongbookProgress } from '../src/lessons/songbook'
 import type { TuneNote } from '../src/scoring'
 import { balance, callLength, nearest, sustainLoop, type Note } from '../src/sounds'
-import { notesOf, tunesOpen, type Heard } from './lesson'
+import { type Heard, notesOf, said, titleOf, tunesOpen } from './lesson'
 import { cents, joins, jump, peak, player, rate, recording, sung } from './recordings'
 
 const beat = 750
@@ -57,10 +57,10 @@ const bassOf = (tune: number, steps: readonly number[]) => {
 describe('the chords that fit', () => {
   it('equal the table in every box, and the own set of each tune uses only them', () => {
     tunes.forEach((tune, i) => {
-      expect(boxesOf(tune).map(({ accepted }) => accepted), tune.title).toEqual(accepted(i))
+      expect(boxesOf(tune).map(({ accepted }) => accepted), titleOf(tune)).toEqual(accepted(i))
       const own = ownChords(tune)
       expect(own).toHaveLength(accepted(i).length)
-      own.forEach((step, box) => expect(accepted(i)[box], `${tune.title} ${box}`).toContain(step))
+      own.forEach((step, box) => expect(accepted(i)[box], `${titleOf(tune)} ${box}`).toContain(step))
       expect(boxesOf(tune).at(-1)!.accepted).toEqual([1])
     })
   })
@@ -80,7 +80,7 @@ describe('Add the chords', () => {
       fill(game, tune)
       game.lesson.check()
       expect(game.state.verdict).toBe('Right')
-      expect(game.lesson.card).toBe('1 of 5 tunes with chords')
+      expect(said(game.lesson.card)).toBe('1 of 5 tunes with chords')
       expect(game.state.result).toMatchObject({ next: 'All tunes', onward: 'Lead the band' })
 
       const other = chords()
@@ -90,7 +90,7 @@ describe('Add the chords', () => {
       other.lesson.fill(last, 5)
       other.lesson.check()
       expect(other.state.verdict).toBe('Not quite')
-      expect(other.lesson.card).toBe('0 of 5 tunes with chords')
+      expect(said(other.lesson.card)).toBe('0 of 5 tunes with chords')
       expect(boxes(other).marks!.map(({ fits }) => fits)).toEqual(all.map((_, i) => i !== last))
     }
   })
@@ -201,7 +201,7 @@ describe('Add the chords', () => {
 })
 
 describe('Lead the band', () => {
-  it.each(tunes.map((tune, i) => [tune.title, i] as const))('places every sound of %s from one start at both speeds, and replays the real places', (_, i) => {
+  it.each(tunes.map((tune, i) => [titleOf(tune), i] as const))('places every sound of %s from one start at both speeds, and replays the real places', (_, i) => {
     const tune = tunes[i]!
     const { notes, beats } = wholeTune(tune)
     for (const slow of [false, true]) {
@@ -255,7 +255,7 @@ describe('Lead the band', () => {
       game.play()
       game.perform(wholeTune(tune).notes)
       expect(game.state.result).toMatchObject({ next: 'All tunes', onward: 'Mix' })
-      expect(game.lesson.card).toBe(`${i + 1} of 5 tunes with the band`)
+      expect(said(game.lesson.card)).toBe(`${i + 1} of 5 tunes with the band`)
       game.lesson.next()
     }
     for (const help of ['slow', 'assist'] as const) {
@@ -325,7 +325,7 @@ describe('Lead the band', () => {
     game.perform(notes.map(note => ({ ...note, at: note.at + .3 })))
     expect(game.state.verdict).toBe('Right')
     expect(game.state.saved).toEqual({ mary: 'notes' })
-    expect(game.lesson.card).toBe('1 of 5 tunes with the band, notes only')
+    expect(said(game.lesson.card)).toBe('1 of 5 tunes with the band, notes only')
     game.state.correction = 0
     game.lesson.tryAgain()
     game.perform(notes)
@@ -384,12 +384,12 @@ describe('the sound of the band', () => {
       // Each key stays down for a quarter beat of the next note.
       const melody = notes.map(({ pitch, at, length }): Cue => ({ at: at * beat, sound: { voice: 'flute', pitch }, gain: keyGain, sustain: (length + .25) * beat }))
       const steps = upTo(beats).map((at): Cue => ({ at: at * beat, sound: 'step', gain: softStep }))
-      expect(peak(mixed([...melody, ...steps, ...bandCues(tune, ownChords(tune), beat)], beats)), tune.title).toBeLessThan(.9)
+      expect(peak(mixed([...melody, ...steps, ...bandCues(tune, ownChords(tune), beat)], beats)), titleOf(tune)).toBeLessThan(.9)
       const harmony = boxesOf(tune).flatMap(({ at }, i) => {
         const pitches = chordNotes(tune.home, ownChords(tune)[i]!)
         return pitches.map((pitch): Cue => ({ at: at * beat, sustain: tune.box * beat, gain: harmonyGain, sound: { voice: 'clarinet', pitch, beside: pitches.filter(other => other !== pitch) } }))
       })
-      expect(peak(mixed([...melody, ...harmony], beats)), tune.title).toBeLessThan(.9)
+      expect(peak(mixed([...melody, ...harmony], beats)), titleOf(tune)).toBeLessThan(.9)
     }
   }, 30_000)
 })

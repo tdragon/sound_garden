@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { freshPhrase, phraseRounds, readPhrase } from '../src/lessons/examples'
 import { EarLesson, type EarProgress } from '../src/lessons/tunes'
 import { matchNotes, placeNotes, type TuneNote } from '../src/scoring'
+import { en } from '../src/texts/en'
 import { instruction } from '../src/map'
-import { notesOf, seeded, tunesOpen } from './lesson'
+import { notesOf, said, seeded, tunesOpen } from './lesson'
 
 const beat = 750
 const known: EarProgress = { used: ['known-60', 'known-60/2'], trials: [], mastered: false, taught: 2 }
@@ -121,13 +122,13 @@ describe('Tune by ear', () => {
     const game = open()
     game.lesson.stage()
     round(game)
-    expect(game.lesson.card).toBe('1 right in this set, 2 of 3 needed')
+    expect(said(game.lesson.card)).toBe('1 right in this set, 2 of 3 needed')
     game.lesson.next()
     round(game, changed(phraseOf(game), 1, { pitch: other(phraseOf(game)[1]!) }))
     expect(game.state.result.count).toContain('1 right so far. 1 more needed, 1 round left')
     game.lesson.stage()
     round(game)
-    expect(game.lesson.card).toBe('Mastered')
+    expect(said(game.lesson.card)).toBe('Mastered')
     expect(game.state.result.next).toBe('Mastered · Play again')
   })
 
@@ -282,17 +283,17 @@ describe('the first visit of Tune by ear', () => {
     expect(heard.map(({ pitch }) => pitch)).toEqual([60, 60, 67, 67, 69, 69, 67])
     lesson.take()
     game.play([], 3000 + 7 * beat)
-    const before = [...state.captions, ...instruction('Tune by ear').lines.slice(0, 2), JSON.stringify({ ...state.view, given: undefined })].join(' ')
+    const before = [...state.captions, ...instruction(en, 'Tune by ear').lines.slice(0, 2), JSON.stringify({ ...state.view, given: undefined })].join(' ')
     expect(before).not.toMatch(/twinkle|star/i)
     expect(before).not.toMatch(/\b[B-G]\b|\bA\b(?! (short|phrase))/)
     expect(state.graph).toBeUndefined()
     game.play()
     game.play()
     expect(state.result.text).toContain('“Twinkle, Twinkle, Little Star”: C C G G, A A G. Where was the big leap?')
-    expect(state.graph!.question).toMatchObject({ heading: 'Where was the big leap?', choices: ['C to G', 'G to A', 'A to G'] })
-    lesson.confirm('G to A')
+    expect(state.graph!.question).toMatchObject({ heading: 'Where was the big leap?', choices: [{ text: 'C to G' }, { text: 'G to A' }, { text: 'A to G' }] })
+    lesson.confirm('G A')
     expect(state.caption).toBe('The big leap was from C to G. That is a perfect fifth.')
-    expect(state.graph!.question!.chosen).toBe('G to A')
+    expect(state.graph!.question!.chosen).toBe('G A')
   })
 
   it('then has the cello and a knock on each downbeat, and counts none of it', () => {
@@ -333,12 +334,12 @@ describe('Tune by ear without timing', () => {
     expect(state.result.count).toMatch(/^Notes only: /)
     expect(state.result.timing).toBe(true)
     expect(state.saved!.judged).toBe('notes')
-    expect(lesson.card).toBe('1 right in this set, 2 of 3 needed, notes only')
+    expect(said(lesson.card)).toBe('1 right in this set, 2 of 3 needed, notes only')
     state.correction = 0
     lesson.next()
     round(game)
     expect(state.saved!.judged).toBe('timed')
-    expect(lesson.card).toBe('2 right in this set, 2 of 3 needed')
+    expect(said(lesson.card)).toBe('2 right in this set, 2 of 3 needed')
     expect(state.result.count).not.toContain('Notes only')
     // A take without timing does not bring the mark back.
     state.correction = undefined

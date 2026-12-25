@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { effectOf, settling } from '../../src/lessons/examples'
 import type { Saved } from '../../src/progress'
 import type { Schedule } from '../../src/review'
 import { go, keyboardPlayer, named, saved } from './fixtures'
 import {
-  bar, birds, calibrate, caption, clear, enter, listen, open, play, progress as taps, run, space, start, starts, targetsAreClear, toConcert, visit,
+  bar, birds, calibrate, caption, clear, enter, listen, open, play, progress as taps, run, space, start, starts, targetsAreClear, toConcert, visit, test,
+  inBoth,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -636,7 +637,7 @@ for (const [name, use] of Object.entries({
           await expect(page.locator('#verdict')).toHaveText('Not scored')
           await expect(page.locator('#count')).toContainText('Timing was not set up, so your taps were not scored.')
           await expect(page.locator('#count')).toContainText(text)
-          await bubbleIsClear(page)
+          await inBoth(page, () => bubbleIsClear(page))
         }
       })
     }

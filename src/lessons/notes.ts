@@ -2,7 +2,8 @@ import { chordGain, keyGain, pairGain, type Cue } from '../audio'
 import { beat } from '../calibration'
 import type { KeyAnswer, KeysView, Marks, mountGarden, Place } from '../garden'
 import type { Interruption } from '../interruption'
-import { namesOf, staffPitches, staffPlaces } from '../keyboard'
+import { namesOf, staffPitches } from '../keyboard'
+import type { Line } from '../language'
 import { label } from '../map'
 import type { BlendStage, ChordStage, Exercise, KeyStage, Round } from '../review'
 import { callLength, type Player } from '../sounds'
@@ -25,13 +26,13 @@ export interface KeyProgress extends Progress {
 export type Kind = 'round' | 'first' | 'warm' | 'easier' | 'open'
 // What one answer was asked for and what went wrong in it, for Your results.
 export type Noted = Required<Pick<Answer, 'asked' | 'slips'>>
-export type Task = KeysView & { question: string }
+export type Task = KeysView & { question: Line }
 // A note at a beat, for one call or longer. `beside` is the other note of its pair or the others of its
 // chord, `says` the caption from there on and `shows` what the keys show from there on.
-export interface Tone { pitch: number, at: number, length?: number, beside?: number | readonly number[], says?: string, shows?: Marks }
+export interface Tone { pitch: number, at: number, length?: number, beside?: number | readonly number[], says?: Line, shows?: Marks }
 
 // Both notes of a pair at once, then one after the other.
-export const together = (one: number, two: number, at: number, says?: string): Tone[] =>
+export const together = (one: number, two: number, at: number, says?: Line): Tone[] =>
   [{ pitch: one, beside: two, at, says }, { pitch: two, beside: one, at }]
 export const apart = (one: number, two: number, at: number): Tone[] =>
   [{ pitch: one, beside: two, at }, { pitch: two, beside: one, at: at + 1 }]
@@ -43,8 +44,6 @@ export const chord = (notes: readonly number[], at: number, first: Pick<Tone, 's
 })
 export const broken = (notes: readonly number[], at: number, first?: Pick<Tone, 'says' | 'shows'>): Tone[] =>
   chord(notes, at, first).map((tone, i) => ({ ...tone, at: at + i }))
-
-export const listed = (parts: readonly string[]) => parts.join(', ').replace(/, ([^,]+)$/, ' and $1')
 
 // What the levels at the piano share: hear notes, answer on the keys, compare.
 export abstract class KeyLesson {
@@ -93,7 +92,7 @@ export abstract class KeyLesson {
   protected lead(): Tone[] { return [] }
   protected abstract judge(answers: readonly KeyAnswer[]): boolean[]
   // One sentence on what was right or wrong. Without answers it only tells the solution.
-  protected abstract explain(answers?: readonly KeyAnswer[]): string
+  protected abstract explain(answers?: readonly KeyAnswer[]): Line
   protected abstract marks(answers?: readonly KeyAnswer[]): Marks
   // One for each result of judge(). An easier retry has none.
   protected abstract noted(answers: readonly KeyAnswer[]): Noted[]
@@ -102,7 +101,7 @@ export abstract class KeyLesson {
   // The note that sounds with every key the player tries.
   get beside(): number | undefined { return undefined }
   get count() { return this.assessment.count }
-  get card() { return cardText(this.count) }
+  get card(): Line { return cardText(this.count) }
   protected get used() { return this.assessment.snapshot().used }
   protected get summary() { return this.assessment.summary }
 
@@ -224,12 +223,12 @@ export abstract class KeyLesson {
     const tasks = this.tasks()
     const task = tasks[answers.length]!
     const lead = this.visiting && !results ? this.lead() : []
-    const opening = guided ? 'Listen with me.' : this.opening
+    const opening: Line = guided ? t => t.common.withMe : this.opening
     if (results) {
       this.interruption.phrase(fresh => this.restart(fresh))
-      garden.showKeys('feedback', guided ? 'Listen again.' : 'What you heard.', this.result())
+      garden.showKeys('feedback', guided ? t => t.common.again : t => t.common.whatYouHeard, this.result())
       garden.verdict(guided || this.kind === 'open' ? '' : results.includes(false) ? 'Not quite' : 'Right')
-    } else if (lead.length) garden.showKeys('visitor', 'First an example.', { low: task.low, active: [], confirm: task.confirm })
+    } else if (lead.length) garden.showKeys('visitor', t => t.keys.example, { low: task.low, active: [], confirm: task.confirm })
     else garden.showKeys('visitor', opening, task)
     this.host.prepare(voice, tasks[0]!.low, tasks[0]!.size)
     const heard = this.heard(!!results)
@@ -244,14 +243,14 @@ export abstract class KeyLesson {
     }
     if (results && !guided) {
       const mine = this.played(answers)
-      cues.push(...this.cues(mine.map((tone, i) => i ? tone : { says: 'Your answer.', ...tone }), heard.at(-1)!.at + 2))
+      cues.push(...this.cues(mine.map((tone, i) => i ? tone : { says: t => t.common.yourAnswer, ...tone }), heard.at(-1)!.at + 2))
     }
     this.play([...cues, { at: cues.at(-1)!.at + beat, draw: () => results || guided ? this.finish() : this.ask() }], count, preserveCount)
   }
 
-  protected get opening() { return 'Listen.' }
+  protected get opening(): Line { return t => t.common.listen }
 
-  protected ask(message?: string) {
+  protected ask(message?: Line) {
     const task = this.tasks()[this.answers.length]!
     this.garden.showKeys('question', message ?? task.question, task)
   }
@@ -266,16 +265,18 @@ export abstract class KeyLesson {
     this.interruption.complete()
     if (!this.results) {
       this.respond(this.judge([]).map(() => true))
-      garden.showKeys('feedback', '', this.result())
+      garden.showKeys('feedback', undefined, this.result())
     } else garden.mark(this.result().marks!)
-    const next = this.results!.includes(false) ? this.kind === 'first' ? 'Try again' : 'Easier retry' :
-      this.kind === 'easier' && this.following ? 'Next part' : round ? round.more ? 'Next leap' : label(stageName) : this.count.mastered ? 'Mastered · Play again' : 'Next round'
+    const { mastered } = this.count
+    const next: Line = this.results!.includes(false) ? this.kind === 'first' ? t => t.next.tryAgain : t => t.next.easier :
+      this.kind === 'easier' && this.following ? t => t.next.part : round ? round.more ? t => t.next.leap : label(stageName) : mastered ? t => t.next.mastered : t => t.next.round
     garden.result(this.explain(guided ? undefined : this.answers), next, this.onward, { count: round ? reviewNote : this.summary })
   }
 }
 
 const letterOf = (pitch: number) => namesOf(pitch)[0]!
 const letters = new Map(staffPitches.map(pitch => [pitch, letterOf(pitch)]))
+type Slip = readonly ['key' | 'name' | 'place', string]
 const five = { low: 60, active: staffPitches }
 
 export class NotesLesson extends KeyLesson {
@@ -303,21 +304,20 @@ export class NotesLesson extends KeyLesson {
   // The first mystery note asks for its key only. Names and the staff appear once it is found.
   private get mystery() { return this.kind === 'first' && this.example.notes[0] !== 64 }
 
-  protected override get opening() {
-    return this.example.notes.length > 1 && !this.reading ? 'A starting note, then two notes.' : 'A starting note, then one note.'
+  protected override get opening(): Line {
+    return this.example.notes.length > 1 && !this.reading ? t => t.named.twoNotes : t => t.named.oneNote
   }
 
   protected tasks(): Task[] {
     const { notes } = this.example
-    if (this.mystery) return [{ ...five, question: 'Find the note after the starting note on the keys.' }]
+    if (this.mystery) return [{ ...five, question: t => t.named.mystery }]
     if (this.reading) {
-      return [{ ...five, places: true, question: 'Find the key and the staff place of the note.' },
-        { ...five, shown: notes[1], question: 'Find the key of this note on the staff.' }]
+      return [{ ...five, places: true, question: t => t.named.find },
+        { ...five, shown: notes[1], question: t => t.named.read }]
     }
-    const names = { heading: 'Name', choices: staffPitches.map(letterOf) }
+    const names: Task['names'] = { heading: t => t.named.name, choices: staffPitches.map(letterOf).map(id => ({ id, text: t => t.note.said(id) })) }
     return notes.map((_, i) => ({
-      ...five, names, places: true,
-      question: `${notes.length < 2 ? 'The note' : i ? 'Second note' : 'First note'}: find its key, name and staff place.`,
+      ...five, names, places: true, question: t => t.named.ask[notes.length < 2 ? 'only' : i ? 'second' : 'first'],
     }))
   }
 
@@ -328,14 +328,14 @@ export class NotesLesson extends KeyLesson {
 
   protected played(answers: readonly KeyAnswer[]): Tone[] { return answers.map(({ key }, at) => ({ pitch: key!, at })) }
 
-  // The wrong parts of one answer.
-  private slips(i: number, { key, name, place }: KeyAnswer) {
+  // The wrong parts of one answer, each with the id of the note it gave.
+  private slips(i: number, { key, name, place }: KeyAnswer): Slip[] {
     const pitch = this.example.notes[i]!
     const { names, places } = this.tasks()[i]!
     return [
-      ...key === pitch ? [] : [`key ${letterOf(key!)}`],
-      ...!names || name === letterOf(pitch) ? [] : [`name ${name}`],
-      ...!places || place === pitch ? [] : [`staff place ${letterOf(place!)}`],
+      ...key === pitch ? [] : [['key', letterOf(key!)]] as const,
+      ...!names || name === letterOf(pitch) ? [] : [['name', name!]] as const,
+      ...!places || place === pitch ? [] : [['place', letterOf(place!)]] as const,
     ]
   }
 
@@ -354,16 +354,11 @@ export class NotesLesson extends KeyLesson {
     })
   }
 
-  protected explain(answers?: readonly KeyAnswer[]) {
-    const { notes } = this.example
-    const slips = notes.map((_, i) => answers ? this.slips(i, answers[i]!) : [])
-    const missed = slips.some(slip => slip.length)
-    if (this.mystery && missed) return `Your key was ${answers![0]!.key! > notes[0]! ? 'higher' : 'lower'} than the note you heard.`
-    const told = notes.map((pitch, i) => {
-      const what = this.reading ? i ? 'the note on the staff' : 'the note you heard' : notes.length < 2 ? 'the note' : i ? 'the second note' : 'the first note'
-      return missed && !slips[i]!.length ? '' : `${what} was ${letterOf(pitch)}${slips[i]!.length ? `, but you gave ${listed(slips[i]!)}` : ''}`
-    }).filter(Boolean).join(missed ? ', and ' : ' and ')
-    return `T${told.slice(1)}.`
+  protected explain(answers?: readonly KeyAnswer[]): Line {
+    const { reading, example: { notes } } = this
+    const told = notes.map((pitch, i) => ({ note: letterOf(pitch), slips: answers ? this.slips(i, answers[i]!) : [] }))
+    if (this.mystery && told[0]!.slips.length) return t => t.named.mysteryMissed(answers![0]!.key! > notes[0]!)
+    return t => t.named.explain(told, reading)
   }
 
   protected marks(answers?: readonly KeyAnswer[]): Marks {
@@ -382,10 +377,7 @@ export class NotesLesson extends KeyLesson {
           return [{ pitch, kind: 'heard' as const, column, name: letterOf(pitch) },
             ...place === undefined ? [] : [{ pitch: place, kind: 'yours' as const, column, name: letterOf(place) }]]
         }),
-        text: notes.map((pitch, i) => {
-          const place = answers?.[i]?.place
-          return `${letterOf(pitch)} is ${staffPlaces[pitch]}.${place === undefined ? '' : ` Your place: ${staffPlaces[place]}.`}`
-        }).join(' '),
+        text: t => t.named.staff(notes.map((pitch, i) => ({ note: letterOf(pitch), pitch, place: answers?.[i]?.place }))),
       },
     }
   }

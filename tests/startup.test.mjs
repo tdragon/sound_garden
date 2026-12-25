@@ -73,8 +73,8 @@ test('documented startup serves a runnable garden from a clean locked install', 
     page.on('pageerror', error => errors.push(error.message))
     const response = await page.goto(url)
     assert.equal(response.status(), 200)
-    await page.getByRole('button', { name: 'Listen', exact: true }).click()
-    await page.getByRole('button', { name: 'Wake the birds' }).waitFor()
+    await page.getByRole('button', { name: 'Слушать', exact: true }).click()
+    await page.getByRole('button', { name: 'Разбудить птиц' }).waitFor()
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

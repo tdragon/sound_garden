@@ -5,6 +5,7 @@ import { Interruption } from '../src/interruption'
 import { Mix, Mixer, partGain, parts, patterns, type ConcertGarden, type Conductor, type MixChoices, type Part } from '../src/mixer'
 import { callLength } from '../src/sounds'
 import { recording as pcm, sung } from './recordings'
+import { said } from './lesson'
 
 const names = { whistle: 'concert flute', buzz: 'concert cello', woodpecker: 'knock' } as const
 
@@ -18,11 +19,11 @@ function stage() {
   let gates: { at: number, open: Record<Part, boolean> }[] = []
   const state = { caption: '', phase: '', controls: '', next: '', shown: new Mix() }
   const garden: ConcertGarden = {
-    showConcert(text, phase, controls) { Object.assign(state, { caption: text, phase, controls, next: '' }) },
+    showConcert(text, phase, controls) { Object.assign(state, { caption: said(text), phase, controls, next: '' }) },
     parts(mix) { state.shown = mix },
     beat() {},
-    caption(text) { state.caption = text },
-    result(text, next) { Object.assign(state, { caption: text, next, phase: 'confirmed' }) },
+    caption(text) { state.caption = said(text) ?? '' },
+    result(text, next) { Object.assign(state, { caption: said(text), next: said(next), phase: 'confirmed' }) },
   }
   const conductor: Conductor = {
     play(cues) { schedule = new Schedule(timeline(cues, now, slow)) },

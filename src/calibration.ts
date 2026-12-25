@@ -1,3 +1,4 @@
+import type { Line } from './language'
 import { scoreTaps } from './scoring'
 import { beatMs, latencyChanged, type Input } from './timing'
 
@@ -85,17 +86,16 @@ export class Calibration {
   get correction() { return this.route.correction }
   get uncertain() { return this.route.uncertain }
 
-  compareOutputs() {
+  compareOutputs(): Line | undefined {
     const speakers = this.routes.get(this.input + '/speakers')
     const bluetooth = this.routes.get(this.input + '/bluetooth')
-    if (!speakers || !bluetooth) return ''
+    if (!speakers || !bluetooth) return
     if (speakers.previous !== undefined && !speakers.uncertain && bluetooth.uncertain) {
-      return 'Timing was steadier on speakers. The output may make a difference.'
+      return t => t.timing.steadier
     }
     if (speakers.uncertain && bluetooth.uncertain) {
-      return 'Timing varied on both outputs. The cause is unclear.'
+      return t => t.timing.bothVaried
     }
-    return ''
   }
 
   change(input: Input, output: Output) {

@@ -8,6 +8,12 @@
   src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2');
   font-weight: 200 1000;
 }
+@font-face {
+  font-family: Nunito;
+  src: url('@fontsource-variable/nunito/files/nunito-cyrillic-wght-normal.woff2');
+  font-weight: 200 1000;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
 :root {
   font: 800 17px/1.3 Nunito, sans-serif;
   color: #173f33;
@@ -56,6 +62,7 @@ button:not(:disabled, .nest):active { translate: 0 2px }
 :focus-visible { outline: 4px solid #5021b0; outline-offset: 4px; box-shadow: 0 0 0 5px white }
 [hidden] { display: none !important }
 button svg[viewBox="0 0 24 24"] {
+  flex-shrink: 0;
   width: 23px;
   fill: none;
   stroke: currentColor;
@@ -88,9 +95,12 @@ h1 {
   text-shadow: 0 4px 0 #27482c33;
 }
 h1 svg { width: 1.13em; background: var(--paper); border-radius: 100%; padding: 3px }
+.languages { gap: 2px; min-height: 54px; padding: 0 5px }
+.languages button { min-width: 48px; font-size: 15px }
+.languages [aria-pressed=true] { color: white; background: #315d40 }
 .master { gap: 14px }
 .master > * { min-height: 54px }
-.master > button { padding: 0 20px }
+.master > button { padding: 0 20px; white-space: nowrap }
 .volume { padding: 0 14px 0 2px }
 .volume button { font-size: 25px; line-height: 1 }
 output { width: 2.7em; text-align: center; font-variant-numeric: tabular-nums }
@@ -239,6 +249,8 @@ label::after { margin-left: 10px }
 dialog { width: min(92vw, 460px); border: 0; padding: 30px; background: var(--paper); color: inherit; border-radius: 30px }
 dialog::backdrop { background: #0e392a88 }
 dialog h2 { font: 750 30px Fraunces, serif; margin: 0 0 14px }
+/* Fraunces has no Cyrillic letters. */
+:lang(ru):is(h1, h2, #caption) { font-family: Nunito, sans-serif; font-weight: 900; letter-spacing: -.02em }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px }
 dd { margin: 0; font-weight: 600 }
 dialog button { margin: 24px auto 6px }
@@ -290,6 +302,11 @@ dialog button { margin: 24px auto 6px }
   button svg[viewBox="0 0 24 24"] { width: 19px }
   .volume { padding: 0 }
   .volume button { min-width: 44px; font-size: 21px }
+  /* The title, Map and the languages share one row, so the header keeps its two rows. */
+  header { gap: 10px 8px }
+  h1 { width: min-content; font-size: 21px }
+  .languages { min-height: 46px; padding: 0 3px }
+  .languages button { min-width: 44px; min-height: 44px }
   input[type=range] { width: max(58px, 100vw - 305px) }
   output { display: none }
   footer { width: 96%; padding-inline: 8px; gap: 8px }
@@ -479,11 +496,26 @@ dialog button { margin: 24px auto 6px }
   .at-result:not(.on-stump) .nest { top: 73% }
   .at-result:not(.on-stump) :is(#stump, #choose, .woodpecker, .beetle) { visibility: hidden }
 }
-@media (min-width: 791px) and (max-width: 920px) {
-  h1 { font-size: 23px; white-space: nowrap }
+/* The title, Map, the languages and the volume share one row. */
+@media (min-width: 791px) and (max-width: 1240px) {
+  h1 { font-size: 26px; white-space: nowrap }
+  header { gap: 8px }
+  .languages { padding: 0 3px }
+  .languages button { min-width: 44px }
+  input[type=range] { width: 74px }
+  output { display: none }
 }
-@media (max-width: 370px) {
-  h1 { font-size: 28px }
+@media (min-width: 791px) and (max-width: 1040px) {
+  h1 { font-size: 23px }
+}
+@media (min-width: 791px) and (max-width: 1000px) and (min-height: 501px) {
+  header { gap: 5px }
+  h1 { width: min-content; white-space: normal }
+  #map-open { padding: 0 11px }
+  .master { gap: 6px }
+  input[type=range] { width: 60px }
+  .master button { font-size: 15px }
+  .master > button { padding: 0 9px }
 }
 @media (max-width: 620px) {
   #cards { grid-template-columns: 1fr; gap: 5px }
@@ -714,11 +746,18 @@ figcaption:empty { display: none }
   .master > * { min-height: 46px }
   .master > button { padding: 0 10px }
   .volume { padding: 0 }
+  .languages { min-height: 46px; padding: 0 }
+  .languages button { min-width: 44px; min-height: 44px }
   output { display: none }
   input[type=range] { width: 70px }
   #guide { width: 90px; flex-shrink: 0 }
   .bubble { max-width: 100% }
   .bubble:has(#graph:not([hidden])) #verdict { margin-bottom: 3px }
+}
+/* With the languages in the row, Mute and Pause show only their icons. */
+@media (max-width: 345px), (max-width: 1040px) and (max-height: 500px) {
+  .master > button { padding: 0 11px }
+  .master > button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
 }
 @media (max-width: 660px) and (max-height: 500px) {
   h1 { font-size: 0 }
@@ -883,7 +922,8 @@ i.yours { background: #b3205f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 5
   .on-keys h1 svg { width: 32px }
   .on-keys #map-open { min-height: 46px; padding: 0 14px }
   .on-keys .master { gap: 6px }
-  .on-keys .master > * { min-height: 46px }
+  .on-keys :is(.master > *, .languages) { min-height: 46px }
+  .on-keys .languages { padding-block: 0 }
   .on-keys .master > button { padding: 0 10px }
   /* A transform would hold the two buttons inside the footer. */
   .on-keys footer { left: 0; right: 0; width: fit-content; margin-inline: auto; transform: none }
@@ -891,6 +931,8 @@ i.yours { background: #b3205f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 5
   .on-keys #timing { right: calc(1% + 52px); width: 78px }
   .on-keys #keys { right: 1% }
   .on-keys #keys span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .on-keys:lang(ru) header { margin-right: calc(1% + 156px) }
+  .on-keys:lang(ru) #timing { width: 96px }
 }
 
 /* Blend or clash and Settle the clash. */
@@ -1105,4 +1147,82 @@ i.rub { background: #b04a08; clip-path: polygon(50% 0, 62% 30%, 100% 20%, 75% 50
   .on-tune.at-result .actions { max-width: 300px }
   .on-tune.at-result :is(#harmony, #staves) { top: 234px }
   #staves { max-height: 124px }
+}
+
+/* Russian words are longer. These rules give them the room, and English keeps its own layout. */
+:is(#names, .ask, #inside) button:lang(ru) { white-space: normal; line-height: 1.1 }
+/* «соль♯» is wider than a black key of a phone. */
+.black b:lang(ru) { font-size: 11px }
+#listen:lang(ru) { min-width: 232px; justify-content: flex-start }
+#listen:lang(ru)::after { margin-left: 166px }
+@media (max-width: 790px), (max-height: 500px) {
+  .black b:lang(ru) { scale: .73 1 }
+}
+@media (max-width: 790px) {
+  #listen:lang(ru) { min-width: 174px; padding-inline: 18px }
+  #listen:lang(ru)::after { margin-left: 128px }
+  .on-keys:lang(ru) .actions { gap: 5px }
+  .on-keys:lang(ru) #again svg { display: none }
+  .on-keys:lang(ru) .actions button { padding-inline: 7px; font-size: 14px }
+  .experiment:lang(ru) { padding-block: 8px; gap: 7px }
+}
+@media (max-width: 520px) {
+  header:lang(ru) input[type=range] { width: max(58px, 100vw - 325px) }
+}
+@media (max-width: 790px) and (min-height: 501px) {
+  .bubble:lang(ru):has(#graph:not([hidden])) .actions button:is(button) { font-size: 14px; min-height: 44px; padding-inline: 8px }
+  .bubble:lang(ru):has(#graph:not([hidden])) .actions { gap: 4px; margin-top: 5px }
+  .bubble:lang(ru):has(#graph:not([hidden])) #caption { line-height: 1.15 }
+  .bubble:lang(ru):has(#graph:not([hidden])) #count { font-size: 13px; line-height: 1.2 }
+  .bubble:lang(ru):has(#graph:not([hidden])) { padding-block: 10px 6px }
+  .at-result:lang(ru) #stump { width: 110px }
+  #steps-choice #check:lang(ru) { flex-grow: 2.1; padding: 0 2px; font-size: 15px }
+  .on-tune:lang(ru):has(#staves .ask button) #staves { max-height: calc(100svh - 580px) }
+}
+@media (max-height: 500px) {
+  .bubble:lang(ru):has(#steps:not([hidden])) .actions { gap: 6px }
+  .bubble:lang(ru):has(#steps:not([hidden])) .actions button { padding-inline: 10px }
+  .bubble:lang(ru):has(#graph:not([hidden])) #count { font-size: 13px; line-height: 1.2; margin-top: 4px }
+  .bubble:lang(ru):has(#graph:not([hidden])) { padding-block: 5px }
+  .bubble:lang(ru):has(#graph:not([hidden])) #caption { margin-top: 2px; font-size: 16px; line-height: 1.15 }
+  .on-tune:lang(ru):not(.at-result) #piano { top: 166px }
+  .on-keys:lang(ru).at-result .actions { flex-wrap: wrap; justify-content: center; max-width: 340px }
+  .on-keys:lang(ru).at-result .actions button { padding-inline: 9px; font-size: 14px }
+  .on-keys:lang(ru).at-result .bubble { padding-block: 5px 6px }
+  .on-keys:lang(ru).at-result #caption { font-size: 15px; line-height: 1.15 }
+  .on-keys:lang(ru).at-result #count { font-size: 12.5px }
+}
+@media (max-width: 790px) and (max-height: 500px) {
+  .bubble:lang(ru):has(#steps:not([hidden])) { padding-inline: 10px }
+  .bubble:lang(ru):has(#steps:not([hidden])) #caption { font-size: 17px }
+  .bubble:lang(ru):has(#steps:not([hidden])) .actions { gap: 4px }
+  .bubble:lang(ru):has(#steps:not([hidden])) .actions button { padding-inline: 7px; font-size: 14px }
+  .bubble:lang(ru):has(#steps:not([hidden])) #again svg { display: none }
+  /* The caption takes the whole width, and the buttons stand under it in one row. */
+  .on-keys:lang(ru):not(.at-result) .bubble { grid-template-columns: 1fr; row-gap: 4px; padding: 6px 14px }
+  .on-keys:lang(ru):not(.at-result) #caption { grid-row: 1; font-size: 15px }
+  .on-keys:lang(ru):not(.at-result) .actions { grid-area: 2 / 1 }
+  .on-keys:lang(ru) .actions button { padding-inline: 9px; font-size: 14px }
+  .on-keys:lang(ru).at-result #caption { font-size: 14px; line-height: 1.15 }
+  .on-keys:lang(ru).at-result #count { font-size: 12.5px }
+  /* The page scrolls, so the long texts push the piano and the pictures down. */
+  .on-tune:lang(ru):not(.at-result) #harmony { top: 166px }
+  #steps-choice #check:lang(ru) { flex-grow: 1.5; padding: 0 4px; font-size: 18px }
+  #several button:lang(ru) { padding: 0 2px; font-size: 14px }
+  .at-result:lang(ru) #piano { top: 268px }
+  .on-keys:lang(ru).at-result .actions { max-width: 300px }
+  #free button:lang(ru):is(button) { min-width: 0; padding: 0 4px; font-size: 14px; line-height: 1.1; white-space: normal }
+}
+@media (max-width: 620px) and (max-height: 500px) {
+  .on-tune.at-result:lang(ru) :is(#harmony, #staves) { top: 300px }
+}
+@media (min-width: 791px) and (max-height: 500px) {
+  /* Seven buttons share one row here too. */
+  .bubble:lang(ru):has(#retry:not([hidden])) .actions button:is(button) { font-size: 13px; padding-inline: 4px }
+  .bubble:lang(ru):has(#retry:not([hidden])) .actions #retry { padding-inline: 8px }
+  .bubble:lang(ru):has(#retry:not([hidden])) .actions { gap: 4px }
+  .bubble:lang(ru):has(#retry:not([hidden])) #again svg { display: none }
+}
+@media (min-width: 791px) and (max-width: 1240px) and (min-height: 501px) {
+  .bubble:lang(ru):has(#graph:not([hidden])) { grid-template-columns: 1fr 1fr }
 }

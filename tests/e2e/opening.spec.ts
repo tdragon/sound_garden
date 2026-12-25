@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import {
   bar, birds, calibrate, caption, captionIsClear, clear, enter, open, opening, play, progress, run, space, start, starts, targetsAreClear,
-  toConcert,
+  toConcert, test,
 } from './visit'
 
 test.describe.configure({ mode: 'parallel' })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Calibration, estimate, measure } from '../src/calibration'
+import { said } from './lesson'
 
 function pass(delay: number, measured = 12, validation = 8) {
   return Array.from({ length: 24 }, (_, i) => i)
@@ -67,9 +68,9 @@ describe('calibration', () => {
     cal.change('keyboard','speakers')
     expect(cal.correction).toBeUndefined()
     expect(finish(10)).toBe(10)
-    expect(cal.compareOutputs()).toContain('steadier on speakers')
+    expect(said(cal.compareOutputs())).toContain('steadier on speakers')
     cal.suspend()
-    expect(cal.compareOutputs()).toContain('cause is unclear')
+    expect(said(cal.compareOutputs())).toContain('cause is unclear')
     cal.change('keyboard','bluetooth')
     expect(cal.correction).toBeUndefined()
     expect(finish(180)).toBeUndefined()

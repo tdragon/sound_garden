@@ -2,12 +2,30 @@ import type { Cue } from '../src/audio'
 import type { GardenAudio } from '../src/audio'
 import { Interruption } from '../src/interruption'
 import type { Graph, KeyAnswer, KeysView, Marks, Row, TuneGraph } from '../src/garden'
+import { catalogs, type Language, type Line } from '../src/language'
 import type { KeyGarden, KeyHost, KeyLesson, KeyProgress } from '../src/lessons/notes'
 import type { Host, TapGarden, TapProgress } from '../src/lessons/taps'
+import type { Tune } from '../src/lessons/songbook'
 import type { KeyTake, TuneGarden, TuneHost } from '../src/lessons/tunes'
 import type { Reviews } from '../src/review'
 import type { TuneNote } from '../src/scoring'
 import type { Note } from '../src/sounds'
+
+// The tests read every text in English unless they choose the language themselves.
+let spoken: Language = 'en'
+export const speakIn = (language: Language) => { spoken = language }
+
+export type Said<T> = T extends Line ? string : T extends ReadonlyMap<number, string> ? T : T extends object ? { [K in keyof T]: Said<T[K]> } : T
+// A value with each of its texts in the chosen language.
+export function said<T>(value: T): Said<T> {
+  const read = (part: unknown): unknown => typeof part === 'function' ? part(catalogs[spoken])
+    : Array.isArray(part) ? part.map(read)
+      : part && Object.getPrototypeOf(part) === Object.prototype ? Object.fromEntries(Object.entries(part).map(([name, inner]) => [name, read(inner)]))
+        : part
+  return read(value) as Said<T>
+}
+
+export const titleOf = ({ id }: Tune) => catalogs[spoken].tunes[id]
 
 // Runs a lesson's cues in time order on a simulated audio clock.
 export function setup(correction = 0) {
@@ -28,7 +46,7 @@ export function setup(correction = 0) {
     slow: false, more: false, phase: 'confirmed' as 'echo' | 'feedback' | 'confirmed', correction: correction as number | undefined, now: 1000,
     result: { text: '', next: '', onward: undefined as string | undefined, hop: false, count: '', timing: false },
     verdict: '',
-    graph: undefined as Graph | undefined,
+    graph: undefined as Said<Graph> | undefined,
     progress: undefined as TapProgress | undefined,
     enter: undefined as ((hits: boolean[]) => void) | undefined,
   }
@@ -40,19 +58,19 @@ export function setup(correction = 0) {
         state.graph = undefined
       }
       signs.push({ at: state.now, sign: 'listen' })
-      captions.push(text)
+      captions.push(said(text) ?? '')
     },
     sign(sign) { signs.push({ at: state.now, sign }) },
     verdict(text) { state.verdict = text },
     steps(row) { rows.push(row) },
     step(step) { markers.push({ at: state.now, step }) },
     taps(places) { marked.push({ at: state.now, places: [...places] }) },
-    graph(graph) { state.graph = graph },
+    graph(graph) { state.graph = said(graph) },
     beat() { lights.push(state.now) },
-    caption(text) { captions.push(text) },
-    result(text, next, onward, { hop = false, count = '', timing = false } = {}) {
+    caption(text) { captions.push(said(text) ?? '') },
+    result(text, next, onward, { hop = false, count = () => '', timing = false } = {}) {
       state.phase = 'confirmed'
-      state.result = { text, next, onward, hop, count, timing }
+      state.result = said({ text, next, onward, hop, count, timing })
     },
     get slow() { return state.slow },
   }
@@ -116,25 +134,25 @@ export function keysOpen<Saved extends KeyProgress>(
   reviews?: Pick<Reviews, 'completed' | 'recalled'>,
 ) {
   const state = {
-    cues: [] as Cue[], phase: '', caption: '', view: undefined as KeysView | undefined, verdict: '', slow: false, more: false,
+    cues: [] as Cue[], phase: '', caption: '', view: undefined as Said<KeysView> | undefined, verdict: '', slow: false, more: false,
     result: { text: '', next: '', count: '' }, saved: undefined as Saved | undefined, completed: 0, recalled: [] as boolean[], places: [] as string[],
-    marked: [] as Marks[],
+    marked: [] as Said<Marks>[],
   }
   const garden: KeyGarden = {
     showKeys(phase, caption, view) {
-      Object.assign(state, { phase, caption, view })
+      Object.assign(state, { phase, caption: said(caption) ?? '', view: said(view) })
       if (phase !== 'feedback') state.verdict = ''
     },
     mark(marks, message) {
-      state.view = { ...state.view!, marks }
-      if (message !== undefined) state.caption = message
-      state.marked.push(marks)
+      state.view = { ...state.view!, marks: said(marks) }
+      if (message !== undefined) state.caption = said(message)
+      state.marked.push(said(marks))
     },
-    caption(text) { state.caption = text },
+    caption(text) { state.caption = said(text) ?? '' },
     verdict(text) { state.verdict = text },
     result(text, next, _place, extras) {
       state.phase = 'confirmed'
-      state.result = { text, next, count: extras?.count ?? '' }
+      state.result = { text: said(text), next: said(next), count: said(extras?.count) ?? '' }
     },
     get slow() { return state.slow },
   }
@@ -175,32 +193,33 @@ export function tunesOpen<Saved, Lesson extends object>(
 ) {
   let phrase: { cues: Cue[], start: number, take?: KeyTake } | undefined
   const state = {
-    now: 1000, correction: correction ?? undefined, slow: false, phase: '', caption: '', captions: [] as string[], view: undefined as KeysView | undefined, verdict: '',
-    graph: undefined as TuneGraph | undefined, lit: [] as number[], here: [] as number[], saved: undefined as Saved | undefined,
+    now: 1000, correction: correction ?? undefined, slow: false, phase: '', caption: '', captions: [] as string[], view: undefined as Said<KeysView> | undefined, verdict: '',
+    graph: undefined as Said<TuneGraph> | undefined, lit: [] as number[], here: [] as number[], saved: undefined as Saved | undefined,
     result: { text: '', next: '', onward: undefined as string | undefined, count: '', timing: false },
     places: [] as string[], completed: 0, recalled: [] as boolean[],
   }
-  const say = (text: string) => {
+  const say = (line?: Line) => {
+    const text = said(line) ?? ''
     state.caption = text
     state.captions.push(text)
   }
   const garden: TuneGarden = {
     showKeys(phase, message, view) {
-      Object.assign(state, { phase, view })
+      Object.assign(state, { phase, view: said(view) })
       if (phase !== 'feedback') state.verdict = ''
       say(message)
     },
     caption: say,
     verdict(text) { state.verdict = text },
-    score(graph) { state.graph = graph },
+    score(graph) { state.graph = said(graph) },
     light(pitch) { if (pitch) state.lit.push(pitch) },
     here(at) { if (at !== undefined) state.here.push(at) },
-    boxes(boxes) { state.view = { ...state.view!, boxes } },
+    boxes(boxes) { state.view = { ...state.view!, boxes: said(boxes) } },
     beat() {},
-    result(text, next, onward, { count = '', timing = false } = {}) {
+    result(text, next, onward, { count = () => '', timing = false } = {}) {
       state.phase = 'confirmed'
       say(text)
-      state.result = { text, next, onward, count, timing }
+      state.result = said({ text, next, onward, count, timing })
     },
     get slow() { return state.slow },
   }

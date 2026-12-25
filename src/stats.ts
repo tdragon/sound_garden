@@ -1,4 +1,4 @@
-import { label } from './map'
+import { sentences, type Line, type Texts } from './language'
 import type { Saved, Store } from './progress'
 import { blendStages, chordStages, dateAfter, keyStages, pitchStages, tuneStages, type Stage } from './review'
 import type { Voice } from './sounds'
@@ -32,11 +32,10 @@ export const slipShare = .3
 // Without such a slip a game is weak when fewer of its answers are right.
 export const rightShare = .7
 export const mostWeak = 3
-export const notEnough = 'Not enough rounds yet'
 
-const skills: readonly (readonly [string, readonly Game[]])[] = [
-  ['Voices', ['Stage 1']], ['Beat and rhythm', ['Stage 2', 'Stage 3']], ['Pitch', pitchStages], ['Notes and intervals', keyStages],
-  ['Blend', blendStages], ['Scales and chords', chordStages], ['Tunes', [...tuneStages, 'Songbook', 'Add the chords', 'Lead the band']],
+const skills: readonly (readonly [keyof Texts['results']['skills'], readonly Game[]])[] = [
+  ['voices', ['Stage 1']], ['beat', ['Stage 2', 'Stage 3']], ['pitch', pitchStages], ['notes', keyStages],
+  ['blend', blendStages], ['chords', chordStages], ['tunes', [...tuneStages, 'Songbook', 'Add the chords', 'Lead the band']],
 ]
 const games = skills.flatMap(([, games]) => games)
 
@@ -54,66 +53,62 @@ export type Gap = 'neighbours' | 'third' | 'wider'
 // How far apart two notes are, in semitones.
 export const gapOf = (a: number, b: number): Gap => Math.abs(a - b) < 3 ? 'neighbours' : Math.abs(a - b) < 5 ? 'third' : 'wider'
 
-// One kind of slip: when it was possible, how it is saved and its sentence.
+// One kind of slip: when it was possible, how it is saved and its sentence. The saved words are ids and are never shown.
 interface Pattern {
   possible(asked: readonly string[]): boolean
   slips: readonly string[]
-  text(misses: number, all: number): string
+  text(misses: number, all: number): Line
 }
-const slip = (kind: string, says: string, rounds: string, needs?: string): Pattern => ({
+type Said = (t: Texts['results']) => string
+const slip = (kind: string, says: Said, rounds: Said, needs?: string): Pattern => ({
   possible: asked => needs === undefined || asked.includes(needs), slips: [kind],
-  text: (misses, all) => `You often ${says}: in ${misses} of your latest ${all} ${rounds}.`,
+  text: (misses, all) => ({ results: t }) => t.often(says(t), misses, all, rounds(t)),
 })
 // Two things mixed up, in either direction. A round of Find the bird holds both voices, and only then could they be mixed up.
-const mixed = (a: string, b: string, named: string, both = false): Pattern => ({
+const mixed = (a: string, b: string, named: Said, both = false): Pattern => ({
   possible: asked => both ? asked.includes(a) && asked.includes(b) : asked.includes(a) || asked.includes(b), slips: [mixUp(a, b), mixUp(b, a)],
-  text: (misses, all) => `You mix up ${named}: ${misses} of ${all}.`,
+  text: (misses, all) => ({ results: t }) => t.mixUp(named(t), misses, all),
 })
 const pairs = <T>(all: readonly T[]) => all.flatMap((a, i) => all.slice(i + 1).map(b => [a, b] as const))
 
 const voices = [['flute', 'trumpet'], ['flute', 'violin'], ['violin', 'trumpet'], ['flute', 'clarinet']] as const satisfies readonly (readonly [Voice, Voice])[]
-const taps = (rounds: string, step: string) => [
-  slip('early', 'tap early', rounds), slip('late', 'tap late', rounds), slip('missed', `miss a ${step}`, rounds), slip('extra', 'add an extra tap', rounds),
+const taps = (game: Game, step: 'missedStep' | 'missedKnock') => [
+  slip('early', t => t.slips.early, t => t.rounds(game)), slip('late', t => t.slips.late, t => t.rounds(game)),
+  slip('missed', t => t.slips[step], t => t.rounds(game)), slip('extra', t => t.slips.extraTap, t => t.rounds(game)),
 ]
-const gaps: Record<Gap, string> = { neighbours: 'neighbouring notes', third: 'notes a third apart', wider: 'notes that are far apart' }
-const distant = (says: string, game: Game) => Object.entries(gaps).map(([gap, notes]) => slip(gap, `${says} two ${notes}`, `rounds of ${game} with this distance`, gap))
-const leap = (a: string, b: string) => {
-  const [[one, size], [two, other]] = [a.split(' '), b.split(' ')] as [[string, string], [string, string]]
-  return mixed(a, b, size === other ? `a ${one} and a ${two} ${size}` : `a ${a} and a ${b}`)
-}
-const chordName = (step: string) => step === '1' ? 'Home' : step
+const distant = (says: 'mixGap' | 'swapGap', game: Game) => (['neighbours', 'third', 'wider'] as const).map(gap => slip(gap, t => t[says][gap], t => t.distance(game), gap))
 const played = (game: Game) => [
-  slip('wrong', 'play a wrong note', `takes of ${game}`), slip('missed', 'leave out a note', `takes of ${game}`), slip('extra', 'add an extra note', `takes of ${game}`),
-  slip('early', 'start a note too early', `takes of ${game} with timing`, 'timed'), slip('late', 'start a note too late', `takes of ${game} with timing`, 'timed'),
+  slip('wrong', t => t.slips.wrongNote, t => t.takes(game)), slip('missed', t => t.slips.leftOut, t => t.takes(game)), slip('extra', t => t.slips.extraNote, t => t.takes(game)),
+  slip('early', t => t.slips.earlyNote, t => t.timedTakes(game), 'timed'), slip('late', t => t.slips.lateNote, t => t.timedTakes(game), 'timed'),
 ]
 
 export const patterns: Record<Game, readonly Pattern[]> = {
-  'Stage 1': [slip('window', 'pick the wrong window', 'rounds of Find the bird with two windows', 'window'),
-    ...voices.map(([a, b]) => mixed(a, b, `a ${a} and a ${b}`, true))],
-  'Stage 2': taps('rounds of Keep the beat', 'step'),
-  'Stage 3': taps('rounds of Echo the rhythm', 'knock'),
-  'Higher or lower': distant('mix up', 'Higher or lower'),
-  'Order the notes': distant('swap', 'Order the notes'),
-  'Follow the tune': [mixed('up', 'down', 'a move up and a move down'), mixed('up', 'same', 'a move up and a repeated note'), mixed('down', 'same', 'a move down and a repeated note')],
-  'Named notes': [['key', 'key'], ['name', 'name'], ['place', 'staff place']].map(([kind, name]) => slip(kind!, `pick a wrong ${name}`, 'notes of Named notes', kind)),
-  Intervals: [...pairs(['major second', 'major third', 'minor third', 'perfect fifth']).map(([a, b]) => leap(a, b)),
-    slip('key', 'pick a wrong second key', 'rounds of Intervals')],
-  'Blend or clash': [mixed('blend', 'clash', 'a blend and a clash')],
-  'Settle the clash': ['minor second', 'major second', 'tritone', 'major seventh'].map(size =>
-    slip(size, `leave a clash of a ${size}`, 'rounds of Settle the clash', size)),
-  Scales: [mixed('major', 'minor', 'a major and a minor scale'),
-    ...[2, 3, 4, 5, 6, 7, 8].map(step => slip(`step ${step}`, `play a wrong step ${step}`, 'rounds of Scales with this step', `step ${step}`))],
-  'Major or minor': [mixed('major', 'minor', 'a major and a minor chord')],
-  'Build the chord': ['middle note', 'top note'].map(note => slip(note, `miss the ${note}`, 'rounds of Build the chord', note)),
-  'Chord changes': pairs(['1', '4', '5']).map(([a, b]) => mixed(a, b, `the chords ${chordName(a)} and ${chordName(b)}`)),
-  'Tune by ear': [...played('Tune by ear'), ...['early', 'late'].map(when =>
-    slip(`end ${when}`, `let go of the last note too ${when}`, 'takes of Tune by ear with timing', 'timed'))],
+  'Stage 1': [slip('window', t => t.slips.window, t => t.windows, 'window'),
+    ...voices.map(([a, b]) => mixed(a, b, t => t.voices(a, b), true))],
+  'Stage 2': taps('Stage 2', 'missedStep'),
+  'Stage 3': taps('Stage 3', 'missedKnock'),
+  'Higher or lower': distant('mixGap', 'Higher or lower'),
+  'Order the notes': distant('swapGap', 'Order the notes'),
+  'Follow the tune': [mixed('up', 'down', t => t.upDown), mixed('up', 'same', t => t.upSame), mixed('down', 'same', t => t.downSame)],
+  'Named notes': (['key', 'name', 'place'] as const).map(kind => slip(kind, t => t.slips[kind], t => t.noteRounds, kind)),
+  Intervals: [...pairs(['major second', 'major third', 'minor third', 'perfect fifth'] as const).map(([a, b]) => mixed(a, b, t => t.leaps(a, b))),
+    slip('key', t => t.slips.secondKey, t => t.rounds('Intervals'))],
+  'Blend or clash': [mixed('blend', 'clash', t => t.effects)],
+  'Settle the clash': (['minor second', 'major second', 'tritone', 'major seventh'] as const).map(size =>
+    slip(size, t => t.leftClash(size), t => t.rounds('Settle the clash'), size)),
+  Scales: [mixed('major', 'minor', t => t.scales),
+    ...[2, 3, 4, 5, 6, 7, 8].map(step => slip(`step ${step}`, t => t.wrongStep(step), t => t.scaleStep, `step ${step}`))],
+  'Major or minor': [mixed('major', 'minor', t => t.triads)],
+  'Build the chord': (['middle', 'top'] as const).map(note => slip(`${note} note`, t => t.slips[note], t => t.rounds('Build the chord'), `${note} note`)),
+  'Chord changes': pairs(['1', '4', '5']).map(([a, b]) => mixed(a, b, t => t.chords(a, b))),
+  'Tune by ear': [...played('Tune by ear'), slip('end early', t => t.slips.endEarly, t => t.timedTakes('Tune by ear'), 'timed'),
+    slip('end late', t => t.slips.endLate, t => t.timedTakes('Tune by ear'), 'timed')],
   Songbook: played('Songbook'),
-  'Add the chords': ['1', '4', '5'].map(step => slip(step, `choose the chord ${chordName(step)} where it does not fit`, 'rounds of Add the chords', step)),
+  'Add the chords': ['1', '4', '5'].map(step => slip(step, t => t.misplaced(step), t => t.rounds('Add the chords'), step)),
   'Lead the band': played('Lead the band'),
 }
 
-export interface Weak { game: Game, misses: number, of: number, text: string }
+export interface Weak { game: Game, misses: number, of: number, text: Line }
 
 const alone = (saved: SavedStats, game: Game) => saved[game]?.alone.answers ?? []
 const rightIn = (answers: readonly Answer[]) => answers.filter(({ right }) => right).length
@@ -129,18 +124,15 @@ export function weakAreas(saved: SavedStats): Weak[] {
     }).sort(worst)
     if (slips.length) return [slips[0]!]
     const [right, of] = [rightIn(answers), answers.length]
-    return of >= enough && right / of < rightShare ? [{ game, misses: of - right, of, text: `${right} of your latest ${of} answers in ${label(game)} ${right === 1 ? 'was' : 'were'} right.` }] : []
+    return of >= enough && right / of < rightShare ? [{ game, misses: of - right, of, text: t => t.results.fewRight(right, of, game) }] : []
   }).sort(worst).slice(0, mostWeak)
 }
 
-const date = (day: string) => {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number]
-  return new Date(year, month - 1, date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-}
 // Numbers that are too small to say something are marked.
-const counted = (answers: number, text: string) => `${answers ? text : '0 answers without help.'}${answers < enough ? ` ${notEnough}.` : ''}`
+const counted = (answers: number, text: Line) => sentences(answers ? text : t => t.results.none, answers < enough && notEnough)
+const notEnough: Line = t => `${t.results.notEnough}.`
 
-function gameLines(saved: SavedStats, game: Game) {
+function gameLines(saved: SavedStats, game: Game): Line[] {
   const answers = alone(saved, game)
   const [now, before] = [answers.slice(-latest), answers.slice(-2 * latest, -latest)]
   const helped = saved[game]?.helped
@@ -148,9 +140,9 @@ function gameLines(saved: SavedStats, game: Game) {
   const day = [answers, helped?.answers ?? []].flatMap(group => group.at(-1)?.day ?? []).sort().at(-1)
   const all = helped ? helped.older.all + helped.answers.length : 0
   return [
-    counted(now.length, `${rightIn(now)} of the latest ${now.length} right.${before.length >= enough ? ` ${rightIn(before)} of the ${before.length} before them.` : ''}`),
-    ...day ? [`Latest answer: ${date(day)}.`] : [],
-    ...all ? [`With help: ${helped!.older.right + rightIn(helped!.answers)} of ${all} right.`] : [],
+    counted(now.length, sentences(t => t.results.latest(rightIn(now), now.length), before.length >= enough && (t => t.results.before(rightIn(before), before.length)))),
+    ...day ? [(t => t.results.day(...day.split('-').map(Number) as [number, number, number])) as Line] : [],
+    ...all ? [(t => t.results.helped(helped!.older.right + rightIn(helped!.answers), all)) as Line] : [],
   ]
 }
 
@@ -159,12 +151,12 @@ export function resultsOf(saved: SavedStats) {
   const weak = weakAreas(saved)
   return {
     weak,
-    note: weak.length ? undefined : games.some(game => alone(saved, game).length >= enough) ? 'No weak area stands out.' : `${notEnough}.`,
+    note: weak.length ? undefined : games.some(game => alone(saved, game).length >= enough) ? ((t: Texts) => t.results.noWeak) : notEnough,
     skills: skills.map(([name, games]) => {
       const answers = games.flatMap(game => alone(saved, game).slice(-latest))
       return {
-        name, text: counted(answers.length, `${rightIn(answers)} of ${answers.length} right without help.`),
-        games: games.map(game => ({ name: label(game), lines: gameLines(saved, game) })),
+        name: (t: Texts) => t.results.skills[name], text: counted(answers.length, t => t.results.skill(rightIn(answers), answers.length)),
+        games: games.map(game => ({ game, lines: gameLines(saved, game) })),
       }
     }),
   }

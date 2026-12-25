@@ -1,12 +1,14 @@
 import { keyGain, type Cue } from '../audio'
 import { beat } from '../calibration'
 import { softSteps } from '../comparison'
+import type { TuneControls } from '../garden'
 import type { Interruption } from '../interruption'
+import { sentences, type Line } from '../language'
 import { patterns } from '../mixer'
 import type { TuneNote } from '../scoring'
 import type { Note } from '../sounds'
-import { boxesOf, learned, placedPhrases, tuneCard, tunes, wholeTune, type Box, type SongbookProgress, type Tune, type TuneId } from './songbook'
-import { bassGain, better, knockGain, notesOnly, TakeLesson, type Judged, type Outcome, type Piece, type TuneGarden, type TuneHost } from './tunes'
+import { boxesOf, learned, placedPhrases, told, tuneCard, tunes, wholeTune, type Box, type SongbookProgress, type Tune, type TuneId } from './songbook'
+import { bassGain, better, knockGain, TakeLesson, type Judged, type Outcome, type Piece, type TuneGarden, type TuneHost } from './tunes'
 
 // The chords in every box of a tune, by step.
 export type Chords = readonly number[]
@@ -59,7 +61,11 @@ export class HarmonyLesson {
 
   get saved() { return this.progress }
   get done() { return Object.values(this.progress).filter(({ done }) => done).length }
-  get card() { return tuneCard(this.done, 'tunes with chords') }
+  get card() { return this.counted }
+  private get counted(): Line {
+    const { done } = this
+    return t => t.harmony.done(done, tunes.length)
+  }
   private get known() { return tunes.filter(tune => learned(tune, this.songbook())) }
 
   stage() { this.contents() }
@@ -71,11 +77,11 @@ export class HarmonyLesson {
     this.host.stop()
     this.interruption.phrase(() => this.contents())
     garden.score()
-    garden.showKeys('question', 'Pick a tune.', { low: 60, tune: {}, songs: known.map(({ id, title }) => {
+    garden.showKeys('question', t => t.songbook.pick, { low: 60, tune: {}, songs: known.map(({ id }) => {
       const done = !!this.progress[id]?.done
-      return { title, done, lines: [`Chords: ${done ? 'yes' : 'not yet'}`] }
+      return { title: t => t.tunes[id], done, lines: [told('chords', done)] }
     }) })
-    if (!known.length) garden.result('Learn a tune in the Songbook first. Then you can add its chords here.', 'Songbook')
+    if (!known.length) garden.result(t => t.harmony.learnFirst, t => t.names.Songbook)
   }
 
   pick(which: number) { this.start(this.known[which]!) }
@@ -100,10 +106,10 @@ export class HarmonyLesson {
   private fits(box: number) { return this.boxes[box]!.accepted.includes(this.chosen[box]!) }
   private get interval() { return beat * (this.garden.slow ? 2 : 1) }
 
-  private view(tune: object) {
+  private view(tune: TuneControls) {
     const { chosen, boxes, fixed, checked } = this
     return { low: 60, tune, boxes: {
-      title: this.tune!.title, perBar: 4 / this.tune!.box,
+      id: this.tune!.id, perBar: 4 / this.tune!.box,
       chosen: [...chosen], fixed: [...fixed], ...checked && { marks: boxes.map(({ accepted }, i) => ({ fits: this.fits(i), accepted })) },
     } }
   }
@@ -117,7 +123,7 @@ export class HarmonyLesson {
     const at = lead.length * interval
     const own = ownChords(tune!)
     this.interruption.phrase(() => checked ? this.show() : this.play(true))
-    if (!checked) garden.showKeys('playing', this.guided ? 'Listen with me: chords that fit.' : `${tune!.title}: choose a chord for each box.`, this.view({ help: true, list: true }))
+    if (!checked) garden.showKeys('playing', this.guided ? t => t.harmony.withMe : t => t.harmony.choose(t.tunes[tune!.id]), this.view({ help: true, list: true }))
     const { notes, beats } = wholeTune(tune!)
     host.play([...lead, ...notes.map(({ pitch, at: place, length }): Cue =>
       ({ at: at + place * interval, sound: { voice: 'flute', pitch }, gain: keyGain, sustain: length * interval })),
@@ -134,7 +140,7 @@ export class HarmonyLesson {
     this.garden.here()
     if (this.checked) return this.interruption.complete()
     this.interruption.phrase(() => this.rest())
-    this.garden.showKeys('question', this.chosen.includes(undefined) ? 'Fill the empty boxes. Again plays the tune with your chords.' : 'Every box is full. Press Check, or change a chord.',
+    this.garden.showKeys('question', this.chosen.includes(undefined) ? t => t.harmony.fill : t => t.harmony.full,
       this.view({ help: true, list: true }))
   }
 
@@ -187,11 +193,13 @@ export class HarmonyLesson {
     const { garden, helped, easier } = this
     const wrong = this.boxes.filter((_, i) => !this.fits(i)).length
     this.guided = false
-    garden.showKeys('feedback', '', this.view({ again: true, retry: true, list: true }))
+    // The main button of a finished tune leads to the list, so the list needs no button of its own.
+    const finished = !wrong && !helped && !easier
+    garden.showKeys('feedback', undefined, this.view({ again: true, retry: true, list: !finished }))
     garden.verdict(wrong ? 'Not quite' : 'Right')
-    garden.result(!wrong ? 'Every box fits.' : `${wrong === 1 ? 'One box does' : `${wrong} boxes do`} not fit. Each one names the chords that do.`,
-      wrong ? 'Easier retry' : helped || easier ? 'Try without help' : 'All tunes', 'Lead the band',
-      { count: `${helped ? 'Practice: this does not count. ' : ''}${this.done} of ${tunes.length} tunes with chords.` })
+    const { counted } = this
+    garden.result(!wrong ? t => t.harmony.fits : t => t.harmony.wrong(wrong), wrong ? t => t.next.easier : finished ? t => t.next.allTunes : t => t.next.alone, 'Lead the band',
+      { count: sentences(helped && (t => t.harmony.practice), t => `${counted(t)}.`) })
     this.play()
   }
 
@@ -221,7 +229,11 @@ export class BandLesson extends TakeLesson {
 
   get saved() { return this.progress }
   get done() { return Object.keys(this.progress).length }
-  get card() { return tuneCard(this.done, 'tunes with the band', Object.values(this.progress)) }
+  get card() { return tuneCard(this.counted, Object.values(this.progress)) }
+  private get counted(): Line {
+    const { done } = this
+    return t => t.band.done(done, tunes.length)
+  }
 
   stage(count = false) {
     if (count && this.busy) return this.begin()
@@ -237,9 +249,9 @@ export class BandLesson extends TakeLesson {
     this.host.stop()
     this.interruption.phrase(() => this.contents())
     this.garden.score()
-    this.garden.showKeys('question', 'Pick a tune.', { low: 60, tune: {}, songs: tunes.map(({ id, title }) => {
+    this.garden.showKeys('question', t => t.songbook.pick, { low: 60, tune: {}, songs: tunes.map(({ id }) => {
       const judged = this.progress[id]
-      return { title, done: !!judged, lines: [`Band: ${!judged ? 'not yet' : judged === 'notes' ? `yes, ${notesOnly}` : 'yes'}`] }
+      return { title: t => t.tunes[id], done: !!judged, lines: [told('band', judged)] }
     }) })
   }
 
@@ -258,9 +270,15 @@ export class BandLesson extends TakeLesson {
     } satisfies Piece : { ...whole, backing: interval => bandCues(tune, chords, interval) })
   }
 
-  protected get opening() { return `Listen to ${this.easier === undefined ? this.tune!.title : `phrase ${this.easier + 1}`} with the band.` }
+  protected get opening(): Line {
+    const { easier } = this
+    const { id } = this.tune!
+    return easier === undefined ? t => t.band.listen(t.tunes[id]) : t => t.band.listenPhrase(easier + 1)
+  }
   protected override get extraNotes(): readonly Note[] { return [1, 4, 5].map(step => ({ voice: 'cello', pitch: bassNote(this.tune!.home, step) })) }
-  protected override get controls() { return { replay: 'Replay' as const, retry: this.easier === undefined, list: true } }
+  // The main button of the result leads to the list, so the list needs no button of its own.
+  private get finished() { return this.outcome!.right && this.easier === undefined }
+  protected override get controls(): TuneControls { return { replay: t => t.garden.replay, retry: this.easier === undefined, list: !this.finished } }
 
   protected record(outcome: Outcome) {
     const { right, alone, timed } = outcome
@@ -285,7 +303,7 @@ export class BandLesson extends TakeLesson {
     const { interval } = this
     this.replaying = true
     this.interruption.phrase(() => this.compare())
-    this.showOutcome('Your performance.', { replay: 'Stop' })
+    this.showOutcome(t => t.band.performance, { replay: t => t.takes.stop })
     // Room for a first note that came early.
     const cues = [...this.steps(interval), ...this.backing(interval), ...this.sing(played, interval)]
     const end = Math.max(this.piece.beats, ...played.map(({ at, length }) => at + length))
@@ -303,8 +321,9 @@ export class BandLesson extends TakeLesson {
     this.rest()
     this.replaying = false
     const { easier, outcome } = this
-    const next = !outcome!.right ? easier === undefined ? 'Easier retry' : 'Try again' : easier === undefined ? 'All tunes' : 'Whole tune'
+    const next: Line = !outcome!.right ? easier === undefined ? t => t.next.easier : t => t.next.tryAgain : easier === undefined ? t => t.next.allTunes : t => t.next.wholeTune
+    const { counted } = this
     this.conclude(this.explain(), next, 'Mix',
-      `${!outcome!.alone || easier !== undefined ? 'Practice: this take does not count. ' : ''}${this.done} of ${tunes.length} tunes with the band.`)
+      sentences((!outcome!.alone || easier !== undefined) && (t => t.common.practiceTake), t => `${counted(t)}.`))
   }
 }

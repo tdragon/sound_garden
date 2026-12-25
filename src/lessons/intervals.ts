@@ -1,13 +1,14 @@
 import type { KeyAnswer, Marks } from '../garden'
 import type { Interruption } from '../interruption'
 import { namesOf } from '../keyboard'
+import { sentences, type Line } from '../language'
 import type { Exercise } from '../review'
 import { callLength } from '../sounds'
 import { mixUp } from '../stats'
 import { beat } from '../calibration'
 import { Assessment, type Trial } from './assessment'
 import { distances, easierLeap, firstLeap, freshLeap, leapNames, leapOf, leapParts, qualityOf, reviewLeap, scales, type Distance, type KeyExample, type Leap, type Quality } from './examples'
-import { KeyLesson, listed, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
+import { KeyLesson, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
 export interface LeapProgress extends KeyProgress {
   // The answers of part 2. Those of part 1 stay in `trials`.
@@ -25,7 +26,7 @@ const alphabet = [...'CDEFGAB']
 const naturals = [0, 2, 4, 5, 7, 9, 11]
 const signs: Record<string, string> = { [-1]: '♭', 0: '', 1: '♯' }
 
-// The names of both notes that fit the leap, with as few sharps and flats as possible. Flats win a tie.
+// The ids of both notes that fit the leap, with as few sharps and flats as possible. Flats win a tie.
 export function spell(first: number, leap: Distance): readonly [string, string] {
   const pairs = [...namesOf(first)].reverse().flatMap(root => {
     const letter = alphabet.indexOf(root[0]!) + letterSteps[leap]
@@ -79,7 +80,7 @@ export function compare(notes: readonly number[], mine: readonly number[]) {
     const [one, two] = [(notes.includes(pitch) ? heard : yours)(pitch), (mine.includes(pitch) ? yours : heard)(pitch)]
     return [pitch, one === two ? one : namesOf(pitch).join(' ')]
   }))
-  const respelled = heard(first) === yours(first) ? '' : ` ${other === 'major' ? 'Major' : 'Minor'} is written ${listed(mine.map(yours))}.`
+  const respelled: Line | undefined = heard(first) === yours(first) ? undefined : t => t.chords.written(other, mine.map(yours))
   return { names, yours, respelled }
 }
 
@@ -107,11 +108,15 @@ export class IntervalsLesson extends KeyLesson {
 
   private get part() { return this.parts[0].mastered ? 1 : 0 }
   protected get assessment() { return this.parts[this.part] }
-  override get card() { return this.count.mastered ? super.card : `Part ${this.part + 1}: ${super.card}` }
+  override get card(): Line {
+    const [card, part] = [super.card, this.part + 1]
+    return this.count.mastered ? card : t => `${t.intervals.part(part)}: ${card(t)}`
+  }
 
   protected override get summary() {
-    if (this.opened) return `Part 1 is done: at least ${leapParts[0].required} of ${leapParts[0].size} right in one set. Part 2 is open.`
-    return this.count.mastered ? super.summary : `Part ${this.part + 1}. ${super.summary}`
+    if (this.opened) return (t => t.intervals.second(leapParts[0].required, leapParts[0].size)) as Line
+    const part = this.part + 1
+    return this.count.mastered ? super.summary : sentences(t => `${t.intervals.part(part)}.`, super.summary)
   }
 
   protected publish() {
@@ -155,18 +160,18 @@ export class IntervalsLesson extends KeyLesson {
     return easierLeap(this.asked, this.used)
   }
 
-  protected override get opening() {
-    return this.kind === 'easier' ? 'Two leaps, one after the other.' : 'One leap up.'
+  protected override get opening(): Line {
+    return this.kind === 'easier' ? t => t.intervals.twoLeaps : t => t.intervals.oneLeap
   }
 
   protected tasks(): Task[] {
-    const [first] = this.example.notes
+    const { asked, example: { notes: [first] } } = this
     const task = { low: first! < 72 ? 60 : 72, given: first }
     if (this.kind === 'easier') {
-      return [{ ...task, active: [], names: { heading: 'Your answer', choices: orders }, question: `Which leap was the ${this.asked}, the first or the second?` }]
+      return [{ ...task, active: [], names: { heading: t => t.keys.answer, choices: orders.map(id => ({ id, text: t => t.orders[id] })) }, question: t => t.intervals.which(asked) }]
     }
-    if (this.kind === 'first') return [{ ...task, question: 'The first key is marked. Find the second one.' }]
-    return [{ ...task, names: { heading: 'The leap', choices: this.met }, question: 'Find the second key, then name the leap.' }]
+    if (this.kind === 'first') return [{ ...task, question: t => t.intervals.find }]
+    return [{ ...task, names: { heading: t => t.intervals.name, choices: this.met.map(id => ({ id, text: t => t.distances[id] })) }, question: t => t.intervals.findAndName }]
   }
 
   private leap([first, second]: readonly number[], from = 0): Tone[] {
@@ -188,12 +193,12 @@ export class IntervalsLesson extends KeyLesson {
   }
 
   // The wrong parts of an answer to a leap.
-  private slips({ key, name }: KeyAnswer) {
+  private slips({ key, name }: KeyAnswer): { key?: string, name?: Leap } {
     const { notes } = this.example
-    return [
-      ...key === notes[1] ? [] : [`your key was ${namesOf(key!).join(' or ')}`],
-      ...this.kind === 'first' || name === leapOf(notes) ? [] : [`your name was ${name}`],
-    ]
+    return {
+      ...key !== notes[1] && { key: namesOf(key!).join(' ') },
+      ...this.kind !== 'first' && name !== leapOf(notes) && { name: name as Leap },
+    }
   }
 
   // The first rounds do not ask for the name.
@@ -205,23 +210,23 @@ export class IntervalsLesson extends KeyLesson {
   }
 
   protected judge([answer]: readonly KeyAnswer[]) {
-    return [!!answer && (this.kind === 'easier' ? this.chosen(answer) === this.place : !this.slips(answer).length)]
+    return [!!answer && (this.kind === 'easier' ? this.chosen(answer) === this.place : !Object.keys(this.slips(answer)).length)]
   }
 
-  protected explain(answers?: readonly KeyAnswer[]) {
+  protected explain(answers?: readonly KeyAnswer[]): Line {
     const answer = answers?.[0]
     if (this.kind === 'easier') {
-      const right = orders[this.place]
-      return !answer || this.judge([answer])[0] ? `The ${right} leap was the ${this.asked}.` :
-        `You chose the ${answer.name} leap, but the ${right} one was the ${this.asked}.`
+      const { asked, place } = this
+      const chosen = answer ? this.chosen(answer) as 0 | 1 : place
+      return chosen === place ? t => t.intervals.easier(place, asked) : t => t.intervals.easierWrong(chosen, place, asked)
     }
     const { notes } = this.example
-    const slips = answer ? this.slips(answer) : []
+    const slips = answer ? this.slips(answer) : {}
     // The name of a new leap comes after its copy.
-    if (this.kind === 'first' && slips.length) return `Your key was ${answer!.key! > notes[1]! ? 'higher' : 'lower'} than the second note you heard.`
+    if (this.kind === 'first' && slips.key) return t => t.intervals.firstMissed(answer!.key! > notes[1]!)
     const leap = leapOf(notes)
     const [first, second] = spell(notes[0]!, leap)
-    return `${first} up to ${second} is a ${leap}${slips.length ? `, but ${listed(slips)}` : ''}.`
+    return t => t.intervals.explain(first, second, leap, slips)
   }
 
   protected marks(answers?: readonly KeyAnswer[]): Marks {

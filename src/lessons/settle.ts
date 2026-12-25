@@ -1,12 +1,13 @@
 import type { KeyAnswer, Marks } from '../garden'
 import type { Interruption } from '../interruption'
 import { namesOf } from '../keyboard'
+import { sentences, type Line } from '../language'
 import type { Exercise } from '../review'
 import { Assessment } from './assessment'
 import { closest, distanceOf, easierSettle, effectOf, exampleSettle, freshSettle, reviewSettle, settling, type KeyExample } from './examples'
 import { apart, KeyLesson, together, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
-const named = (pitch: number) => namesOf(pitch).join(' or ')
+const named = (pitch: number) => namesOf(pitch).join(' ')
 const everyKey = Array.from({ length: 13 }, (_, i) => 60 + i)
 
 export class SettleLesson extends KeyLesson {
@@ -32,31 +33,31 @@ export class SettleLesson extends KeyLesson {
   private get right() { return this.kind === 'easier' ? [this.example.notes[2]!] : settling(this.stays) }
   override get beside() { return this.stays }
 
-  protected override get opening() { return this.kind === 'easier' ? 'The same clash, with three keys to try.' : 'A new clash.' }
+  protected override get opening(): Line { return this.kind === 'easier' ? t => t.settle.same : t => t.settle.fresh }
 
   protected tasks(): Task[] {
     const { stays, moves, example: { notes } } = this
     return [{
-      low: 60, roles: { stays, moves }, confirm: 'Choose',
+      low: 60, roles: { stays, moves }, confirm: t => t.page.choose,
       active: this.kind === 'easier' ? notes.slice(2) : everyKey.filter(key => key !== stays),
-      question: 'Try other keys in place of the moving note, until the pair sounds calm.',
+      question: t => t.settle.ask,
     }]
   }
 
   protected override lead(): Tone[] {
     const [stays, moves, calm] = exampleSettle(this.example.notes)
-    return [...together(stays, moves, 0, 'First an example: a clash…'), ...together(stays, calm, 1, '…moves to a calm pair.')]
+    return [...together(stays, moves, 0, t => t.settle.exampleClash), ...together(stays, calm, 1, t => t.settle.exampleCalm)]
   }
 
   protected heard(after: boolean): Tone[] {
     const { stays, moves, guided } = this
-    const clash = together(stays, moves, 0, after ? 'The clash.' : undefined)
-    return guided ? [...clash, ...together(stays, closest(this.right, moves), 2, after ? 'The closest key that settles it.' : undefined)] : clash
+    const clash = together(stays, moves, 0, after ? t => t.settle.clash : undefined)
+    return guided ? [...clash, ...together(stays, closest(this.right, moves), 2, after ? t => t.settle.closest : undefined)] : clash
   }
 
   // An open key is neither right nor wrong, so the round goes on.
   override confirm(answer: KeyAnswer) {
-    if (effectOf(this.stays, answer.key!) === 'open') this.ask('This key is open: some people hear a blend, others a clash. Choose another one.')
+    if (effectOf(this.stays, answer.key!) === 'open') this.ask(t => t.settle.open)
     else super.confirm(answer)
   }
 
@@ -73,19 +74,19 @@ export class SettleLesson extends KeyLesson {
   protected played([answer]: readonly KeyAnswer[]): Tone[] {
     const { stays, moves, right } = this
     const key = answer!.key!
-    return [...together(stays, key, 0, 'Your pair.'), ...apart(stays, key, 1),
-      ...right.includes(key) ? [] : together(stays, closest(right, key), 4, 'The closest key that settles it.')]
+    return [...together(stays, key, 0, t => t.settle.yours), ...apart(stays, key, 1),
+      ...right.includes(key) ? [] : together(stays, closest(right, key), 4, t => t.settle.closest)]
   }
 
-  protected explain([answer]: readonly KeyAnswer[] = []) {
+  protected explain([answer]: readonly KeyAnswer[] = []): Line {
     const { stays, moves, right } = this
-    const name = (pitch: number) => named(pitch) + (Math.abs(pitch - stays) === 12 ? ' an octave away' : '')
-    const key = answer?.key
-    const clash = `${named(moves)} clashed with ${named(stays)}, and`
-    const text = key === undefined ? `${clash} ${name(closest(right, moves))} settles it.` : right.includes(key) ? `${clash} ${name(key)} settled it.` :
-      `${clash} so does your ${named(key)}: the closest key that settles it is ${name(closest(right, key))}.`
+    const [one, two, key] = [named(moves), named(stays), answer?.key]
+    const calm = key !== undefined && right.includes(key) ? key : closest(right, key ?? moves)
+    const [name, octave] = [named(calm), Math.abs(calm - stays) === 12]
+    const text: Line = key === undefined ? t => t.settle.solution(one, two, name, octave) :
+      key === calm ? t => t.settle.right(one, two, name, octave) : t => t.settle.wrong(one, two, named(key), name, octave)
     const first = !this.round && this.kind === 'round' && this.assessment.snapshot().trials.length === 1
-    return text + (first ? ' A clash is not a mistake. It makes tension, and the calm sound after it feels like rest.' : '')
+    return sentences(text, first && (t => t.settle.first))
   }
 
   protected marks(answers?: readonly KeyAnswer[]): Marks {
@@ -93,7 +94,7 @@ export class SettleLesson extends KeyLesson {
     const mine = answers?.[0]?.key
     const pitches = [stays, moves, ...right, ...mine === undefined ? [] : [mine]]
     return {
-      names: new Map(pitches.map(pitch => [pitch, namesOf(pitch).join(' ')])),
+      names: new Map(pitches.map(pitch => [pitch, named(pitch)])),
       keys: [...[stays, moves].map(pitch => ({ pitch, kind: 'heard' as const })), ...right.map(pitch => ({ pitch, kind: 'fits' as const })),
         ...mine === undefined ? [] : [{ pitch: mine, kind: 'yours' as const }]],
     }

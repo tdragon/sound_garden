@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import type { BirdProgress } from '../../src/lessons/birds'
-import { enter } from './visit'
+import { enter, test } from './visit'
 
 declare global {
   interface Window {
@@ -335,18 +335,30 @@ async function follows(page: Page, beat = 1500) {
   expect(await lit(page)).toEqual([])
 }
 
-test('Meet the birds lights the replying nest, also after Again, Slower and a pause', async ({ page }) => {
+test('Meet the birds lights the replying nest, also after Again', async ({ page }) => {
   await wake(page)
   await follows(page)
   await advance(page, 3000)
   await page.click('#again')
   await follows(page)
-  await advance(page, 3000)
+})
+
+test('Meet the birds lights the replying nest in time with Slower', async ({ page }) => {
+  await wake(page)
+  await advance(page, 9200)
   await page.click('#slow')
   await follows(page, 3000)
   await advance(page, 6000)
   await page.click('#slow')
   await advance(page, 6000)
+  await page.click('#again')
+  await page.clock.runFor(3200)
+  expect(await lit(page)).toEqual(['1'])
+})
+
+test('Meet the birds lights the replying nest again after a pause', async ({ page }) => {
+  await wake(page)
+  await advance(page, 9200)
   await page.click('#again')
   await page.clock.runFor(3200)
   expect(await lit(page)).toEqual(['1'])

@@ -1,8 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import type { Saved } from '../../src/progress'
 import type { Answer, SavedStats } from '../../src/stats'
 import { go, keyboardPlayer, named, saved } from './fixtures'
-import { listen, open, run, start } from './visit'
+import { listen, open, run, start, test } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
+import type { Line } from '../src/language'
 import { Interruption } from '../src/interruption'
 import { BirdLesson, type BirdProgress } from '../src/lessons/birds'
 import { closest, distanceOf, effectOf, freshPattern, leapOf, patterns, settling, readPhrase, readPitch, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
@@ -15,7 +16,7 @@ import { BuildLesson, ChangesLesson, MajorMinorLesson } from '../src/lessons/cho
 import { ScalesLesson } from '../src/lessons/scales'
 import { SettleLesson } from '../src/lessons/settle'
 import { EarLesson, type EarProgress } from '../src/lessons/tunes'
-import { at, keysOpen, setup, tunesOpen } from './lesson'
+import { at, keysOpen, said, setup, tunesOpen } from './lesson'
 
 // A visit reads the saved schedules on a controlled local date.
 function calendar() {
@@ -163,7 +164,7 @@ function birds() {
   const garden = {
     showPair(_phase: string, _pair: unknown, _text: string, asking = 'nest') { state.asking = asking },
     ask() {}, reveal() {}, caption() {}, verdict() {},
-    result(text: string, next: string) { state.result = { text, next } },
+    result(text: Line, next: Line) { state.result = said({ text, next }) },
     get slow() { return state.slow },
   } as unknown as ReturnType<typeof mountGarden>
   const run = setup()
@@ -739,7 +740,7 @@ describe('reviews of Blend or clash and Settle the clash', () => {
     } else {
       if (how === 'again') lesson.again()
       const wrong = how === 'wrong'
-      if (stage === 'Blend or clash') confirm({ name: (effectOf(one, two) === 'blend') === wrong ? 'Clash' : 'Blend' })
+      if (stage === 'Blend or clash') confirm({ name: (effectOf(one, two) === 'blend') === wrong ? 'clash' : 'blend' })
       else confirm({ key: wrong ? two : closest(settling(one), two) })
       expect(state.verdict).toBe(wrong ? 'Not quite' : 'Right')
     }
@@ -813,7 +814,7 @@ describe('reviews of Scales and the chord games', () => {
         asked.push(names ? 'name' : several!.places.map(place => place === undefined ? '?' : '-').join(''))
         const major = [first, ...rest].some(note => note - first === 4)
         const keys = stage === 'Chord changes' ? rest : [first, ...rest]
-        lesson.confirm(names ? { name: major !== wrong ? 'Major' : 'Minor' } : { keys: wrong ? keys.map((key, i) => i === 1 ? key + 1 : key) : keys })
+        lesson.confirm(names ? { name: major !== wrong ? 'major' : 'minor' } : { keys: wrong ? keys.map((key, i) => i === 1 ? key + 1 : key) : keys })
       }
       expect(state.verdict).toBe(wrong ? 'Not quite' : 'Right')
       listen()
@@ -859,7 +860,7 @@ describe('reviews of Scales and the chord games', () => {
         const [first, ...rest] = state.saved!.used.at(-1)!.split('/')[0]!.split('-').slice(1).map(Number) as [number, ...number[]]
         const keys = stage === 'Chord changes' ? rest : [first, ...rest]
         while (!state.verdict) {
-          lesson.confirm(state.view!.names ? { name: rest.includes(first + 4) === right ? 'Major' : 'Minor' } : { keys: right ? keys : keys.map((key, i) => i === 1 ? key + 1 : key) })
+          lesson.confirm(state.view!.names ? { name: rest.includes(first + 4) === right ? 'major' : 'minor' } : { keys: right ? keys : keys.map((key, i) => i === 1 ? key + 1 : key) })
         }
         listen()
       }

@@ -4,7 +4,7 @@ import { firstPattern, freshPattern, openingPattern, patterns } from '../src/les
 import type { Progress } from '../src/lessons/assessment'
 import { barPasses, barText, onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
 import { scoreTaps } from '../src/scoring'
-import { at, setup } from './lesson'
+import { at, said, setup } from './lesson'
 
 function attempt(onsets: number[], taps: number[], beat = 750): Attempt {
   return {
@@ -150,7 +150,7 @@ describe('comparison', () => {
   })
 
   it('explains the earliest single error in the documented words', () => {
-    const text = (...taps: number[]) => barText(attempt([0,1,3], taps))
+    const text = (...taps: number[]) => said(barText(attempt([0,1,3], taps)))
     expect(text(0,750,2250)).toBeUndefined()
     expect(text(0,750,1500,2250)).toBe('I waited on the third step. Try leaving it empty.')
     expect(text(0,750)).toBe('Hear how I come back after the gap?')

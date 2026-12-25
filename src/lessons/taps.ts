@@ -3,6 +3,7 @@ import { beat } from '../calibration'
 import { marks, overlay, softSteps, type Attempt, type Draw } from '../comparison'
 import type { Graph, mountGarden, Place, Row } from '../garden'
 import type { Interruption } from '../interruption'
+import { sentences, type Line } from '../language'
 import { label, type Opening } from '../map'
 import type { Exercise, Round, Stage } from '../review'
 import { Take } from '../scoring'
@@ -46,24 +47,18 @@ export interface TapProgress extends Progress {
 
 type Outcome = 'passed' | 'missed' | 'guided' | 'unscored'
 
-const list = (steps: number[]) => steps.map(step => step + 1).join(', ').replace(/, (\d+)$/, ' and $1')
-
 // What the graph draws of one attempt, also in words. Taps without a score keep one neutral shape.
-export function graphOf(attempt: Attempt, scored: boolean, heading?: string): Graph {
+export function graphOf(attempt: Attempt, scored: boolean, heading?: Line): Graph {
   const { first, beats, beat, score } = attempt
   const onsets = attempt.onsets.map(step => first + step)
   const drawn = scored ? marks(attempt) : attempt.taps.map(tap => {
     const at = tap.at / beat
     return { kind: 'tap' as const, at: first + at, step: first + Math.max(0, Math.min(beats - 1, Math.round(at))) }
   })
-  const words = drawn.map(({ kind, step }) => kind === 'tap' ? `Your tap near step ${step + 1}.` :
-    kind === 'extra' ? `Extra tap near step ${step + 1}.` : `Step ${step + 1} ${kind}.`)
-  // Half of a bar can be all rests.
-  const wanted = onsets.length ? `Expected ${onsets.length > 1 ? 'taps on steps' : 'tap on step'} ${list(onsets)}.` : 'No expected taps.'
-  const text = [wanted, ...words.length ? words : ['No taps.']].join(' ')
-  return { first, beats, onsets, marks: drawn, heading, text,
+  const [wanted, words] = [onsets.map(step => step + 1), drawn.map(({ kind, step }) => ({ kind, step: step + 1 }))]
+  return { first, beats, onsets, marks: drawn, heading, text: t => t.taps.graph(wanted, words),
     // Entered steps have a score of their own, so no device shifted them.
-    note: scored || score ? undefined : 'Your device may shift these places.' }
+    note: scored || score ? undefined : t => t.taps.shifted }
 }
 
 // The count-in, as the sign shows it.
@@ -98,7 +93,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected abstract row(): Row
   // The attempt that the sentence, the replay and the graph are about.
   protected abstract get compared(): Attempt
-  protected get heading(): string | undefined { return undefined }
+  protected get heading(): Line | undefined { return undefined }
   // What the round asks for. An easier retry saves only right or not.
   protected abstract get asked(): string | undefined
   abstract next(): void
@@ -207,7 +202,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     const { host, garden } = this
     this.attempts = []
     this.interruption.phrase(fresh => this.restart(fresh))
-    garden.showStump(this.guided ? 'Listen with me.' : footsteps ? 'Just the footsteps.' : 'Listen…')
+    garden.showStump(this.guided ? t => t.common.withMe : footsteps ? t => t.taps.onlySteps : t => t.common.listening)
     garden.steps(this.row())
     const { interval } = this
     const lead = footsteps ? [...softSteps(8, interval, 0, this.light)] : count ? this.countIn(interval) : []
@@ -301,11 +296,11 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   protected get retriable() { return this.outcome === 'missed' || this.outcome === 'unscored' }
 
   // The label of the button that leads on from a result. A missed easier retry leads on to a new example.
-  protected following(easier: string | undefined, next: string, again: string) {
+  protected following(easier: Line | undefined, next: Line, mastered: Line) {
     const { outcome, round } = this
     if (outcome === 'missed' && easier) return easier
     if (round?.answered) return round.more ? next : label(this.stageName)
-    return this.assessment.mastered && !this.retriable ? `Mastered · ${again}` : next
+    return this.assessment.mastered && !this.retriable ? mastered : next
   }
 
   protected proceed() {
@@ -326,7 +321,7 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     const { cues, end } = this.outcome === 'guided' ? this.phrase() : this.review()
     const offset = lead.length * interval
     this.interruption.phrase(fresh => this.restart(fresh))
-    this.garden.showStump('Listen again.', 'feedback')
+    this.garden.showStump(t => t.common.again, 'feedback')
     this.judge()
     const listen = { at: offset, draw: () => this.garden.sign('listen') }
     this.host.play([...lead, listen, ...cues.map(cue => ({ ...cue, at: cue.at + offset })),
@@ -359,9 +354,8 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     const { item, round, assessment, outcome, host } = this
     const timing = outcome === 'unscored' && host.correction === undefined
     // Entered steps always have a score. Timing can be set up after the answer, so it does not tell them apart.
-    const unscored = outcome === 'unscored' && (this.attempts.every(attempt => attempt.score) ?
-      'Steps entered one by one are not scored.' : 'Timing was not set up, so your taps were not scored.')
-    const count = item.id && (round ? reviewNote : assessment.summary)
-    return { count: [unscored, count].filter(Boolean).join(' '), timing }
+    const unscored = outcome === 'unscored' && ((this.attempts.every(attempt => attempt.score) ? t => t.taps.entered : t => t.taps.noTiming) as Line)
+    const count = !!item.id && (round ? reviewNote : assessment.summary)
+    return { count: unscored || count ? sentences(unscored, count) : undefined, timing }
   }
 }

@@ -2,6 +2,8 @@
 
 A static, beginner-friendly listening game. The garden opens silently on every visit. You can play without an account or microphone access.
 
+The game opens in Russian. **ENG** and **RUS** in the header switch the language at any moment, also during a round, and the choice is saved. This README and the documents quote the English texts.
+
 Play it at <https://tdragon.github.io/sound_garden/>. Each push to `main` on GitHub builds the game and publishes `dist/` to GitHub Pages (`.github/workflows/pages.yml`, also runnable by hand).
 
 ## Start locally

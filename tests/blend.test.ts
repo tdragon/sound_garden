@@ -13,7 +13,7 @@ import { spell } from '../src/lessons/intervals'
 import type { KeyProgress } from '../src/lessons/notes'
 import { SettleLesson } from '../src/lessons/settle'
 import { balance, callLength, generate, players, type Note } from '../src/sounds'
-import { keysOpen, seeded } from './lesson'
+import { keysOpen, type Said, said, seeded } from './lesson'
 import { cents, hertz, level, peak, rate, sung } from './recordings'
 
 const kinds: Record<Distance, string> = {
@@ -28,8 +28,8 @@ function blendOpen(progress?: BlendProgress) {
   // Hears the open pair and answers it, right or not.
   const answer = (right = true) => {
     const notes = game.listen().map(({ pitch }) => pitch)
-    const [first, second] = game.state.view!.names!.choices as [string, string]
-    const isFirst = first === 'First' ? kindOf(notes) === 'clash' : kindOf(notes) === 'blend'
+    const [first, second] = game.state.view!.names!.choices.map(({ id }) => id) as [string, string]
+    const isFirst = first === 'first' ? kindOf(notes) === 'clash' : kindOf(notes) === 'blend'
     game.confirm({ name: isFirst === right ? first : second })
     return notes
   }
@@ -104,7 +104,7 @@ describe('Blend or clash', () => {
     for (const step of [1, 2, 3] as const) {
       const rounds = [...blendRounds[step].blend, ...blendRounds[step].clash]
       expect(new Set(rounds.map(id => distanceOf(...pairOf(id))))).toEqual(new Set(steps[step]))
-      for (const [kind, name] of [['blend', 'Blend'], ['clash', 'Clash']] as const) for (const id of blendRounds[step][kind]) {
+      for (const [kind, name] of [['blend', 'blend'], ['clash', 'clash']] as const) for (const id of blendRounds[step][kind]) {
         const [low, high] = pairOf(id)
         expect(kindOf([low, high])).toBe(kind)
         // Every other round of the step was used. The open set lacks one round, of this kind, and leads to this step.
@@ -114,13 +114,13 @@ describe('Blend or clash', () => {
           id: `${past[i % 2 === (kind === 'blend' ? 1 : 0) ? 'blend' : 'clash'][0]!}/${i + 50}`, correct: !!correct, independent: true, guided: false,
         }))
         expect(stepOf(trials)).toBe(step)
-        for (const chosen of ['Blend', 'Clash']) {
+        for (const chosen of ['blend', 'clash']) {
           const { lesson, state, listen, confirm } = blendOpen({ used: rounds.filter(round => round !== id), trials, mastered: false, taught: 0, listened: 0 })
           lesson.stage()
           expect(listen().map(({ pitch }) => pitch)).toEqual([low, high, low, high])
-          expect(state).toMatchObject({ phase: 'question', caption: 'Do they blend or clash?', view: { active: [], confirm: 'Choose', names: { choices: ['Blend', 'Clash'], numbered: true } } })
+          expect(state).toMatchObject({ phase: 'question', caption: 'Do they blend or clash?', view: { active: [], confirm: 'Choose', names: { choices: [{ id: 'blend', text: 'Blend' }, { id: 'clash', text: 'Clash' }], numbered: true } } })
           const after = confirm({ name: chosen })
-          const example = [low, low + (chosen === 'Blend' ? 7 : 1)]
+          const example = [low, low + (chosen === 'blend' ? 7 : 1)]
           expect(after).toEqual([low, high, low, high, ...chosen === name ? [] : example])
           expect(state.verdict).toBe(chosen === name ? 'Right' : 'Not quite')
           expect(state.result.text).toContain(`This distance is ${high - low === 12 ? 'an' : 'a'} ${distanceOf(low, high)}.`)
@@ -242,7 +242,7 @@ describe('Blend or clash', () => {
       expect(kindOf(notes)).toBe('open')
       expect(game.state.caption).toBe('No score here. What do you hear, blend or clash?')
       const { count, completed } = { count: game.lesson.count, completed: game.state.completed }
-      game.confirm({ name: set % 2 ? 'Blend' : 'Clash' })
+      game.confirm({ name: set % 2 ? 'blend' : 'clash' })
       expect(game.state.verdict).toBe('')
       expect(game.state.result.text).toMatch(/^You heard a (blend|clash)\. .* are a (perfect fourth|minor seventh)\. People and styles differ on it/)
       expect(game.state.result.count).toBe('This listening round has no score.')
@@ -265,10 +265,10 @@ describe('Blend or clash', () => {
       const sizes = [notes[1]! - notes[0]!, notes[3]! - notes[2]!]
       expect([...sizes].sort()).toEqual([1, 7])
       expect(state.caption).toBe('Which one clashes, first or second?')
-      const place = ['First', 'Second'][sizes.indexOf(1)]!
+      const place = ['first', 'second'][sizes.indexOf(1)]!
       places.add(place)
       const wrong = i < 23
-      confirm({ name: wrong ? ['Second', 'First'][sizes.indexOf(1)]! : place })
+      confirm({ name: wrong ? ['second', 'first'][sizes.indexOf(1)]! : place })
       expect(state.verdict).toBe(wrong ? 'Not quite' : 'Right')
       expect(state.result.text).toContain(`The ${place.toLowerCase()} pair clashes`)
     }
@@ -474,8 +474,8 @@ describe('Hidden notes', () => {
 
   it('shows a note, a drawing and an explanation only after their sound has played', () => {
     let cues: { at: number, draw?: () => void }[] = []
-    let view: ExperimentView & { name: 'Hidden notes' } | undefined
-    const garden = { showKeys(_phase: string, _text: string, shown: KeysView) { view = shown.experiment as typeof view }, wave() {} }
+    let view: Said<ExperimentView & { name: 'Hidden notes' }> | undefined
+    const garden = { showKeys(_phase: string, _text: unknown, shown: KeysView) { view = said(shown.experiment) as typeof view }, wave() {} }
     const hidden = new HiddenNotes(garden, next => { cues = next }, new Interruption({ pause() {} } as GardenAudio))
     const finish = () => cues.forEach(cue => cue.draw?.())
     hidden.open()

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#b9e8ed">
-  <title>Sound Garden</title>
+  <title>Звуковой сад</title>
   <link rel="icon" href="data:,">
   <script type="module" src="/src/main.ts"></script>
 </head>
@@ -89,27 +89,30 @@
       <g id="border"></g>
     </svg>
     <header>
-      <h1>
+      <h1 data-text="title">
         <svg viewBox="0 0 52 54" aria-hidden="true">
           <path fill="#196345" d="M24 39V13h5v26C31 51 9 55 7 46C5 39 15 34 24 36Z"/>
           <path fill="#318951" d="M26 26Q22 1 50 2Q49 25 26 26"/>
           <path fill="#71ad31" d="M24 28Q2 28 1 9Q22 9 24 28"/>
-        </svg>Sound Garden
-      </h1>
-      <button id="map-open" class="surface" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#places"/></svg>Map</button>
+        </svg></h1>
+      <button id="map-open" class="surface" aria-haspopup="dialog" data-text="page.map"><svg viewBox="0 0 24 24"><use href="#places"/></svg></button>
+      <div class="languages surface" role="group" data-label="page.language">
+        <button value="en" lang="en" aria-label="ENG, English" aria-pressed="false">ENG</button>
+        <button value="ru" lang="ru" aria-label="RUS, Русский" aria-pressed="false">RUS</button>
+      </div>
       <div class="master">
-        <div class="volume surface" role="group" aria-label="Volume">
-          <button id="quieter" aria-label="Decrease volume">−</button>
-          <input type="range" min="0" max="100" value="10" aria-label="Volume">
-          <button id="louder" aria-label="Increase volume">+</button>
+        <div class="volume surface" role="group" data-label="page.volume">
+          <button id="quieter" data-label="page.quieter">−</button>
+          <input type="range" min="0" max="100" value="10" data-label="page.volume">
+          <button id="louder" data-label="page.louder">+</button>
           <output aria-hidden="true">10%</output>
         </div>
-        <button id="mute" class="surface" aria-keyshortcuts="M"><svg viewBox="0 0 24 24"><use href="#sound"/></svg><span>Mute</span></button>
-        <button id="pause-toggle" class="surface" aria-keyshortcuts="Escape"><svg viewBox="0 0 24 24"><use href="#pause"/></svg><span>Pause</span></button>
+        <button id="mute" class="surface" aria-keyshortcuts="M"><svg viewBox="0 0 24 24"><use href="#sound"/></svg><span></span></button>
+        <button id="pause-toggle" class="surface" aria-keyshortcuts="Escape"><svg viewBox="0 0 24 24"><use href="#pause"/></svg><span></span></button>
       </div>
     </header>
-    <section class="invitation" aria-label="Garden guide">
-      <button id="guide" aria-label="Garden guide" aria-haspopup="dialog">
+    <section class="invitation" data-label="page.guide">
+      <button id="guide" data-label="page.guide" aria-haspopup="dialog">
         <svg id="guide-bird" viewBox="0 0 230 206" aria-hidden="true">
           <use href="#spark" x="30" y="46"/><use href="#spark" x="192" y="16"/>
           <use href="#spark" transform="translate(12 67) scale(.6)"/>
@@ -134,52 +137,52 @@
         <span id="visitor-mark" aria-hidden="true" hidden>?</span>
         <p id="sign" hidden></p>
         <p id="verdict" role="status" hidden></p>
-        <p id="caption" role="status">Want to hear who's here?</p>
+        <p id="caption" role="status"></p>
         <div id="steps" class="plot" role="img" hidden></div>
         <figure id="graph" hidden>
           <figcaption></figcaption>
           <div class="lanes">
-            <span aria-hidden="true">Expected</span>
-            <span aria-hidden="true">Your taps</span>
+            <span aria-hidden="true" data-text="page.expected"></span>
+            <span aria-hidden="true" data-text="page.yourTaps"></span>
             <div class="plot" role="img"></div>
           </div>
           <p class="legend"></p>
         </figure>
         <div id="picture" role="img" hidden></div>
         <p id="count" role="status" hidden></p>
-        <div id="windows" class="actions" role="group" aria-label="Which window had a call?" hidden>
-          <button id="first" aria-pressed="false">First</button>
-          <button id="second" aria-pressed="false">Second</button>
+        <div id="windows" class="actions" role="group" data-label="page.windows" hidden>
+          <button id="first" aria-pressed="false" data-text="page.first"></button>
+          <button id="second" aria-pressed="false" data-text="page.second"></button>
         </div>
         <div class="actions">
-          <button class="leaf" id="listen"><svg viewBox="0 0 24 24"><use href="#play"/></svg>Listen</button>
-          <button id="knock" hidden>Knock</button>
-          <button id="rest" hidden>Rest</button>
-          <button id="again" aria-keyshortcuts="R" hidden><svg viewBox="0 0 24 24"><use href="#replay"/></svg><span>Again</span></button>
-          <button class="leaf" id="wake" hidden>Wake the birds</button>
-          <button id="slow" aria-keyshortcuts="S" aria-pressed="false" hidden>Slower</button>
-          <button id="assist" hidden>Play with me</button>
-          <button id="footsteps" hidden>Footsteps</button>
+          <button class="leaf" id="listen" data-text="page.listen"><svg viewBox="0 0 24 24"><use href="#play"/></svg></button>
+          <button id="knock" hidden data-text="page.knock"></button>
+          <button id="rest" hidden data-text="page.rest"></button>
+          <button id="again" aria-keyshortcuts="R" hidden><svg viewBox="0 0 24 24"><use href="#replay"/></svg><span></span></button>
+          <button class="leaf" id="wake" hidden data-text="page.wake"></button>
+          <button id="slow" aria-keyshortcuts="S" aria-pressed="false" hidden></button>
+          <button id="assist" hidden data-text="page.assist"></button>
+          <button id="footsteps" hidden data-text="page.footsteps"></button>
           <button id="replay-take" hidden></button>
-          <button id="contents" hidden>All tunes</button>
-          <button id="set-timing" aria-haspopup="dialog" hidden>Set up timing</button>
+          <button id="contents" hidden data-text="page.allTunes"></button>
+          <button id="set-timing" aria-haspopup="dialog" hidden data-text="page.setTiming"></button>
           <button id="onward" hidden></button>
           <button id="take" class="leaf" hidden></button>
-          <button id="next" class="leaf" hidden>Next pair</button>
-          <button id="retry" class="leaf" hidden>Try again</button>
+          <button id="next" class="leaf" hidden></button>
+          <button id="retry" class="leaf" hidden data-text="page.tryAgain"></button>
         </div>
       </div>
     </section>
-    <section class="residents" aria-label="Garden residents">
+    <section class="residents" data-label="page.residents">
       <button class="nest left" data-place="1" aria-keyshortcuts="1" disabled>
         <svg viewBox="0 0 270 170"><use href="#nest"/><use class="hatchling" href="#guide-bird" x="75" y="-35" width="120" height="107"/></svg>
-        <span><kbd>1</kbd>Left nest</span>
+        <span data-text="page.leftNest"><kbd>1</kbd></span>
       </button>
       <button class="nest right" data-place="2" aria-keyshortcuts="2" disabled>
         <svg viewBox="0 0 270 170"><use href="#nest"/><use class="hatchling" href="#guide-bird" x="75" y="-35" width="120" height="107"/></svg>
-        <span><kbd>2</kbd>Right nest</span>
+        <span data-text="page.rightNest"><kbd>2</kbd></span>
       </button>
-      <button id="choose" class="leaf" disabled hidden>Choose</button>
+      <button id="choose" class="leaf" disabled hidden data-text="page.choose"></button>
       <button id="stump" aria-keyshortcuts="Space" disabled>
         <svg viewBox="0 0 270 175" aria-hidden="true">
           <ellipse cx="135" cy="144" rx="129" ry="25" fill="#639035" opacity=".5"/>
@@ -197,9 +200,9 @@
           <use href="#sprig" transform="translate(216 151) scale(.8)" color="#4d9534"/>
           <use href="#flower" transform="translate(231 129) scale(.71)" color="#fffce2"/>
         </svg>
-        <span><kbd>Space</kbd>Stump</span>
+        <span data-text="page.stump"><kbd data-text="page.space"></kbd></span>
       </button>
-      <svg class="woodpecker" viewBox="0 0 160 194" role="img" aria-label="Woodpecker">
+      <svg class="woodpecker" viewBox="0 0 160 194" role="img" data-label="page.woodpecker">
         <g id="woodpecker">
         <path d="M76 144L55 177H42M92 150L83 179H68" fill="none" stroke="#673a21" stroke-width="7" stroke-linecap="round"/>
         <path fill="#233444" d="M75 135L150 188Q162 185 128 123L105 95Z"/>
@@ -213,7 +216,7 @@
         <path fill="none" stroke="#fff0d9" stroke-width="7" stroke-linecap="round" d="M94 106L103 109M110 119L119 122M104 130L116 135"/>
         </g>
       </svg>
-      <svg class="beetle" viewBox="0 0 180 95" role="img" aria-label="Beetle">
+      <svg class="beetle" viewBox="0 0 180 95" role="img" data-label="page.beetle">
         <path fill="none" stroke="#856631" stroke-width="3" stroke-dasharray="5 9" stroke-linecap="round" d="M4 35Q20 67 46 55T56 34Q33 40 56 67T115 67"/>
         <g fill="none" stroke="#282637" stroke-width="4" stroke-linecap="round">
           <path d="M109 56L100 77M126 63L122 80M143 57L153 74M159 44L169 24M149 38L148 16"/>
@@ -225,33 +228,33 @@
         <circle cx="157" cy="46" r="4" fill="white"/>
       </svg>
     </section>
-    <section id="mixer" aria-label="Concert" hidden>
+    <section id="mixer" data-label="page.concert" hidden>
       <div class="parts">
-        <div class="part" data-part="whistle" role="group" aria-label="Flute">
-          <button class="creature" aria-pressed="false"><svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>Flute</button>
-          <button class="part-mute" aria-label="Mute flute">Mute</button>
-          <button class="part-solo" aria-label="Solo flute" aria-pressed="false">Solo</button>
+        <div class="part" data-part="whistle" role="group" data-label="page.flute">
+          <button class="creature" aria-pressed="false" data-text="page.flute"><svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg></button>
+          <button class="part-mute"></button>
+          <button class="part-solo" data-label="page.soloFlute" aria-pressed="false" data-text="page.solo"></button>
         </div>
-        <div class="part" data-part="buzz" role="group" aria-label="Cello">
-          <button class="creature" aria-pressed="false"><svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>Cello</button>
-          <button class="part-mute" aria-label="Mute cello">Mute</button>
-          <button class="part-solo" aria-label="Solo cello" aria-pressed="false">Solo</button>
+        <div class="part" data-part="buzz" role="group" data-label="page.cello">
+          <button class="creature" aria-pressed="false" data-text="page.cello"><svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg></button>
+          <button class="part-mute"></button>
+          <button class="part-solo" data-label="page.soloCello" aria-pressed="false" data-text="page.solo"></button>
         </div>
-        <div class="part" data-part="woodpecker" role="group" aria-label="Woodpecker">
-          <button class="creature" aria-pressed="false"><svg viewBox="0 0 160 194" aria-hidden="true"><use href="#woodpecker"/></svg>Woodpecker</button>
-          <button class="part-mute" aria-label="Mute woodpecker">Mute</button>
-          <button class="part-solo" aria-label="Solo woodpecker" aria-pressed="false">Solo</button>
+        <div class="part" data-part="woodpecker" role="group" data-label="page.woodpecker">
+          <button class="creature" aria-pressed="false" data-text="page.woodpecker"><svg viewBox="0 0 160 194" aria-hidden="true"><use href="#woodpecker"/></svg></button>
+          <button class="part-mute"></button>
+          <button class="part-solo" data-label="page.soloWoodpecker" aria-pressed="false" data-text="page.solo"></button>
         </div>
       </div>
-      <div id="mixing" class="surface" role="group" aria-label="Selected creature" hidden>
-        <button id="try">Try next pattern</button>
-        <button id="swap">Swap</button>
-        <button id="restore">Restore</button>
+      <div id="mixing" class="surface" role="group" data-label="page.creature" hidden>
+        <button id="try" data-text="page.try"></button>
+        <button id="swap" data-text="page.swap"></button>
+        <button id="restore" data-text="page.restore"></button>
       </div>
     </section>
-    <section id="board" class="surface" aria-label="Your answer" hidden>
+    <section id="board" class="surface" data-label="page.answer" hidden>
       <div id="row">
-        <div class="perches" role="group" aria-label="Birds from the left">
+        <div class="perches" role="group" data-label="page.row">
           <button class="perch" data-place="1" aria-keyshortcuts="1" aria-pressed="false">
             <svg viewBox="0 0 230 206" aria-hidden="true"><use href="#guide-bird"/></svg>
             <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use/></svg>
@@ -273,233 +276,214 @@
             <span><kbd>4</kbd> <b></b></span>
           </button>
         </div>
-        <p class="ends"><span>Lowest</span><span id="place" role="status"></span><span>Highest</span></p>
+        <p class="ends"><span data-text="page.lowest"></span><span id="place" role="status"></span><span data-text="page.highest"></span></p>
       </div>
       <div id="moves">
-        <div class="move" role="group" aria-label="First move">
-          <span>First move</span>
-          <button value="1">Up</button>
-          <button value="0">Same</button>
-          <button value="-1">Down</button>
+        <div class="move" role="group" data-label="page.firstMove">
+          <span data-text="page.firstMove"></span>
+          <button value="1" data-text="page.up"></button>
+          <button value="0" data-text="page.same"></button>
+          <button value="-1" data-text="page.down"></button>
         </div>
-        <div class="move" role="group" aria-label="Second move">
-          <span>Second move</span>
-          <button value="1">Up</button>
-          <button value="0">Same</button>
-          <button value="-1">Down</button>
+        <div class="move" role="group" data-label="page.secondMove">
+          <span data-text="page.secondMove"></span>
+          <button value="1" data-text="page.up"></button>
+          <button value="0" data-text="page.same"></button>
+          <button value="-1" data-text="page.down"></button>
         </div>
       </div>
       <div class="tools">
-        <div id="shift" role="group" aria-label="Selected bird">
-          <button id="move-left">Move left</button>
-          <button id="move-right">Move right</button>
+        <div id="shift" role="group" data-label="page.bird">
+          <button id="move-left" data-text="page.moveLeft"></button>
+          <button id="move-right" data-text="page.moveRight"></button>
         </div>
-        <button id="confirm" class="leaf">Confirm</button>
+        <button id="confirm" class="leaf" data-text="page.confirm"></button>
       </div>
     </section>
-    <section id="piano" class="surface" aria-label="Piano" hidden>
+    <section id="piano" class="surface" data-label="page.piano" hidden>
       <div class="keyboard">
-        <p id="key-legend"><span><i class="heard"></i>What you heard</span><span class="yours-too"><i class="yours"></i>Your answer</span><span class="fits-too"><i class="fits"></i>Settles the clash</span></p>
-        <div id="claviature" role="group" aria-label="Piano keys"></div>
+        <p id="key-legend"><span data-text="page.heard"><i class="heard"></i></span><span class="yours-too" data-text="page.answer"><i class="yours"></i></span><span class="fits-too" data-text="page.settles"><i class="fits"></i></span></p>
+        <div id="claviature" role="group" data-label="page.keys"></div>
       </div>
       <div class="replies">
         <div id="named">
           <h3></h3>
-          <div id="names" role="group" aria-label="Name"></div>
+          <div id="names" role="group" data-label="page.name"></div>
         </div>
         <div id="several">
-          <div id="chords" role="group" aria-label="Chords">
-            <button value="1" data-place="1" aria-keyshortcuts="1"><kbd>1</kbd> Home</button>
+          <div id="chords" role="group" data-label="page.chords">
+            <button value="1" data-place="1" aria-keyshortcuts="1" data-text="page.home"><kbd>1</kbd> </button>
             <button value="4" data-place="4" aria-keyshortcuts="4" aria-label="4"><kbd>4</kbd></button>
             <button value="5" data-place="5" aria-keyshortcuts="5" aria-label="5"><kbd>5</kbd></button>
           </div>
           <div class="so-far"><span id="filled" aria-hidden="true"></span><span id="progress" role="status"></span></div>
-          <div class="tools" role="group" aria-label="Your answer">
-            <button id="undo">Take back</button>
-            <button id="clear">Clear</button>
-            <button id="recite">Hear it</button>
+          <div class="tools" role="group" data-label="page.answer">
+            <button id="undo" data-text="page.takeBack"></button>
+            <button id="clear" data-text="page.clear"></button>
+            <button id="recite" data-text="page.recite"></button>
           </div>
         </div>
-        <button id="middle">Change the middle note</button>
+        <button id="middle" data-text="page.middle"></button>
         <div id="placed">
-          <h3>Place on the staff</h3>
-          <div id="spots" role="group" aria-label="Places on the staff, from low to high"></div>
+          <h3 data-text="page.staff"></h3>
+          <div id="spots" role="group" data-label="page.places"></div>
         </div>
         <div id="score" role="img"></div>
-        <button id="settle" class="leaf">Confirm</button>
+        <button id="settle" class="leaf" data-text="page.confirm"></button>
         <div id="free">
-          <div id="voices" role="group" aria-label="Sound">
-            <button value="flute">Flute</button>
-            <button value="clarinet">Clarinet</button>
-            <button value="violin">Violin</button>
-            <button value="trumpet">Trumpet</button>
+          <div id="voices" role="group" data-label="page.sound">
+            <button value="flute" data-text="page.flute"></button>
+            <button value="clarinet" data-text="page.clarinet"></button>
+            <button value="violin" data-text="page.violin"></button>
+            <button value="trumpet" data-text="page.trumpet"></button>
           </div>
           <div class="tools">
             <button id="octave"></button>
-            <button id="key-names">Note names</button>
+            <button id="key-names" data-text="page.noteNames"></button>
           </div>
         </div>
       </div>
     </section>
-    <section id="songs" class="surface" aria-label="Tunes" hidden></section>
-    <section id="harmony" class="surface" aria-label="Chords of the tune" hidden>
-      <div id="boxes" role="group" aria-label="Boxes"></div>
-      <div id="steps-choice" role="group" aria-label="Chord of the selected box">
-        <button value="1" data-place="1" aria-keyshortcuts="1"><kbd>1</kbd> Home</button>
+    <section id="songs" class="surface" data-label="page.tunes" hidden></section>
+    <section id="harmony" class="surface" data-label="page.harmony" hidden>
+      <div id="boxes" role="group" data-label="page.boxes"></div>
+      <div id="steps-choice" role="group" data-label="page.boxChord">
+        <button value="1" data-place="1" aria-keyshortcuts="1" data-text="page.home"><kbd>1</kbd> </button>
         <button value="4" data-place="4" aria-keyshortcuts="4" aria-label="4"><kbd>4</kbd></button>
         <button value="5" data-place="5" aria-keyshortcuts="5" aria-label="5"><kbd>5</kbd></button>
-        <button id="check" class="leaf">Check</button>
+        <button id="check" class="leaf" data-text="page.check"></button>
       </div>
     </section>
-    <section id="staves" class="surface" aria-label="Your take" tabindex="0" hidden>
-      <div class="ask" role="group" aria-label="Question"></div>
+    <section id="staves" class="surface" data-label="page.take" tabindex="0" hidden>
+      <div class="ask" role="group" data-label="page.question"></div>
       <p></p>
       <div class="staves" role="img"></div>
       <div class="legend"></div>
       <ol></ol>
     </section>
-    <section id="slide" class="surface experiment" aria-label="Slide two tones" hidden>
+    <section id="slide" class="surface experiment" data-label="page.slide" hidden>
       <div class="told" role="status"></div>
-      <canvas id="wave" width="640" height="200" role="img" aria-label="The last half second of both tones together"></canvas>
-      <p class="reading"><span>Second tone: <b id="pitch"></b></span><b id="apart"></b></p>
+      <canvas id="wave" width="640" height="200" role="img" data-label="page.wave"></canvas>
+      <p class="reading"><span><span data-text="page.reading"></span><b id="pitch"></b></span><b id="apart"></b></p>
       <div class="slider">
-        <button id="closer" aria-label="Lower the second tone by 1 Hz">−</button>
-        <input id="tone" type="range" min="440" max="600" step="1" value="440" aria-label="Second tone">
-        <button id="wider" aria-label="Raise the second tone by 1 Hz">+</button>
+        <button id="closer" data-label="page.closer">−</button>
+        <input id="tone" type="range" min="440" max="600" step="1" value="440" data-label="page.secondTone">
+        <button id="wider" data-label="page.wider">+</button>
       </div>
       <div class="ways">
-        <button id="to-hidden">Hidden notes</button>
-        <button id="to-settle">Settle the clash</button>
+        <button id="to-hidden" data-text="page.hidden"></button>
+        <button id="to-settle" data-text="page.settle"></button>
       </div>
     </section>
-    <section id="hidden-notes" class="surface experiment" aria-label="Hidden notes" hidden>
-      <div id="parts" class="ways" role="group" aria-label="Part">
-        <button value="0">Inside one note</button>
-        <button value="1">Two notes side by side</button>
+    <section id="hidden-notes" class="surface experiment" data-label="page.hidden" hidden>
+      <div id="parts" class="ways" role="group" data-label="page.part">
+        <button value="0" data-text="page.inside"></button>
+        <button value="1" data-text="page.beside"></button>
       </div>
       <div class="told" role="status"></div>
       <div id="one">
-        <div id="inside" role="group" aria-label="The low note and its hidden notes">
-          <button value="0">Low note</button>
-          <button value="1">Hidden note 1</button>
-          <button value="2">Hidden note 2</button>
-          <button value="3">Hidden note 3</button>
-          <button value="4">Hidden note 4</button>
-          <button value="5">Hidden note 5</button>
+        <div id="inside" role="group" data-label="page.insideNotes">
+          <button value="0" data-text="page.lowNote"></button>
+          <button value="1" data-text="page.hidden1"></button>
+          <button value="2" data-text="page.hidden2"></button>
+          <button value="3" data-text="page.hidden3"></button>
+          <button value="4" data-text="page.hidden4"></button>
+          <button value="5" data-text="page.hidden5"></button>
         </div>
         <div id="found" role="img"></div>
       </div>
       <div id="two">
         <div id="meeting">
           <div id="columns" role="group"></div>
-          <p class="legend"><span><i class="match"></i>Match</span><span><i class="rub"></i>Rub</span></p>
+          <p class="legend"><span data-text="page.match"><i class="match"></i></span><span data-text="page.rub"><i class="rub"></i></span></p>
         </div>
-        <div id="pairs" class="ways" role="group" aria-label="Pairs">
+        <div id="pairs" class="ways" role="group" data-label="page.pairs">
           <button value="0"></button>
           <button value="1"></button>
         </div>
       </div>
     </section>
     <footer class="surface">
-      <span class="pulse"><i></i>Pulse</span>
-      <label><input id="vibrate" type="checkbox" role="switch">Count-in vibration</label>
-      <button id="timing" aria-haspopup="dialog" hidden>Timing</button>
-      <button id="keys" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#keyboard"/></svg><span>Shortcuts</span></button>
+      <span class="pulse" data-text="page.pulse"><i></i></span>
+      <label data-text="page.vibration"><input id="vibrate" type="checkbox" role="switch"></label>
+      <button id="timing" aria-haspopup="dialog" hidden data-text="page.timing"></button>
+      <button id="keys" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><use href="#keyboard"/></svg><span data-text="page.shortcuts"></span></button>
     </footer>
     <dialog id="setup" aria-labelledby="timing-title">
-      <h2 id="timing-title">Tap timing</h2>
-      <p id="timing-status" role="status">Check timing before scored walks.</p>
+      <h2 id="timing-title" data-text="page.tapTiming"></h2>
+      <p id="timing-status" role="status"></p>
       <div class="routes">
-        <select id="input-route" aria-label="Tap with">
-          <option value="pointer">Touch or mouse</option>
-          <option value="keyboard">Keyboard</option>
+        <select id="input-route" data-label="page.tapWith">
+          <option value="pointer" data-text="page.touch"></option>
+          <option value="keyboard" data-text="page.keyboard"></option>
         </select>
-        <select id="output-route" aria-label="Listening on">
-          <option value="speakers">Speakers</option>
-          <option value="bluetooth">Bluetooth</option>
-          <option value="other">Other output</option>
+        <select id="output-route" data-label="page.listeningOn">
+          <option value="speakers" data-text="page.speakers"></option>
+          <option value="bluetooth" data-text="page.bluetooth"></option>
+          <option value="other" data-text="page.other"></option>
         </select>
       </div>
-      <p>Choose your current setup. Listen for four clicks, then tap the stump with each click until they stop. On a keyboard use Space.</p>
+      <p data-text="page.setup"></p>
       <div class="timing-actions">
-        <button id="calibrate" class="leaf">Calibrate</button>
-        <button id="walk">Practice walk</button>
-        <button id="untimed">Untimed pattern</button>
-        <button id="replay-practice" hidden>Replay practice</button>
+        <button id="calibrate" class="leaf" data-text="page.calibrate"></button>
+        <button id="walk" data-text="page.walk"></button>
+        <button id="untimed" data-text="page.untimed"></button>
+        <button id="replay-practice" hidden data-text="page.replayPractice"></button>
       </div>
-      <form method="dialog"><button>Back to garden</button></form>
+      <form method="dialog"><button data-text="page.back"></button></form>
     </dialog>
     <dialog id="map" aria-labelledby="map-title">
-      <form method="dialog"><h2 id="map-title">Map</h2><button id="results-open" type="button" aria-haspopup="dialog">Your results</button><button>Close</button></form>
-      <p id="map-muted" hidden>Sound is muted. Close the map and press Unmute to start an activity.</p>
+      <form method="dialog"><h2 id="map-title" data-text="page.map"></h2><button id="results-open" type="button" aria-haspopup="dialog" data-text="page.results"></button><button data-text="page.close"></button></form>
+      <p id="map-muted" hidden data-text="page.muted"></p>
       <ul id="cards"></ul>
     </dialog>
     <dialog id="results" aria-labelledby="results-title">
-      <form method="dialog"><h2 id="results-title">Your results</h2><button>Close</button></form>
+      <form method="dialog"><h2 id="results-title" data-text="page.results"></h2><button data-text="page.close"></button></form>
       <section>
-        <h3>Train next</h3>
+        <h3 data-text="page.train"></h3>
         <p id="weak-note"></p>
         <ul id="weak"></ul>
       </section>
       <div id="skills"></div>
-      <p>These results stay in this browser. Clearing this site's data removes them.</p>
+      <p data-text="page.stored"></p>
     </dialog>
     <dialog id="instruction" aria-labelledby="instruction-title">
       <h2 id="instruction-title"></h2>
       <dl>
-        <dt>You will hear</dt><dd></dd>
-        <dt>Do this</dt><dd></dd>
-        <dt>Control</dt><dd></dd>
-        <dt>Why</dt><dd></dd>
+        <dt data-text="page.willHear"></dt><dd></dd>
+        <dt data-text="page.act"></dt><dd></dd>
+        <dt data-text="page.control"></dt><dd></dd>
+        <dt data-text="page.why"></dt><dd></dd>
       </dl>
       <div id="notes"></div>
       <div class="choices">
-        <button id="other">Map</button>
-        <button id="start" class="leaf">Start</button>
+        <button id="other" data-text="page.map"></button>
+        <button id="start" class="leaf" data-text="page.start"></button>
       </div>
     </dialog>
     <dialog aria-labelledby="help-title">
-      <h2 id="help-title">Garden guide</h2>
-      <p>Press Listen to hear a quiet chirp. No microphone or sign-in needed. Adjust the volume and press Again to try it once more.</p>
-      <p>Map shows every activity and your progress. Nothing is locked. Each activity first says what you will hear and what to do, and plays nothing until you press Start.</p>
-      <p>Your results, in the header of the map, shows how your latest answers went in seven skills and what to train next. A weak area needs at least 8 rounds without help in which a slip was possible, with the slip in at least 3 and in 30% or more of them. A game with no such slip is weak when fewer than 70% of at least 8 answers are right. Only the latest 20 answers without help decide. Before that the page says “Not enough rounds yet”.</p>
-      <p>Wake the birds, then tap either nest to hear its call. Choose confirms the last nest you heard.</p>
-      <p>In a beat activity the sign says Listen, counts 4, 3, 2, 1 and then says Your turn. Tap the stump only then. The numbered boxes follow the steps, and a filled box asks for a tap. The band under it is the on-time zone: tap inside it, and a thin line shows the exact place of your tap. In a walk one step may be missed, early or late, but an extra tap makes the round not right. Your very first walk in Keep the beat is practice and keeps its sound. After your answer a graph shows each tap as on time, early, late or extra, and each missed step. After a miss, or when your taps were not scored, Try again starts a new attempt at the same example. After any answer Hear it again only plays the comparison, and Try slower starts an attempt at half speed. Footsteps plays the steps alone before another try. Timing checks your setup, so your taps can be scored, or lets you enter a pattern without a beat.</p>
-      <p>Find the bird needs 5 right answers in a set of 6 rounds, Keep the beat 3 of 4 and Echo the rhythm 4 of 5. The result says how many are left. Again, Slower, Play with me and Try again are practice and do not count. After two right answers in a row the birds sound closer, and after a miss easier to tell apart.</p>
-      <p>In Higher or lower two birds sing one note each. Tap a nest to hear it again, then press Choose. In Order the notes tap a bird to hear and select it, press Move left or Move right until the row goes from lowest to highest, then Confirm. In Follow the tune pick Up, Same or Down for each of the two moves, then Confirm. After your answer a drawing shows every note at its height with its name. Each game needs 5 right answers in a set of 6 rounds. After a miss Try again repeats the same round and Easier retry brings an easier one. Again, Slower, Play with me and both retries are practice, and tapping one bird is free. In the first two games, two right answers in a row lead one step up and a miss leads one step down.</p>
-      <p>Named notes, Intervals and Play the keys use a piano. Tap a key or press its letter, and hold it as long as you like. Several fingers hold several keys. Left and Right move along the keys, and Space holds the one in focus. In both levels trying keys is free: the last key you play is your answer, and Confirm sends it. After your answer the notes you heard and your own play again, and both are marked on the keys with their names.</p>
-      <p>In Named notes hear middle C and two more notes, then find the key, the name and the staff place of each. It needs 8 right notes in a set of 10, two in each round. In Intervals two notes go up and the first key is marked. Find the second one and name the leap. Part 1 has the major second and the perfect fifth and needs 5 right answers in a set of 6 rounds. Part 2 adds the minor and the major third and needs 7 of 8. The first rounds of each level, Again, Slower, Play with me and Easier retry are practice. Both levels come back for a review after 1, 3 and 7 days. In Play the keys nothing is asked: choose the sound and the octave, and turn the note names on or off.</p>
-      <p>In Blend or clash two notes sound together, twice. Tap Blend or Clash, then Choose. Two right answers in a row lead one step up and a miss leads one step down, and after each set one listening round has no score. In Settle the clash two notes clash and their keys say Stays and Moves. Try other keys in place of the moving note, then Choose: the last key you play is your answer. Each game needs 5 right answers in a set of 6 rounds, and both come back for a review after 1, 3 and 7 days. Again, Slower, Play with me and Easier retry are practice.</p>
-      <p>In Scales a scale goes up from the marked key. Say if it is Major or Minor and press Choose, then play the same notes in order. Both answers must be right, and the result speaks about each. Scales of three and five notes are a warm-up: one right answer without help opens the next length. Only scales of eight notes count, and you need 3 right answers in a set of 4 rounds. In Build the chord the lowest key is marked and already in your answer. Add the middle and the top note in any order. After your answer Change the middle note turns major into minor and back, without a score. In both games every key you press sounds and joins your answer. Take back removes the last one, Clear removes all of them and Hear it plays them. Only Choose sends your answer.</p>
-      <p>In Major or minor hear three notes, one at a time and together or only together, then tap Major or Minor and press Choose. In Chord changes hear the chord called Home, then two to four chords. Tap 1 Home, 4 and 5 in the order you heard, then Choose. Major or minor, Build the chord and Chord changes each need 5 right answers in a set of 6 rounds. Two right answers in a row lead one step up and a miss leads one step down. Again, Slower, Play with me and Easier retry are practice in all four games, and each comes back for a review after 1, 3 and 7 days.</p>
-      <p>In Tune by ear hear a phrase of two bars from the marked key. Try the keys as long as you like, then press Play it now, wait for the count and play the phrase once. Every note must be right and in time, and the last one ends in time. You need 2 right takes in a set of 3 rounds. Your very first two rounds, Again, Slower, Play with me and Easier retry are practice. It comes back for a review after 1, 3 and 7 days.</p>
-      <p>In Songbook pick a tune, learn its phrases one by one, then play the whole tune. A phrase needs every note right, a whole tune at least 9 of 10 notes. In Add the chords pick a tune you learned, tap a box, then 1 Home, 4 or 5, and press Check when every box is full. Every box has to fit. In Lead the band you play the melody of a tune while the garden plays along, and Replay plays your whole performance. The goal of each of these three games is all 5 tunes. Slower, Play with me and Easier retry are practice there, and Again is free.</p>
-      <p>The picture after a take shows the notes of the tune as boxes and your notes over them. When timing is not set up, only the order and the pitch of your notes are judged. In a short phrase you then play at your own speed and press Done. Such a take counts and is marked notes only, until a right take with timing.</p>
-      <p>Slide two tones and Hidden notes are experiments without a score. In the first one move the slider, or press − and +, and stay where the sound changes. In the second one play each hidden note, then two pairs of notes, and tap a mark to hear just its two notes.</p>
-      <p>In the concert, Mute silences one creature. In Mix, pick a creature, try its next pattern for one bar and press Swap to keep it. Solo plays one creature alone. Restore brings back everyone's first pattern.</p>
-      <p>Your progress, reviews, mix and results stay in this browser. For Your results each answer keeps its day, whether it was right, had help or was a review, what was asked and what went wrong. Of older answers only the totals stay. Clearing this site's data resets the garden.</p>
-      <dl>
-        <dt>Tab / Shift+Tab</dt><dd>Move focus</dd>
-        <dt>Enter</dt><dd>Activate button</dd>
-        <dt>1 / 2</dt><dd>Left / right nest</dd>
-        <dt>1 / 2 in Blend or clash</dt><dd>Blend / Clash, or first / second in the easier retry</dd>
-        <dt>1 / 2 in Scales and Major or minor</dt><dd>Major / Minor</dd>
-        <dt>1 / 4 / 5 in Chord changes</dt><dd>Play the chord Home, 4 or 5 and put it in the next place</dd>
-        <dt>1 / 4 / 5 in Add the chords</dt><dd>Put the chord Home, 4 or 5 in the selected box</dd>
-        <dt>1 to 4</dt><dd>Hear and select the bird at that place in Order the notes</dd>
-        <dt>Tab, then Enter</dt><dd>Move left, Move right, Up, Same, Down, Confirm, Choose, Take back, Clear, Hear it, Change the middle note, Play it now, Done, Check, Replay, All tunes, a tune, a box and every button of Hidden notes</dd>
-        <dt>Space</dt><dd>Tap focused stump</dd>
-        <dt>R / S</dt><dd>Again or Hear it again / Slower or Try slower</dd>
-        <dt>A W S E D F T G Y H U J K</dt><dd>Play and hold the piano keys, from left to right</dd>
-        <dt>O / L in Tune by ear, Songbook and Lead the band</dt><dd>Play the two keys above them, C sharp and D</dd>
-        <dt>← / → on the piano</dt><dd>Move along the keys</dd>
-        <dt>Space on the piano</dt><dd>Play and hold the focused key</dd>
-        <dt>Shift+S</dt><dd>Slower while the piano is on screen, where S plays a note</dd>
-        <dt>Esc / M</dt><dd>Pause / mute</dd>
-        <dt>← / → on a slider</dt><dd>Adjust the volume, or the second tone in Slide two tones</dd>
-      </dl>
-      <p>Count-in vibration works on supported devices.</p>
-      <form method="dialog"><button class="leaf">Close</button></form>
+      <h2 id="help-title" data-text="page.guide"></h2>
+      <p data-text="guide.listen"></p>
+      <p data-text="guide.map"></p>
+      <p data-text="guide.results"></p>
+      <p data-text="guide.birds"></p>
+      <p data-text="guide.beat"></p>
+      <p data-text="guide.goals"></p>
+      <p data-text="guide.pitch"></p>
+      <p data-text="guide.piano"></p>
+      <p data-text="guide.notes"></p>
+      <p data-text="guide.blend"></p>
+      <p data-text="guide.scales"></p>
+      <p data-text="guide.chords"></p>
+      <p data-text="guide.ear"></p>
+      <p data-text="guide.songbook"></p>
+      <p data-text="guide.takes"></p>
+      <p data-text="guide.experiments"></p>
+      <p data-text="guide.concert"></p>
+      <p data-text="guide.storage"></p>
+      <dl id="shortcuts"></dl>
+      <p data-text="guide.vibration"></p>
+      <form method="dialog"><button class="leaf" data-text="page.close"></button></form>
     </dialog>
   </main>
 </body>

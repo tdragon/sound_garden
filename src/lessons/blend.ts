@@ -1,11 +1,12 @@
 import type { KeyAnswer, Marks } from '../garden'
 import type { Interruption } from '../interruption'
 import { namesOf } from '../keyboard'
+import { sentences, type Line } from '../language'
 import type { Exercise } from '../review'
 import { mixUp } from '../stats'
 import { Assessment } from './assessment'
 import { stepOf } from './birds'
-import { distanceOf, easierBlend, effectOf, freshBlend, openBlend, reviewBlend, type BirdStep, type KeyExample } from './examples'
+import { distanceOf, easierBlend, effectOf, freshBlend, openBlend, reviewBlend, type KeyExample } from './examples'
 import { spell } from './intervals'
 import { apart, KeyLesson, together, type KeyGarden, type KeyHost, type KeyProgress, type Kind, type Task, type Tone } from './notes'
 
@@ -14,11 +15,8 @@ export interface BlendProgress extends KeyProgress {
   listened: number
 }
 
-const answers = ['Blend', 'Clash'] as const
-const places = ['First', 'Second'] as const
-const levels: Record<BirdStep, string> = {
-  1: 'pairs that are easy to tell apart', 2: 'pairs that are harder to tell apart', 3: 'the hardest pairs',
-}
+const answers = ['blend', 'clash'] as const
+const places = ['first', 'second'] as const
 
 export class BlendLesson extends KeyLesson {
   protected assessment: Assessment
@@ -47,18 +45,16 @@ export class BlendLesson extends KeyLesson {
   protected easier() { return easierBlend(this.used) }
   protected override finished() { if (this.kind === 'open') this.listened++ }
 
-  protected override get opening() {
-    return this.kind === 'easier' ? 'Two pairs, one after the other.' :
-      this.kind === 'open' ? 'A listening round without a score. Two notes sound together, twice.' : 'Two notes sound together, twice.'
+  protected override get opening(): Line {
+    return this.kind === 'easier' ? t => t.blend.twoPairs : this.kind === 'open' ? t => t.blend.open : t => t.blend.twice
   }
 
   protected tasks(): Task[] {
     const easier = this.kind === 'easier'
     return [{
-      low: this.example.notes[0]! < 72 ? 60 : 72, active: [], confirm: 'Choose',
-      names: { heading: 'Your answer', choices: easier ? places : answers, numbered: true },
-      question: easier ? 'Which one clashes, first or second?' :
-        this.kind === 'open' ? 'No score here. What do you hear, blend or clash?' : 'Do they blend or clash?',
+      low: this.example.notes[0]! < 72 ? 60 : 72, active: [], confirm: t => t.page.choose,
+      names: { heading: t => t.keys.answer, choices: (easier ? places : answers).map(id => ({ id, text: t => t.answers[id] })), numbered: true },
+      question: easier ? t => t.blend.whichClashes : this.kind === 'open' ? t => t.blend.askOpen : t => t.blend.ask,
     }]
   }
 
@@ -78,32 +74,33 @@ export class BlendLesson extends KeyLesson {
   protected played([answer]: readonly KeyAnswer[]): Tone[] {
     if (this.kind !== 'round' || this.judge([answer!])[0]) return []
     const [low] = this.pair()
-    const blend = answer!.name === 'Blend'
-    return together(low, low + (blend ? 7 : 1), 0, `You chose ${answer!.name}. This is a clear ${blend ? 'blend' : 'clash'}.`)
+    const chosen = answer!.name as typeof answers[number]
+    return together(low, low + (chosen === 'blend' ? 7 : 1), 0, t => t.blend.clear[chosen])
   }
 
   protected judge([answer]: readonly KeyAnswer[]) {
     if (this.kind === 'open') return [true]
-    return [answer?.name === (this.kind === 'easier' ? places[this.clashing] : effectOf(...this.pair()) === 'blend' ? 'Blend' : 'Clash')]
+    return [answer?.name === (this.kind === 'easier' ? places[this.clashing] : effectOf(...this.pair()))]
   }
 
   protected noted([answer]: readonly KeyAnswer[]) {
-    const [asked, chosen] = [effectOf(...this.pair()), answer!.name!.toLowerCase()]
+    const [asked, chosen] = [effectOf(...this.pair()), answer!.name!]
     return [{ asked: [asked], slips: asked === chosen ? [] : [mixUp(asked, chosen)] }]
   }
 
-  protected explain([answer]: readonly KeyAnswer[] = []) {
+  protected explain([answer]: readonly KeyAnswer[] = []): Line {
     const place = this.kind === 'easier' ? this.clashing : 0
     const pair = this.pair(place)
     const distance = distanceOf(...pair)
     const [low, high] = spell(pair[0], distance)
-    if (this.kind === 'easier') return `The ${place ? 'second' : 'first'} pair clashes: ${low} and ${high} are a minor second.`
+    if (this.kind === 'easier') return t => t.blend.pairClashes(place, low, high)
     if (this.kind === 'open') {
-      return `${answer ? `You heard a ${answer.name!.toLowerCase()}. ` : ''}${low} and ${high} are a ${distance}. People and styles differ on it: some hear a blend, others a clash.`
+      const heard = answer?.name as typeof answers[number] | undefined
+      return sentences(heard && (t => t.blend.youHeard[heard]), t => t.blend.differs(low, high, distance))
     }
     const first = !this.round && this.counted === 6 && this.trials.at(-1)!.independent
-    return `${low} and ${high} ${effectOf(...pair)}. This distance is ${distance === 'octave' ? 'an' : 'a'} ${distance}.${
-      first ? ' What blends also depends on what you are used to, the style and the music around it.' : ''}`
+    const effect = effectOf(...pair) as typeof answers[number]
+    return sentences(t => t.blend.explain(low, high, effect, distance), first && (t => t.blend.first))
   }
 
   protected marks(): Marks {
@@ -119,10 +116,10 @@ export class BlendLesson extends KeyLesson {
   }
 
   protected override get summary() {
-    if (this.kind === 'open') return 'This listening round has no score.'
+    if (this.kind === 'open') return (t => t.blend.noScore) as Line
     const { trials } = this
     const [before, step] = [stepOf(trials.slice(0, -1)), stepOf(trials)]
     if (this.kind === 'easier' || step === before) return super.summary
-    return `${super.summary} ${step > before ? `Up to step ${step}` : `The next new round goes back to step ${step}`}: ${levels[step]}.`
+    return sentences(super.summary, t => t.common[step > before ? 'stepUp' : 'stepDown'](step, t.blend.levels[step]))
   }
 }

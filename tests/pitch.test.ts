@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cue, GardenAudio } from '../src/audio'
 import { BirdRow } from '../src/controls'
 import type { Drawing } from '../src/garden'
+import { type Line } from '../src/language'
 import { Interruption } from '../src/interruption'
 import { easierPitch, freshPitch, freshTune, pitchRounds, readPitch, type PitchExample } from '../src/lessons/examples'
 import { accepts, explain, PitchLesson, solution, type PitchGarden, type PitchProgress } from '../src/lessons/pitch'
 import { pitchStages, type PitchStage } from '../src/review'
 import { callLength, pitches, singers, type Note } from '../src/sounds'
 import { cents, joins, peak, player, rate, spectrum, sung } from './recordings'
+import { said, type Said } from './lesson'
 
 const [higher, order, tune] = pitchStages
 
@@ -19,12 +21,12 @@ function seeded(seed = 7) {
 function open(stage: PitchStage, progress?: PitchProgress) {
   const state = {
     cues: [] as Cue[], phase: '', shown: '', marks: undefined as readonly string[] | undefined, question: '', word: undefined as string | undefined,
-    verdict: '', drawing: undefined as Drawing | undefined, slow: false,
+    verdict: '', drawing: undefined as Said<Drawing> | undefined, slow: false,
     result: { text: '', next: '', count: '' }, saved: progress, completed: 0, recalled: [] as boolean[], places: [] as string[],
   }
-  const show = (phase: string, message: string) => {
+  const show = (phase: string, message?: Line) => {
     state.phase = phase
-    state.shown = message
+    state.shown = said(message) ?? ''
     if (phase !== 'visitor') return
     state.drawing = undefined
     state.verdict = ''
@@ -35,17 +37,17 @@ function open(stage: PitchStage, progress?: PitchProgress) {
       show(phase, message)
       state.marks = marks
     },
-    ask(question = '', word) {
+    ask(question, word) {
       state.phase = 'question'
-      state.question = question
-      state.word = word
+      state.question = said(question) ?? ''
+      state.word = said(word)
     },
     caption() {},
     verdict(text) { state.verdict = text },
-    picture(drawing) { state.drawing = drawing },
+    picture(drawing) { state.drawing = said(drawing) },
     result(text, next, _place, extras) {
       state.phase = 'confirmed'
-      state.result = { text, next, count: extras?.count ?? '' }
+      state.result = { text: said(text), next: said(next), count: said(extras?.count) ?? '' }
     },
     get slow() { return state.slow },
   }
@@ -173,7 +175,7 @@ describe('answers', () => {
   })
 
   it('names what was right or wrong in one plain sentence', () => {
-    const say = (stage: PitchStage, id: string, answer: number[]) => explain(stage, readPitch(id), answer)
+    const say = (stage: PitchStage, id: string, answer: number[]) => said(explain(stage, readPitch(id), answer))
     expect(say(higher, 'higher-flute-60-67-higher', [1])).toBe('The right bird sang higher: G is above low C.')
     expect(say(higher, 'higher-flute-60-72-lower', [1])).toBe('You chose the right bird, but the left bird sang lower: low C is below high C.')
     expect(say(order, 'order-flute-67-60-72', [1, 0, 2])).toBe('From lowest to highest the birds sang low C, G and high C.')

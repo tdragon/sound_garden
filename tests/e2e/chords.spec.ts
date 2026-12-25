@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { changeRounds, chordOn, scaleOf, scaleRounds, triadOf, triadRounds, type Quality } from '../../src/lessons/examples'
 import type { KeyProgress } from '../../src/lessons/notes'
 import type { Saved } from '../../src/progress'
 import { enter, hide, keyboardPlayer, named, saved, touchPlayer, visit, type Player } from './fixtures'
-import { caption, run, targetsAreClear } from './visit'
+import { caption, inBoth, inEnglish, run, targetsAreClear, test } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -312,6 +312,7 @@ for (const [game, one, two, trials] of [
 ] as const) test(`${game}: two rounds that differ only in the answer look the same before it, ${one}`, async ({ browser }) => {
   const [first, second] = await Promise.all([one, two].map(async id => {
     const page = await browser.newPage(keyboardPlayer.use as object)
+    await inEnglish(page)
     const all = await views(page, game, id, [...trials])
     await page.close()
     return all
@@ -434,6 +435,7 @@ test('the garden and all four games start without an account, a sign-in or a per
 for (const [width, height] of [[360, 800], [844, 390], [820, 1180], [1280, 800], [667, 375]] as const) {
   test(`every text, key and button of the four games stays apart and on screen at ${width}x${height}`, async ({ browser }) => {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: width !== 1280 })
+    await inEnglish(page)
     const player = { ...touchPlayer, press: (target: Parameters<Player['press']>[0]) => target.click() }
     // The longest results: a set that has just ended with a miss that also leads a step down.
     const ended = (id: string, size: number) => [...up(id, size - 3).map(trial => ({ ...trial, correct: false })), ...up(id, 2)]
@@ -443,7 +445,8 @@ for (const [width, height] of [[360, 800], [844, 390], [820, 1180], [1280, 800],
       ...only('Major or minor', 'chord-68-71-75', ended('chord-60-64-67', 6)), ...only('Build the chord', 'chord-68-71-75', ended('chord-60-64-67', 6)),
       ...only('Chord changes', 'changes-70-4-1-4-5', four),
     })
-    const apart = async (state: string) => {
+    const apart = (state: string) => inBoth(page, language => apartIn(`${state} in ${language}`))
+    const apartIn = async (state: string) => {
       await page.evaluate(() => scrollTo(0, 0))
       const boxes = await page.locator('header, .bubble, #piano:visible').evaluateAll(all => all.map(node => {
         const { left, right, top, bottom } = node.getBoundingClientRect()
@@ -499,6 +502,7 @@ for (const [width, height] of [[844, 390], [667, 375]] as const) for (const game
   test(`the marks and both names of a shared key fit in it after a miss in ${game} at ${width}x${height}`, async ({ browser }) => {
     for (const id of ['chord-61-65-68', 'chord-68-71-75']) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true })
+      await inEnglish(page)
       await garden(page, touchPlayer, only(game, id, up('chord-60-64-67', 2)))
       await visit(page, touchPlayer, game)
       await asked(page)

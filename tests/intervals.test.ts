@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { KeyAnswer } from '../src/garden'
 import { easierLeap, freshLeap, leapNames, leapOf, leapParts, leapRounds, leaps, readKeys, reviewLeap, type Leap } from '../src/lessons/examples'
 import { IntervalsLesson, spell, type LeapProgress } from '../src/lessons/intervals'
-import { keysOpen, seeded } from './lesson'
+import { keysOpen, said, seeded } from './lesson'
 
 const fresh: LeapProgress = { used: [], trials: [], second: [], mastered: false, taught: 3 }
 const trial = (i: number) => ({ id: `leap-flute-60-${i % 2 ? 62 : 67}/${i + 2}`, correct: true, independent: true, guided: false })
@@ -42,7 +42,7 @@ describe('a round of Intervals', () => {
         else lesson.recall({ day: 7, step: 0 })
         const [first, second] = leap()
         const name = leapOf([first, second])
-        expect(state.view).toMatchObject({ low, given: first, names: { choices: leapNames } })
+        expect(state.view).toMatchObject({ low, given: first, names: { choices: leapNames.map(id => ({ id })) } })
         expect(state.view!.active).toBeUndefined()
         expect(confirm({ key: second, name })).toEqual([first, second, first, second])
         expect(state.verdict).toBe('Right')
@@ -88,11 +88,11 @@ describe('a round of Intervals', () => {
       }
     }
     play(6, 2)
-    expect(lesson.card).toBe('Part 1: 0 right in this set, 5 of 6 needed')
+    expect(said(lesson.card)).toBe('Part 1: 0 right in this set, 5 of 6 needed')
     expect(state.result.count).toBe('Part 1. That set ended with 4 right, 5 needed. New set: 0 right so far. 5 more needed, 6 rounds left in this set.')
     play(6, 1)
     expect(state.result.count).toBe('Part 1 is done: at least 5 of 6 right in one set. Part 2 is open.')
-    expect(lesson.card).toBe('Part 2: 0 right in this set, 7 of 8 needed')
+    expect(said(lesson.card)).toBe('Part 2: 0 right in this set, 7 of 8 needed')
     expect(state.saved!.mastered).toBe(false)
     // Two practice rounds bring the thirds, once.
     for (const second of [64, 63]) {
@@ -106,11 +106,11 @@ describe('a round of Intervals', () => {
     play(8, 2)
     expect(lesson.count.mastered).toBe(false)
     play(8, 1)
-    expect(lesson.card).toBe('Mastered')
+    expect(said(lesson.card)).toBe('Mastered')
     expect(state.result.count).toBe('Mastered: at least 7 of 8 right in one set.')
     expect(state.saved!).toMatchObject({ mastered: true, taught: 5 })
     const later = open(state.saved!)
-    expect(later.lesson.card).toBe('Mastered')
+    expect(said(later.lesson.card)).toBe('Mastered')
   })
 
   it('opens part 2 with every used round, wherever part 1 was left and loaded again', () => {
@@ -134,7 +134,7 @@ describe('a round of Intervals', () => {
         if (i === reload) run = open(run.state.saved)
         round()
       }
-      expect(run.lesson.card).toBe('Mastered')
+      expect(said(run.lesson.card)).toBe('Mastered')
       expect(new Set(heard.map(id => id.split('/')[0])).size).toBe(24)
       expect(run.state.saved!.used).toEqual(heard)
     }
@@ -179,7 +179,7 @@ describe('a round of Intervals', () => {
       expect(first!.at + first!.sustain!).toBeGreaterThan(second!.at)
       const place = [notes.slice(0, 2), notes.slice(2)].findIndex(pair => leapOf(pair) === missed)
       expect(state.caption).toBe(`Which leap was the ${missed}, the first or the second?`)
-      expect(state.view).toMatchObject({ active: [], names: { choices: ['first', 'second'] } })
+      expect(state.view).toMatchObject({ active: [], names: { choices: [{ id: 'first' }, { id: 'second' }] } })
       const right = i === 5
       confirm({ name: ['first', 'second'][right ? place : 1 - place]! })
       expect(state.verdict).toBe(right ? 'Right' : 'Not quite')
@@ -216,7 +216,7 @@ describe('the first visit to Intervals', () => {
     expect(seen.slice(0, 2)).toEqual(['C up to D is a major second.', 'C up to G is a perfect fifth.'])
     expect(lesson.count.left).toBe(6)
     lesson.next()
-    expect(state.view!.names!.choices).toEqual(['major second', 'perfect fifth'])
+    expect(state.view!.names!.choices.map(({ text }) => text)).toEqual(['major second', 'perfect fifth'])
   })
 })
 

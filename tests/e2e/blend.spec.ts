@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { blendRounds, distanceOf, effectOf, settleRounds, settling } from '../../src/lessons/examples'
 import { spell } from '../../src/lessons/intervals'
 import type { Saved } from '../../src/progress'
 import { enter, hide, keyboardPlayer, named, saved, touchPlayer, visit, type Player } from './fixtures'
-import { caption, run, targetsAreClear } from './visit'
+import { caption, inBoth, inEnglish, run, targetsAreClear, test } from './visit'
 
 declare global {
   interface Window {
@@ -254,6 +254,7 @@ test('a blend and a clash from one lowest note show the same page before the ans
   const used = [...blend, ...clash].filter(id => !ids.includes(id)).sort()
   const seen = await Promise.all(ids.map(async (id, i) => {
     const page = await browser.newPage(phone)
+    await inEnglish(page)
     await garden(page, touchPlayer, { blend: { ...none, used, listened: 0 } })
     await page.evaluate(draw => { Math.random = () => draw }, i * .9)
     await visit(page, touchPlayer, 'Blend or clash')
@@ -278,6 +279,7 @@ test('a blend and a clash from one lowest note show the same page before the ans
 test('trying a key that settles the clash and one that does not show the same page', async ({ browser }) => {
   const seen = await Promise.all([67, 61, 65].map(async pitch => {
     const page = await browser.newPage(phone)
+    await inEnglish(page)
     await garden(page, touchPlayer, { settle: { ...none, used: clashes.filter(id => id !== 'settle-60-62') } })
     await visit(page, touchPlayer, 'Settle the clash')
     const views = [await everything(page)]
@@ -555,11 +557,13 @@ test('help, the easier retry and listening rounds leave the count unchanged', as
 for (const [width, height] of [[360, 800], [844, 390], [820, 1180], [1280, 800]] as const) {
   test(`every text and button of the four activities stays apart at ${width}x${height}`, async ({ browser }) => {
     const page = await browser.newPage({ viewport: { width, height } })
+    await inEnglish(page)
     const player = { ...touchPlayer, press: (target: Parameters<Player['press']>[0]) => target.click() }
     // The longest result: the first finished set, ended by a miss that moves a step down.
     const trials = [61, 67, 61, 67, 61].map((high, i) => ({ ...right, id: `blend-60-${high}/${i + 50}`, correct: i > 1 }))
     await garden(page, player, { blend: { ...none, trials, listened: 0 } })
-    const apart = async (state: string) => {
+    const apart = (state: string) => inBoth(page, language => apartIn(`${state} in ${language}`))
+    const apartIn = async (state: string) => {
       const boxes = await page.locator('header, .bubble, #piano:visible, .experiment:visible').evaluateAll(all => all.map(node => {
         const { left, right, top, bottom } = node.getBoundingClientRect()
         return { left, right, top, bottom }

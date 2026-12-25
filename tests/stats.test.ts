@@ -21,9 +21,10 @@ import { pitchStages, Reviews, type Exercise, type PitchStage, type Stage } from
 import type { TuneNote } from '../src/scoring'
 import type { Voice } from '../src/sounds'
 import {
-  enough, kept, latest, mostWeak, notEnough, patterns, resultsOf, Stats, weakAreas, type Answer, type Answered, type Game, type SavedStats,
+  enough, kept, latest, mostWeak, patterns, resultsOf, Stats, weakAreas, type Answer, type Answered, type Game, type SavedStats,
 } from '../src/stats'
-import { keysOpen, setup, tunesOpen } from './lesson'
+import { en } from '../src/texts/en'
+import { keysOpen, said, setup, tunesOpen } from './lesson'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -147,16 +148,15 @@ function keys(b: Book, name: KeyGame, make: Make = keyGames[name]) {
   const notes = () => notesIn(game.state.saved!)
   return { ...game, notes }
 }
-const title = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 const other = (quality: string) => quality === 'major' ? 'minor' : 'major'
 // The right answers to a round without help.
 const solved: Record<KeyGame, (notes: readonly number[]) => KeyAnswer[]> = {
   'Named notes': notes => notes.map(pitch => ({ key: pitch, name: 'CDEFG'[[60, 62, 64, 65, 67].indexOf(pitch)]!, place: pitch })),
   Intervals: notes => [{ key: notes[1], name: leapOf(notes) }],
-  'Blend or clash': ([a, b]) => [{ name: title(effectOf(a!, b!)) }],
+  'Blend or clash': ([a, b]) => [{ name: effectOf(a!, b!) }],
   'Settle the clash': ([stays]) => [{ key: settling(stays!)[0] }],
-  Scales: notes => [{ name: title(qualityOf(notes)) }, { keys: [...notes] }],
-  'Major or minor': notes => [{ name: title(qualityOf(notes)) }],
+  Scales: notes => [{ name: qualityOf(notes) }, { keys: [...notes] }],
+  'Major or minor': notes => [{ name: qualityOf(notes) }],
   'Build the chord': notes => [{ keys: [...notes] }],
   'Chord changes': ([, ...steps]) => [{ keys: steps }],
 }
@@ -291,7 +291,7 @@ describe('the answer that each game saves', () => {
       listen()
       const effect = effectOf(...notes() as [number, number])
       const wrong = effect === 'blend' ? 'clash' : 'blend'
-      confirm({ name: title(right ? effect : wrong) })
+      confirm({ name: right ? effect : wrong })
       expect(b.all()).toEqual([without('Blend or clash', right, [effect], right ? [] : [`${effect} > ${wrong}`])])
     }
   })
@@ -321,7 +321,7 @@ describe('the answer that each game saves', () => {
       lesson.stage()
       listen()
       const quality = qualityOf(notes())
-      confirm({ name: title(name ? quality : other(quality)) }, { keys: notes().map((note, i) => (wrong as readonly number[]).includes(i) ? note + 1 : note) })
+      confirm({ name: name ? quality : other(quality) }, { keys: notes().map((note, i) => (wrong as readonly number[]).includes(i) ? note + 1 : note) })
       expect(b.all()).toEqual([without('Scales', name && !wrong.length, [quality, ...allSteps],
         [...name ? [] : [`${quality} > ${other(quality)}`], ...wrong.map(i => `step ${i + 1}`)])])
     }
@@ -334,7 +334,7 @@ describe('the answer that each game saves', () => {
       lesson.stage()
       listen()
       const quality = qualityOf(notes())
-      confirm({ name: title(right ? quality : other(quality)) })
+      confirm({ name: right ? quality : other(quality) })
       expect(b.all()).toEqual([without('Major or minor', right, [quality], right ? [] : [`${quality} > ${other(quality)}`])])
     }
   })
@@ -750,11 +750,11 @@ describe('help, reviews and rounds that are not saved', () => {
     'Named notes': [7, ([one]) => [{ key: one, place: one === 60 ? 62 : 60 }, { key: 60 }], notes => notes.map((note, i) =>
       ({ asked: [letterOf(note), 'key', ...i ? [] : ['place']], slips: i ? note === 60 ? [] : ['key'] : ['place'] }))],
     Intervals: [1, ([, two]) => [{ key: two! + 1, name: 'major second' }], () => [{ asked: ['major second'], slips: ['key'] }]],
-    'Blend or clash': [1, ([a, b]) => [{ name: effectOf(a!, b!) === 'blend' ? 'Clash' : 'Blend' }], ([a, b]) =>
+    'Blend or clash': [1, ([a, b]) => [{ name: effectOf(a!, b!) === 'blend' ? 'clash' : 'blend' }], ([a, b]) =>
       [effectOf(a!, b!) === 'blend' ? { asked: ['blend'], slips: ['blend > clash'] } : { asked: ['clash'], slips: ['clash > blend'] }]],
     'Settle the clash': [1, ([, moves]) => [{ key: moves }], () => [{ asked: expect.any(Array), slips: ['minor second'] }]],
     Scales: [3, notes => [{ keys: notes.map((note, i) => i === 5 ? note + 1 : note) }], () => [{ asked: ['step 6', 'step 7'], slips: ['step 6'] }]],
-    'Major or minor': [1, notes => [{ name: title(other(qualityOf(notes))) }], notes =>
+    'Major or minor': [1, notes => [{ name: other(qualityOf(notes)) }], notes =>
       [{ asked: [qualityOf(notes)], slips: [`${qualityOf(notes)} > ${other(qualityOf(notes))}`] }]],
     'Build the chord': [1, ([low, middle, top]) => [{ keys: [low!, middle! - 2, top!] }], () => [{ asked: ['middle note'], slips: ['middle note'] }]],
     'Chord changes': [1, ([, one, two]) => [{ keys: [two!, one!] }], ([, one, two]) => [{ asked: [`${one}`, `${two}`], slips: [`${one} > ${two}`, `${two} > ${one}`] }]],
@@ -786,7 +786,7 @@ describe('help, reviews and rounds that are not saved', () => {
       listen()
       const heard = notes()
       if (name === 'Scales') {
-        confirm({ name: title(qualityOf(heard)) }, { keys: scaleOf(heard[0]!, other(qualityOf(heard)) as 'major', 3) })
+        confirm({ name: qualityOf(heard) }, { keys: scaleOf(heard[0]!, other(qualityOf(heard)) as 'major', 3) })
         expect(b.one()).toEqual(helped(without('Scales', false, [qualityOf(heard), 'step 2', 'step 3'], ['step 3'])))
       } else {
         confirm({ key: heard.at(-1)! - 1 })
@@ -802,10 +802,10 @@ describe('help, reviews and rounds that are not saved', () => {
       if (review) lesson.recall(later)
       else lesson.stage()
       listen()
-      confirm({ name: title(other(qualityOf(notes()))) })
+      confirm({ name: other(qualityOf(notes())) })
       lesson.next()
       listen()
-      confirm({ name: title(qualityOf(notes())) })
+      confirm({ name: qualityOf(notes()) })
       expect(b.one()).toEqual({ game: 'Major or minor', day, right: true, help: true, review })
     }
   })
@@ -818,7 +818,7 @@ describe('help, reviews and rounds that are not saved', () => {
     lesson.stage()
     listen()
     expect(state.caption).toContain('No score here')
-    confirm({ name: 'Blend' })
+    confirm({ name: 'blend' })
     expect(b.all()).toEqual([])
   })
 })
@@ -874,7 +874,7 @@ it('writes nothing back after the site data is cleared', () => {
 describe('weak areas', () => {
   // `misses` of `n` answers in Keep the beat came late.
   const late = (n: number, misses: number) => answers(n, i => ({ slips: i < misses ? ['late'] : [] }))
-  const texts = (saved: SavedStats) => weakAreas(saved).map(({ text }) => text)
+  const texts = (saved: SavedStats) => weakAreas(saved).map(({ text }) => said(text))
 
   it('need 8 answers, 3 slips and a share of 30%, from both sides', () => {
     expect([latest, enough, mostWeak]).toEqual([20, 8, 3])
@@ -1003,10 +1003,10 @@ describe('weak areas', () => {
 })
 
 describe('the page', () => {
-  const lines = (saved: SavedStats, name: string) => resultsOf(saved).skills.flatMap(({ games }) => games).find(game => game.name === name)!.lines
+  const lines = (saved: SavedStats, name: string) => resultsOf(saved).skills.flatMap(({ games }) => games).find(({ game }) => en.names[game] === name)!.lines.map(said)
 
   it('has the seven skills with the 18 games in their order', () => {
-    expect(resultsOf({}).skills.map(({ name, games }) => [name, games.map(({ name }) => name)])).toEqual([
+    expect(resultsOf({}).skills.map(({ name, games }) => [said(name), games.map(({ game }) => en.names[game])])).toEqual([
       ['Voices', ['Find the bird']], ['Beat and rhythm', ['Keep the beat', 'Echo the rhythm']],
       ['Pitch', ['Higher or lower', 'Order the notes', 'Follow the tune']], ['Notes and intervals', ['Named notes', 'Intervals']],
       ['Blend', ['Blend or clash', 'Settle the clash']], ['Scales and chords', ['Scales', 'Major or minor', 'Build the chord', 'Chord changes']],
@@ -1015,11 +1015,11 @@ describe('the page', () => {
   })
 
   it('says when there are not enough rounds and when nothing is weak', () => {
-    expect(notEnough).toBe('Not enough rounds yet')
-    expect(resultsOf({}).note).toBe('Not enough rounds yet.')
-    expect(resultsOf({ Scales: alone(answers(7, () => ({ right: false }))) }).note).toBe('Not enough rounds yet.')
-    expect(resultsOf({ Scales: alone(answers(8)) })).toMatchObject({ weak: [], note: 'No weak area stands out.' })
-    expect(resultsOf({ Scales: alone(answers(8, () => ({ right: false }))) })).toMatchObject({ weak: [{ game: 'Scales' }], note: undefined })
+    expect(en.results.notEnough).toBe('Not enough rounds yet')
+    expect(said(resultsOf({}).note)).toBe('Not enough rounds yet.')
+    expect(said(resultsOf({ Scales: alone(answers(7, () => ({ right: false }))) }).note)).toBe('Not enough rounds yet.')
+    expect(said(resultsOf({ Scales: alone(answers(8)) }))).toMatchObject({ weak: [], note: 'No weak area stands out.' })
+    expect(said(resultsOf({ Scales: alone(answers(8, () => ({ right: false }))) }))).toMatchObject({ weak: [{ game: 'Scales' }], note: undefined })
     expect(lines({}, 'Scales')).toEqual(['0 answers without help. Not enough rounds yet.'])
     expect(lines({ Scales: alone(answers(7)) }, 'Scales')[0]).toBe('7 of the latest 7 right. Not enough rounds yet.')
     expect(lines({ Scales: alone(answers(8)) }, 'Scales')[0]).toBe('8 of the latest 8 right.')
@@ -1027,9 +1027,9 @@ describe('the page', () => {
 
   it('sums the latest 20 of each game of a skill', () => {
     const saved: SavedStats = { 'Stage 2': alone([...answers(5, () => ({ right: false })), ...answers(20)]), 'Stage 3': alone(answers(4, i => ({ right: !i }))) }
-    expect(resultsOf(saved).skills.map(({ text }) => text).slice(0, 2)).toEqual(['0 answers without help. Not enough rounds yet.', '21 of 24 right without help.'])
-    expect(resultsOf({ 'Stage 2': alone(answers(4)), 'Stage 3': alone(answers(3)) }).skills[1]!.text).toBe('7 of 7 right without help. Not enough rounds yet.')
-    expect(resultsOf({ 'Stage 2': alone(answers(4)), 'Stage 3': alone(answers(4)) }).skills[1]!.text).toBe('8 of 8 right without help.')
+    expect(resultsOf(saved).skills.map(({ text }) => said(text)).slice(0, 2)).toEqual(['0 answers without help. Not enough rounds yet.', '21 of 24 right without help.'])
+    expect(said(resultsOf({ 'Stage 2': alone(answers(4)), 'Stage 3': alone(answers(3)) }).skills[1]!.text)).toBe('7 of 7 right without help. Not enough rounds yet.')
+    expect(said(resultsOf({ 'Stage 2': alone(answers(4)), 'Stage 3': alone(answers(4)) }).skills[1]!.text)).toBe('8 of 8 right without help.')
   })
 
   it('compares with the 20 answers before only when both groups have 8', () => {
@@ -1064,8 +1064,8 @@ it('changes no goal, count, step, example or review date', () => {
       for (let i = 0; i < 14; i++) {
         game.lesson.stage()
         game.listen()
-        if (game.state.caption.includes('No score here')) game.confirm({ name: 'Blend' })
-        else game.confirm(...(i % 4 === 3 && name === 'Major or minor' ? [{ name: 'Major' }] : solved[name](notesIn(game.state.saved!))))
+        if (game.state.caption.includes('No score here')) game.confirm({ name: 'blend' })
+        else game.confirm(...(i % 4 === 3 && name === 'Major or minor' ? [{ name: 'major' }] : solved[name](notesIn(game.state.saved!))))
       }
       store.set(({ 'Named notes': 'notes', Intervals: 'intervals', 'Blend or clash': 'blend', 'Settle the clash': 'settle', Scales: 'scales',
         'Major or minor': 'chords', 'Build the chord': 'build', 'Chord changes': 'changes' } as const)[name], game.state.saved as LeapProgress & { listened: number })

@@ -2,14 +2,15 @@ import type { Cue, GardenAudio } from './audio'
 import type { GardenAction, mountGarden } from './garden'
 import type { Interruption } from './interruption'
 import { isBlack, namesOf } from './keyboard'
+import { say, texts, type Line } from './language'
 import type { Waves } from './sounds'
 
 type Garden = Pick<ReturnType<typeof mountGarden>, 'showKeys' | 'wave'>
 
 export type ExperimentView =
-  | { name: 'Slide two tones', hz: number, texts: readonly string[] }
+  | { name: 'Slide two tones', hz: number, texts: readonly Line[] }
   | {
-    name: 'Hidden notes', part: 0 | 1, texts: readonly string[]
+    name: 'Hidden notes', part: 0 | 1, texts: readonly Line[]
     // The hidden notes of the low note that were heard, from 1.
     found: readonly number[]
     // The pairs that were heard, and the one that is drawn.
@@ -21,10 +22,10 @@ export type ExperimentView =
 
 export const tones = { from: 440, to: 600 }
 // What the player hears in each range of distances, in Hz.
-const ranges = [
-  { from: 1, to: 10, text: 'The sound swells and fades. The two waves help each other, then cancel each other.' },
-  { from: 20, to: 60, text: 'The wobble is now too fast to follow, so it sounds rough.' },
-  { from: 120, to: 160, text: 'Now most people hear two separate notes.' },
+const ranges: { from: number, to: number, text: Line }[] = [
+  { from: 1, to: 10, text: t => t.slide.beats },
+  { from: 20, to: 60, text: t => t.slide.rough },
+  { from: 120, to: 160, text: t => t.slide.two },
 ]
 // How long a range sounds before its text, in ms.
 const stay = 2000
@@ -82,7 +83,7 @@ export class SlideTones {
 
   private show() {
     const texts = ranges.flatMap(({ text }, i) => this.heard.has(i) ? [text] : [])
-    this.garden.showKeys('playing', 'Move the slider and listen.', { low: 60, experiment: { name: 'Slide two tones', hz: this.hz, texts } })
+    this.garden.showKeys('playing', t => t.slide.move, { low: 60, experiment: { name: 'Slide two tones', hz: this.hz, texts } })
     if (this.still.matches) this.garden.wave(stillWave(this.hz))
   }
 }
@@ -95,7 +96,8 @@ export const lowNote = 48
 export const partials = (pitch: number) => Array.from({ length: 6 }, (_, i) => ({ hz: hertz(pitch) * (i + 1), gain: .09 / Math.sqrt(i + 1) }))
 // The key nearest to a pitch in Hz.
 export const nearestKey = (hz: number) => Math.round(69 + 12 * Math.log2(hz / 440))
-const full = (pitch: number) => namesOf(pitch)[0]! + (Math.floor(pitch / 12) - 1)
+const octaved = (pitch: number) => [namesOf(pitch)[0]!, Math.floor(pitch / 12) - 1] as const
+const full = (pitch: number) => texts().note.high(...octaved(pitch))
 
 export interface Touch { kind: 'match' | 'rub', left: number, right: number }
 
@@ -108,13 +110,10 @@ export function touches(left: number, right: number): Touch[] {
 }
 
 export const pairs = [
-  { name: 'Fifth', notes: [60, 67] }, { name: 'Minor second', notes: [60, 61] },
+  { name: 'fifth', notes: [60, 67] }, { name: 'minor second', notes: [60, 61] },
 ] as const satisfies readonly { name: string, notes: readonly [number, number] }[]
 
 const wave = (waves: Waves['waves'], ms = 1200): Waves => ({ voice: 'generated', waves, ms })
-const overtones = 'One note holds quieter, higher notes. They are called overtones.'
-const nearly = 'Hidden note 4 is only close to E5: it sounds a little lower than the key.'
-const rough = 'In a fifth, some hidden notes match. In a minor second, they rub against each other, and you hear that as rough.'
 
 export class HiddenNotes {
   private part: 0 | 1 = 0
@@ -172,10 +171,10 @@ export class HiddenNotes {
 
   private show() {
     const { part, found, drawn } = this
-    this.garden.showKeys('playing', part ? 'Play both pairs. Then tap a mark to hear its two notes.' : 'Press a hidden note. Then the low note plays again.', {
+    this.garden.showKeys('playing', part ? t => t.hidden.pairs : t => t.hidden.press, {
       low: 60, experiment: {
         name: 'Hidden notes', part, found: [...found], pairs: [...this.pairs], drawn,
-        texts: part ? this.pairs.length > 1 ? [rough] : [] : [...found.length ? [overtones] : [], ...found.includes(4) ? [nearly] : []],
+        texts: part ? this.pairs.length > 1 ? [t => t.hidden.rough] : [] : [...found.length ? [(t => t.hidden.overtones) as Line] : [], ...found.includes(4) ? [(t => t.hidden.nearly) as Line] : []],
       },
     })
   }
@@ -194,7 +193,7 @@ function keyboard(found: readonly number[]) {
     const [x, width, height] = black ? [left(pitch) - 7, 14, 50] : [left(pitch), whole, 84]
     const note = marked.get(pitch)
     return `<rect class="${black ? 'ebony' : 'ivory'}${note ? ' found' : ''}" x="${x}" y="1" width="${width}" height="${height}" rx="3"/>${
-      note ? `<text x="${x + width / 2}" y="62">${note}</text><text x="${x + width / 2}" y="78">${full(pitch)}</text>` : ''}`
+      note ? `<text x="${x + width / 2}" y="62">${note}</text><text x="${x + width / 2}" y="78">${texts().note.highLabel(...octaved(pitch))}</text>` : ''}`
   }
   return `<svg viewBox="-1 0 ${14 * whole + 2} 87" aria-hidden="true">${
     [...pitches.filter(pitch => !isBlack(pitch)), ...pitches.filter(isBlack)].map(key).join('')}</svg>`
@@ -214,10 +213,11 @@ function columns(which: number) {
   const places = all.map(({ left, right }) => above = Math.min(above - size.step, (heights[0]![left]! + heights[1]![right]!) / 2))
   const at = places.map((place, i) => Math.max(place, size.step / 2 + (places.length - 1 - i) * size.step))
   const middle = size.width / 2
-  const named = notes.map(full)
-  const told = all.map(({ kind, left, right }) => `Note ${left + 1} of ${named[0]} ${kind === 'match' ? 'matches' : 'rubs against'} note ${right + 1} of ${named[1]}`)
+  const named = notes.map(pitch => texts().note.highLabel(...octaved(pitch)))
+  const [one, two] = [full(notes[0]), full(notes[1])]
+  const told = all.map(({ kind, left, right }) => texts().hidden.touch(kind, left + 1, one, right + 1, two))
   return {
-    text: `The first six notes inside ${named.join(' and ')}, from low to high. ${told.join('. ')}.`,
+    text: texts().hidden.drawing(one, two, told),
     html: `<svg viewBox="0 0 ${size.width} ${size.height}" aria-hidden="true">
       ${all.map(({ kind, left, right }, i) => `<path class="${kind}" d="M${size.left} ${heights[0]![left]}L${middle} ${at[i]}L${size.right} ${heights[1]![right]}"/>`).join('')}
       ${heights.map((column, side) => {
@@ -252,6 +252,7 @@ export function mountExperiments(emit: (action: GardenAction) => void) {
   const hidden = find('#hidden-notes')
   const drawing = find('#columns')
   let drawn: number | undefined
+  let written = texts()
 
   const move = (hz: number) => emit({ type: 'slide', hz: Math.max(tones.from, Math.min(tones.to, hz)) })
   tone.oninput = () => move(tone.valueAsNumber)
@@ -282,12 +283,13 @@ export function mountExperiments(emit: (action: GardenAction) => void) {
       hidden.hidden = view?.name !== 'Hidden notes'
       if (!view) return
       const section = slide.hidden ? hidden : slide
+      const t = texts()
       if (view.name === 'Slide two tones') {
-        const apart = `${view.hz - tones.from} Hz apart`
+        const apart = t.slide.apart(view.hz - tones.from)
         tone.value = String(view.hz)
-        tone.setAttribute('aria-valuetext', `${view.hz} Hz, ${apart}`)
+        tone.setAttribute('aria-valuetext', `${t.slide.hertz(view.hz)}, ${apart}`)
         tone.style.setProperty('--level', `${(view.hz - tones.from) / (tones.to - tones.from) * 100}%`)
-        find('#pitch').textContent = `${view.hz} Hz`
+        find('#pitch').textContent = t.slide.hertz(view.hz)
         find('#apart').textContent = apart
       } else {
         const { part, found, pairs: heard } = view
@@ -295,23 +297,26 @@ export function mountExperiments(emit: (action: GardenAction) => void) {
         find('#one').hidden = part !== 0
         find('#two').hidden = part !== 1
         find('#found').innerHTML = keyboard(found)
-        find('#found').setAttribute('aria-label', found.length ? `Piano keys. ${[...found].sort().map(note =>
-          `Hidden note ${note} is ${note === 4 ? 'close to ' : ''}${full(nearestKey(partials(lowNote)[note]!.hz))}`).join('. ')}.` : 'Piano keys. No hidden note found yet.')
+        find('#found').setAttribute('aria-label', found.length ? t.hidden.found([...found].sort().map(n => {
+          const [letter, octave] = octaved(nearestKey(partials(lowNote)[n]!.hz))
+          return { n, letter, octave }
+        })) : t.hidden.none)
         find('#pairs').querySelectorAll('button').forEach((button, i) => {
           const { name, notes } = pairs[i]!
-          button.textContent = heard.includes(i) ? `${name}: ${notes.map(full).join(' and ')}` : `${i ? 'Second' : 'First'} pair`
+          button.textContent = heard.includes(i) ? `${t.hidden.pair[name]}: ${t.hidden.notes(full(notes[0]), full(notes[1]))}` : i ? t.hidden.secondPair : t.hidden.firstPair
           button.setAttribute('aria-pressed', String(view.drawn === i))
         })
         find('#meeting').hidden = view.drawn === undefined
         // The buttons stay while the drawing does, so the focus does too.
-        if (view.drawn !== drawn) {
+        if (view.drawn !== drawn || t !== written) {
           drawn = view.drawn
+          written = t
           const { html, text } = drawn === undefined ? { html: '', text: '' } : columns(drawn)
           drawing.innerHTML = html
           drawing.setAttribute('aria-label', text)
         }
       }
-      tell(section.querySelector('.told')!, view.texts)
+      tell(section.querySelector('.told')!, view.texts.map(say))
       for (const control of section.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) control.disabled = !usable
     },
     focus() { (slide.hidden ? find('#inside button') : tone).focus({ preventScroll: true }) },

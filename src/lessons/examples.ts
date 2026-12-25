@@ -1,4 +1,5 @@
 import type { Pair, Position } from '../controls'
+import type { Choice } from '../garden'
 import type { Exercise, PitchStage, ReviewDay } from '../review'
 import { staffPitches } from '../keyboard'
 import type { TuneNote } from '../scoring'
@@ -491,6 +492,8 @@ export function exampleSettle(question: readonly number[], random = Math.random)
 
 export type Quality = 'major' | 'minor'
 export const qualities = ['major', 'minor'] as const
+// The two answers of Scales and Major or minor.
+export const kinds = qualities.map((id): Choice => ({ id, text: t => t.quality[id] }))
 // The steps of a scale in semitones above its first note. Minor is natural minor.
 export const scales: Record<Quality, readonly number[]> = { major: [0, 2, 4, 5, 7, 9, 11, 12], minor: [0, 2, 3, 5, 7, 8, 10, 12] }
 export const scaleOf = (first: number, quality: Quality, length = 8) => scales[quality].slice(0, length).map(step => first + step)

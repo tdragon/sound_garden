@@ -45,7 +45,11 @@ test('the built game loads every file from the /sound_garden/ subfolder', { time
     else problems.push(`${response.status()} ${response.url()}`)
   })
   await page.goto(`http://127.0.0.1:${server.address().port}${base}`)
-  await page.getByRole('button', { name: 'Listen', exact: true }).click()
+  await page.getByRole('button', { name: 'Слушать', exact: true }).click()
+  await page.getByRole('button', { name: 'Разбудить птиц' }).waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  // Only the English headings use the second font.
+  await page.getByRole('button', { name: 'ENG, English' }).click()
   await page.getByRole('button', { name: 'Wake the birds' }).waitFor()
   await page.evaluate(() => document.fonts.ready)
 

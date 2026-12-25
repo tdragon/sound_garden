@@ -22,7 +22,7 @@ export const names: readonly string[] = [...effects, ...files.map(file => file.n
 
 export function callLength(take = 0) { return 600 - 25 * (take % 5) }
 
-// Semitones from C5. Neighbours in this order are at least 3 semitones apart.
+// A name is the id of a note. Semitones from C5. Neighbours in this order are at least 3 semitones apart.
 const notes = [
   { name: 'D', semitones: -10 }, { name: 'G', semitones: -5 }, { name: 'E', semitones: -8 },
   { name: 'A', semitones: -3 }, { name: 'C', semitones: 0 },
@@ -36,7 +36,6 @@ export const pitchOf = (take: number) => 72 + noteOf(take).semitones
 // The notes of the pitch games. Their voices leave out the maraca, which has no pitch.
 export const pitches = [60, 62, 64, 67, 69, 72] as const
 export type Pitch = typeof pitches[number]
-export const pitchNames: Record<Pitch, string> = { 60: 'low C', 62: 'D', 64: 'E', 67: 'G', 69: 'A', 72: 'high C' }
 export const singers = ['flute', 'violin', 'trumpet'] as const
 export type Singer = typeof singers[number]
 // The instruments of the piano keys, on every note from C4 to C♯6.

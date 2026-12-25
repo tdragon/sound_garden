@@ -1,6 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import type { WalkRecord } from '../../src/scoring'
-import { enter } from './visit'
+import { enter, test } from './visit'
 
 declare global {
   interface Window {

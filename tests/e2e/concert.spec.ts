@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { caption, captionIsClear, clear, enter, open, run, starts, targetsAreClear, toConcert } from './visit'
+import { expect, type Page } from '@playwright/test'
+import { caption, captionIsClear, clear, enter, open, run, starts, targetsAreClear, test, toConcert } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
