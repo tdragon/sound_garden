@@ -279,7 +279,7 @@ for (const [name, beats, expected] of [
   })
 }
 
-test('the two-steps retry changes between Listen and Your turn without a count between its halves', async ({ page }) => {
+test('the two-steps retry counts in before every echo', async ({ page }) => {
   await open(page)
   await calibrate(page, space, 'keyboard')
   await visit(page, 'Echo the rhythm')
@@ -289,8 +289,8 @@ test('the two-steps retry changes between Listen and Your turn without a count b
   await expect(page.locator('#next')).toHaveText('Two steps at a time')
   await clear(page)
   await page.click('#next')
-  expect(await signs(page, 15 * 750, 750)).toEqual([
-    'Listen', 'Your turn 1.5', 'Listen 3.5', 'Your turn 5.5', ...counted(8),
+  expect(await signs(page, 23 * 750, 750)).toEqual([
+    'Listen', ...counted(2), 'Listen 7.5', ...counted(10), ...counted(16),
   ])
 })
 

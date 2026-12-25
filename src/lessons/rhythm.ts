@@ -103,12 +103,17 @@ export class RhythmLesson extends TapLesson<Pattern> {
       return { cues, bars, end: 4 * interval }
     }
     if (item.halves) {
-      cues.push(caption(0, 'Listen to two steps.'), caption(3.5 * interval, 'Now two more.'))
-      respond(2 * interval, interval, model(0, 0, 2), 0, 2)
-      respond(6 * interval, interval, model(4 * interval, 2, 2), 2, 2)
-      cues.push(...this.countIn(interval, 8 * interval), caption(8 * interval, 'Now join them.'))
-      respond(12 * interval, interval)
-      return { cues, bars, end: 16 * interval }
+      const count = (at: number, text: string) => cues.push(...this.countIn(interval, at), caption(at, text))
+      cues.push(caption(0, 'Listen to two steps.'), caption(7.5 * interval, 'Listen to two more.'))
+      const first = model(0, 0, 2)
+      count(2 * interval, 'Get ready to echo.')
+      respond(6 * interval, interval, first, 0, 2)
+      const second = model(8 * interval, 2, 2)
+      count(10 * interval, 'Get ready to echo.')
+      respond(14 * interval, interval, second, 2, 2)
+      count(16 * interval, 'Now join them.')
+      respond(20 * interval, interval)
+      return { cues, bars, end: 24 * interval }
     }
     cues.push(caption(0, 'Listen to the woodpecker.'))
     model(0)
@@ -163,7 +168,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const interval = opening ? 2 * beat : normal * this.scale
     const { cues, second, end } = sideBySide(compared, interval, opening ? 4 : 0, this.light)
     cues.push({ at: 0, draw: () => garden.caption("Let's hear mine, then yours.") },
-      { at: second - interval / 2, draw: () => garden.caption('Now yours.') })
+      { at: second - interval / 2, draw: () => garden.caption('Listen to your taps.') })
     return { cues, end }
   }
 
@@ -189,7 +194,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     // Untimed entry skips the phrase that names them between the takes.
     const name = this.untimed && item === firstPattern ? ' ' + naming : ''
     const take = outcome === 'missed' ? this.quick ? 'Faster take: ' : 'Normal take: ' : ''
-    garden.result(take + message + name, this.following('Two steps at a time', 'Next rhythm', 'Play again'), 'Mix',
+    garden.result(take + message + name, this.following(item.halves ? undefined : 'Two steps at a time', 'Next rhythm', 'Play again'), 'Mix',
       { ...this.extras, hop: outcome === 'passed' })
   }
 
@@ -197,7 +202,7 @@ export class RhythmLesson extends TapLesson<Pattern> {
     if (this.item === this.opening) {
       if (this.outcome === 'passed' || this.outcome === 'guided') this.host.go('Concert')
       else this.retry()
-    } else if (this.outcome === 'missed') this.start(halves(this.item))
+    } else if (this.outcome === 'missed' && !this.item.halves) this.start(halves(this.item))
     else this.proceed()
   }
 }

@@ -229,10 +229,10 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     }
   }
 
-  // The label of the button that follows a result.
-  protected following(easier: string, next: string, again: string) {
+  // The label of the button that follows a result. A missed easier retry leads on to a new example.
+  protected following(easier: string | undefined, next: string, again: string) {
     const { outcome, round } = this
-    if (outcome === 'missed') return easier
+    if (outcome === 'missed' && easier) return easier
     if (round) return !round.answered ? 'Try again' : round.more ? next : label(this.stageName)
     return this.assessment.mastered ? `Mastered · ${again}` : next
   }

@@ -131,6 +131,7 @@ describe('comparison', () => {
     run.rhythm.open()
     run.play([6040,6700,7500,8250].map(time => time + 140))
     const heard = run.play()
+    expect(run.captions).toContain('Listen to your taps.')
     expect(at(heard, 'step')).toEqual([0,1500,3000,4500, 12000,13500,15000,16500])
     expect(at(heard, 'knock')).toEqual([0,1500,4500])
     expect(at(heard, 'click')).toEqual([12080,13400,15000,16500])
@@ -223,12 +224,28 @@ describe('Stage 3', () => {
     run.play([])
     run.play()
     run.rhythm.next()
-    const taps = onsetsOf(hits).map(step => (step < 2 ? 1500 : 3000) + 750 * step)
-    const heard = run.play([...taps, ...bar(hits, 9000, 750)])
-    expect(at(heard, 'knock')).toEqual(onsetsOf(hits).map(step => step * 750 + (step < 2 ? 0 : 1500)))
-    expect(at(heard, 'step')).toEqual(Array.from({ length: 16 }, (_, i) => i * 750))
+    const taps = onsetsOf(hits).map(step => (step < 2 ? 4500 : 9000) + 750 * step)
+    const heard = run.play([...taps, ...bar(hits, 15_000, 750)])
+    expect(at(heard, 'knock')).toEqual(onsetsOf(hits).map(step => step * 750 + (step < 2 ? 0 : 4500)))
+    expect(at(heard, 'step')).toEqual(Array.from({ length: 24 }, (_, i) => i * 750))
     expect(run.state.result).toMatchObject({ text: 'You joined both halves.', next: 'Next rhythm' })
     expect(run.state.progress!.trials.map(t => [t.independent, t.correct])).toEqual([[true,false],[false,true]])
+  })
+
+  it('leads from a missed two-step retry to a new rhythm that counts', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    const missed = run.state.progress!.used.at(-1)
+    run.play()
+    run.play()
+    run.rhythm.next()
+    run.play()
+    run.play()
+    expect(run.state.result.next).toBe('Next rhythm')
+    run.rhythm.next()
+    expect(run.state.progress!.used.at(-1)).not.toBe(missed)
+    run.play(both(run))
+    expect(run.state.progress!.trials.at(-1)).toMatchObject({ independent: true, correct: true })
   })
 
   it('has eight unfamiliar bars with one or two rests and reuses one only after all eight', () => {
@@ -293,7 +310,7 @@ describe('sign', () => {
         [9000,4], [9600,3], [10200,2], [10800,1], [11100,'turn']].map(([at, sign]) => [Number(at) * scale, sign])])
   })
 
-  it('counts in again after a pause and only changes between Listen and Your turn in the halves', () => {
+  it('counts in again after a pause and before every echo of the two-step retry', () => {
     const run = assessed()
     run.rhythm.stage()
     run.play([], 50)
@@ -309,8 +326,10 @@ describe('sign', () => {
     from = run.signs.length
     run.rhythm.next()
     run.play()
-    expect(beats(run, from).slice(0, 11)).toEqual([[0,'listen'], [0,'listen'], [1125,'turn'], [2625,'listen'], [4125,'turn'],
-      [6000,4], [6750,3], [7500,2], [8250,1], [8625,'turn'], [expect.any(Number),'listen']])
+    expect(beats(run, from).slice(0, 19)).toEqual([[0,'listen'], [0,'listen'],
+      [1500,4], [2250,3], [3000,2], [3750,1], [4125,'turn'], [5625,'listen'],
+      [7500,4], [8250,3], [9000,2], [9750,1], [10_125,'turn'],
+      [12_000,4], [12_750,3], [13_500,2], [14_250,1], [14_625,'turn'], [expect.any(Number),'listen']])
   })
 
   it('says that the guide plays instead of Your turn', () => {

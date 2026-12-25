@@ -150,6 +150,7 @@ test('every card opens its instruction in silence, and Start begins it', async (
       await expect(notes).toContainText(/You need \d right answers in a set of \d rounds\./)
       await expect(notes).toContainText('Again, Slower and Play with me turn a round into practice that does not count.')
     }
+    await expect(notes.getByText('Your very first rhythm and Two steps at a time are practice too.')).toHaveCount(name === 'Echo the rhythm' ? 1 : 0)
     await expect(notes.getByText('Taps are scored only after Timing is set up.')).toHaveCount(/beat$|rhythm/.test(name) ? 1 : 0)
     await silent(page)
     expect(await used(), name).toEqual(before)

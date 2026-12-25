@@ -468,6 +468,11 @@ describe('rhythm reviews', () => {
     run.play()
     expect(run.state.result.next).toBe('Two steps at a time')
     expect(run.recalled).toEqual([{ stage: 'Stage 3', success: false }])
+    lesson.next()
+    run.play()
+    run.play()
+    expect(run.state.result.next).toBe('Echo the rhythm')
+    expect(run.recalled).toHaveLength(1)
 
     run.state.correction = undefined
     lesson.recall({ day: 3, step: 0 })

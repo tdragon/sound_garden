@@ -77,6 +77,7 @@ const goals: Partial<Record<Activity, string>> = {
   'Stage 3': 'You need 4 right answers in a set of 5 rounds.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
+const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
 const timing = 'Taps are scored only after Timing is set up.'
 
 export function instruction(to: Activity, review?: Exercise & { stage: Stage }) {
@@ -89,7 +90,8 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
   const goal = goals[to]
   return {
     title: names[to], lines: lines[to as keyof typeof lines],
-    notes: [...goal ? [goal, practice] : [], ...to === 'Stage 2' || to === 'Stage 3' ? [timing] : []],
+    notes: [...goal ? [goal, practice] : [], ...to === 'Stage 3' ? [warmup] : [],
+      ...to === 'Stage 2' || to === 'Stage 3' ? [timing] : []],
   }
 }
 

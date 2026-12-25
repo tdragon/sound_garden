@@ -97,7 +97,7 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 **Feedback:** Alternate the model and the recorded bar over the same pulse. Identify one extra, missing or displaced knock.
 
-**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves.
+**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves. A four-step count-in comes before each of the three echoes. After a miss here the next button brings a new rhythm.
 
 **Mastery:** Independently reproduce 4 of 5 unfamiliar four-beat patterns containing one or two rests. For each, hear it once at 80 bpm, echo at 80 bpm and transfer it to 100 bpm after only a new count-in. Count a pattern only if both takes pass. Every hit must be in tolerance with no extras.
 
