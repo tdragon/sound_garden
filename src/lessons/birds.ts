@@ -47,7 +47,7 @@ export function matches(example: BirdExample, position?: Position, window?: Posi
   return voice && window === example.window
 }
 
-export function comparison(example: BirdExample, chosen: Voice, caption: (text: string) => void): Cue[] {
+export function comparison(example: BirdExample, chosen: Voice, caption: (text: string) => void, guided = false): Cue[] {
   const stage = example.window !== undefined
   const cues = stage ? listen(example, caption) : []
   if (example.windowOnly) return cues
@@ -55,7 +55,8 @@ export function comparison(example: BirdExample, chosen: Voice, caption: (text: 
   return [
     ...cues,
     { ...call(example, stage ? chosen : example.target, start),
-      draw: () => caption(stage ? 'Your bird, then the visitor.' : 'Hear them side by side.') },
+      draw: () => caption(!stage ? 'Hear them side by side.' :
+        guided ? 'The matching bird, then the visitor.' : 'Your bird, then the visitor.') },
     call(example, stage ? example.target : chosen, start + beat * 1.5),
     { at: start + beat * 2.5 },
   ]
@@ -181,7 +182,7 @@ export class BirdLesson {
       const success = response?.correct ?? true
       garden.showPair(response ? 'feedback' : 'visitor', example.nests, guided ? 'Listen with me.' : 'Listen again.')
       if (stage || !success) {
-        cues = comparison(example, response?.voice ?? example.target, garden.caption)
+        cues = comparison(example, response?.voice ?? example.target, garden.caption, guided)
       } else {
         cues = guided ? [call(example, example.target), call(example, example.target, 2 * beat), { at: 3 * beat }]
           : [call(example, example.target), { at: beat }]
@@ -229,7 +230,10 @@ export class BirdLesson {
       return
     }
     const silence = example.window === undefined ? '' : `The ${example.window === 0 ? 'second' : 'first'} window held silence.`
-    const message = [silence, example.windowOnly ? '' : 'Same pitch. Did the voice (timbre) change?'].filter(Boolean).join(' ')
+    // The rattle has no pitch to compare.
+    const voices = example.windowOnly ? '' :
+      `${example.nests.includes('rattle') ? '' : 'Same pitch. '}Did the voice (timbre) change?`
+    const message = [silence, voices].filter(Boolean).join(' ')
     garden.result(message, !success ? 'Easier retry' : this.round ? 'Stage 1' :
       this.assessment.mastered ? 'Mastered · Play again' : 'Next pair', 'Stage 2')
   }

@@ -1,4 +1,4 @@
-import { loadSounds, type Sound } from './sounds'
+import { loadSounds, sustainLoop, type Sound } from './sounds'
 import { ClockWatch, readClock } from './timing'
 
 export interface Cue {
@@ -62,6 +62,7 @@ export class GardenAudio {
   private mix?: WaveShaperNode
   private master?: GainNode
   private buffers?: Awaited<ReturnType<typeof loadSounds>>
+  private loops = new WeakMap<AudioBuffer, ReturnType<typeof sustainLoop>>()
   private sources = new Map<AudioBufferSourceNode, GainNode>()
   private parts = new Map<string, { gain: GainNode, open: boolean }>()
   private timer?: number
@@ -179,6 +180,12 @@ export class GardenAudio {
     return start
   }
 
+  private loop(buffer: AudioBuffer) {
+    let loop = this.loops.get(buffer)
+    if (!loop) this.loops.set(buffer, loop = sustainLoop(buffer.getChannelData(0), buffer.sampleRate))
+    return loop
+  }
+
   sound({ sound, at, gain = 1, sustain, part }: Cue) {
     if (!sound || !this.active || this.muted) return
     const ctx = this.context!
@@ -188,9 +195,11 @@ export class GardenAudio {
     const start = at / 1000
     const end = start + (sustain === undefined ? source.buffer.duration : sustain / 1000)
     if (sustain && sustain > source.buffer.duration * 1000) {
+      const loop = this.loop(source.buffer)
       source.loop = true
-      source.loopStart = .2
-      source.loopEnd = .4
+      source.loopStart = loop.start / source.buffer.sampleRate
+      // A hair early: at 44.1 kHz rounding could otherwise play one sample past the end.
+      source.loopEnd = loop.end / source.buffer.sampleRate - 1e-9
     }
     envelope.gain.value = 0
     envelope.gain.setValueAtTime(0, start)

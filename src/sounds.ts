@@ -40,6 +40,30 @@ function retuned(source: Float32Array, rate: number, ratio: number, ms: number) 
   return data
 }
 
+// Samples to repeat for a longer call, about 200 to 400 ms. The end leads into the
+// start: the wave around both matches, and the step across the join is small.
+export function sustainLoop(data: Float32Array, rate: number) {
+  const width = Math.round(.002 * rate)
+  const hop = Math.max(1, Math.round(rate / 12000))
+  const from = Math.round(.2 * rate)
+  let best = { start: from, end: Math.round(.4 * rate) }
+  let least = Infinity
+  // Every call repeats within 3 ms, so each phase of its wave is tried as a start.
+  for (let start = from; start < from + .003 * rate; start++) {
+    for (let end = Math.round(.35 * rate); end < .45 * rate; end++) {
+      let difference = width * (data[start]! - data[end - 1]!) ** 2
+      for (let i = -width; i < width && difference < least; i += hop) {
+        difference += (data[end + i]! - data[start + i]!) ** 2
+      }
+      if (difference < least) {
+        least = difference
+        best = { start, end }
+      }
+    }
+  }
+  return best
+}
+
 export async function loadSounds(context: AudioContext) {
   const buffers = new Map<Sample | Voice | 'low buzz', AudioBuffer>()
   await Promise.all(names.map(async name => {
