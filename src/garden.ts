@@ -203,6 +203,8 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   const woodpecker = element('.woodpecker')
   let asking: Asking = 'nest'
   let onStump = false
+  // A pitch game is on screen.
+  let pitched = false
   const signs = element('#sign')
   let sign: Sign | undefined
   let verdict: Verdict = ''
@@ -336,6 +338,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     const answered = phase === 'feedback' || phase === 'confirmed'
     // After an answer in a beat activity the buttons say what they start.
     const judged = answered && onStump
+    const replayed = judged || (answered && pitched)
     element('main').classList.toggle('at-result', answered && !concert && !resting)
     signs.hidden = !sign || !(phase === 'echo' || phase === 'feedback') || !onStump || resting
     signs.dataset.sign = typeof sign === 'number' ? 'count' : sign
@@ -376,7 +379,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     button('listen').hidden = phase !== 'entry' || paused || muted
     button('wake').hidden = phase !== 'preview' || !!activity || paused || muted
     button('again').hidden = phase === 'entry' || phase === 'listening' || phase === 'instruction' || !!view?.free || !!view?.experiment || !!activity || paused || muted
-    button('again').querySelector('span')!.textContent = concert ? 'Replay' : judged ? 'Hear it again' : 'Again'
+    button('again').querySelector('span')!.textContent = concert ? 'Replay' : replayed ? 'Hear it again' : 'Again'
     button('slow').hidden = !(question || echo || concert) || paused || muted
     button('slow').textContent = !judged ? 'Slower' : slow ? 'Try at normal speed' : 'Try slower'
     if (judged) button('slow').removeAttribute('aria-pressed')
@@ -385,7 +388,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     button('assist').hidden = !(question || echo || (concert && !mixing)) || phase === 'feedback' || paused || muted
     button('footsteps').hidden = !echo || phase === 'feedback' || paused || muted
     button('next').hidden = phase !== 'confirmed' || !!activity || paused || muted
-    button('retry').hidden = !judged || !(verdict === 'Not quite' || verdict === 'Not scored') || resting
+    button('retry').hidden = !replayed || !(verdict === 'Not quite' || verdict === 'Not scored') || resting
     button('next').classList.toggle('leaf', button('retry').hidden)
     button('onward').hidden = !onward || !(phase === 'confirmed' || phase === 'preview' || mixing) || !!activity || paused || muted
     button('onward').textContent = onward ? label(onward) : ''
@@ -404,7 +407,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening' || phase === 'instruction'
     button('guide').disabled = paused || phase === 'listening'
     button('keys').disabled = paused || phase === 'listening'
-    button('again').setAttribute('aria-label', concert ? 'Replay' : judged ? 'Hear it again' : question || echo ? 'Again (Replay)' : 'Again')
+    button('again').setAttribute('aria-label', concert ? 'Replay' : replayed ? 'Hear it again' : question || echo ? 'Again (Replay)' : 'Again')
     if (paused || muted) light.getAnimations().forEach(animation => animation.cancel())
   }
 
@@ -516,11 +519,12 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     woodpecker.classList.remove('hopped')
   }
 
-  function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, question: Asking = 'nest') {
+  function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, question: Asking = 'nest', pitch = false) {
     const entering = phase === 'preview' || phase === 'confirmed' || phase === 'instruction' || !!conducting
     resetChoice()
     voices.setPair(pair)
     onStump = false
+    pitched = pitch
     conducting = undefined
     answering = undefined
     view = undefined
@@ -540,7 +544,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
 
   // Order the notes shows a row of marked birds, Follow the tune the choices for its two moves.
   function showBoard(next: 'visitor' | 'feedback', message: string, marks?: readonly BirdMark[]) {
-    showPair(next, voices.order, message)
+    showPair(next, voices.order, message, 'nest', true)
     answering = marks ? 'row' : 'moves'
     perched = marks && { birds: new BirdRow(marks.length), marks }
     picked = []
@@ -552,6 +556,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     const entering = phase === 'preview' || phase === 'confirmed' || phase === 'instruction'
     resetChoice()
     onStump = false
+    pitched = false
     conducting = undefined
     answering = undefined
     asking = 'nest'
@@ -575,6 +580,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   function showStump(message: string, next: 'echo' | 'feedback' = 'echo') {
     resetChoice()
     onStump = true
+    pitched = false
     conducting = undefined
     answering = undefined
     view = undefined
@@ -594,6 +600,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     const entering = phase === 'instruction'
     resetChoice()
     onStump = false
+    pitched = false
     view = undefined
     asking = 'nest'
     conducting = controls
@@ -644,7 +651,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     button('next').textContent = next
     caption(message)
     // Space still belongs to the stump when the learner keeps tapping past the last step.
-    if (!onStump) button('next').focus({ preventScroll: true })
+    if (!onStump) button(button('retry').hidden ? 'next' : 'retry').focus({ preventScroll: true })
   }
 
   for (const index of [0, 1] as const) {
@@ -666,7 +673,11 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   button('listen').onclick = preview
   button('wake').onclick = () => emit({ type: 'wake' })
   button('next').onclick = () => emit({ type: 'next' })
-  button('retry').onclick = () => emit({ type: 'retry' })
+  button('retry').onclick = () => {
+    emit({ type: 'retry' })
+    // The button hides with the new attempt.
+    if (!onStump) button('again').focus({ preventScroll: true })
+  }
   for (const type of ['try', 'swap', 'restore'] as const) button(type).onclick = () => emit({ type })
   button('footsteps').onclick = () => emit({ type: 'footsteps' })
   button('onward').onclick = () => {

@@ -480,6 +480,39 @@ describe('help', () => {
     }
   })
 
+  it('repeats a missed round on Try again, also in a review and after a pause, without counting it', () => {
+    for (const stage of pitchStages) {
+      const { lesson, state, interruption, listen, play } = open(stage)
+      lesson.stage()
+      const notes = play(false)
+      const trials = state.saved!.trials
+      for (const right of [false, true]) {
+        lesson.tryAgain()
+        expect([state.verdict, state.drawing]).toEqual(['', undefined])
+        // A heard attempt that a pause cuts stays the same round.
+        listen(1)
+        interruption.resume()
+        expect(play(right)).toEqual(notes)
+        expect(state.result.count).toContain('Practice: this round does not count.')
+        expect(state.result.next).toBe(right ? 'Next round' : 'Easier retry')
+      }
+      expect(state.saved!.trials).toEqual(trials)
+      expect(state.completed).toBe(1)
+      // After a right answer there is nothing to repeat.
+      lesson.tryAgain()
+      expect(state.verdict).toBe('Right')
+
+      lesson.recall({ day: 1, step: 0 })
+      const review = play(false)
+      lesson.tryAgain()
+      listen(1)
+      interruption.resume()
+      expect(play(true)).toEqual(review)
+      expect(state.recalled).toEqual([false])
+      expect(state.saved!.trials).toEqual(trials)
+    }
+  })
+
   it('never counts Again, Slower, Play with me or an easier retry, and lets a tap on one bird count', () => {
     for (const stage of pitchStages) {
       const { lesson, state, listen, answer, play } = open(stage)

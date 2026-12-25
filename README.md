@@ -64,7 +64,7 @@ During the four-beat **Play with me** count-in, S toggles half speed without add
 
 ## Pitch games
 
-After an answer in these games the notes play again, and a drawing shows each note at its height with its name beside your answer. Again, Slower, Play with me and the easier retry are practice. Tapping one bird to hear it is free.
+After an answer in these games the notes play again, and a drawing shows each note at its height with its name beside your answer. Hear it again only plays the notes. After a miss, Try again repeats the same round and Easier retry brings an easier one. Again, Slower, Play with me and both retries are practice. Tapping one bird to hear it is free.
 
 **Higher or lower:** two birds sing one note each. Pick the one that sang higher, or lower when the question says so. Step 1 is an octave or a fifth apart, step 2 a third, and step 3 neighbouring notes. The easier retry asks the same with a wider gap.
 

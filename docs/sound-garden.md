@@ -161,7 +161,9 @@ Three games train pitch: Higher or lower, Order the notes and Follow the tune. E
 
 **Feedback:** The notes play again. A drawing shows every note at its height with its name beside the player's answer, and one sentence says what was right or wrong.
 
-**Practice:** Again, Slower, Play with me and the easier retry do not count. Tapping one bird to hear it is free.
+**After a miss:** Try again is the main button, during the replay and on the result. It repeats the same round at the same step. Easier retry stands beside it on the result. After any answer Again is named Hear it again and only plays the notes.
+
+**Practice:** Again, Slower, Play with me, Try again and the easier retry do not count. Tapping one bird to hear it is free.
 
 **New rounds:** A round is new when its mix of voice, notes, order and asked word is new. A used one returns only after all rounds of that game and step. An easier retry also uses up its round. The easiest retries have only a few rounds and may repeat one as practice.
 
@@ -338,9 +340,10 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Play a hidden note, a pair or a mark in Hidden notes | Tap its button | Tab to the button, then Enter |
 | Choose the sound, the octave and the note names in Play the keys | Tap the button | Tab to the button, then Enter |
 | Replay or toggle slow playback | Tap Again (Replay in the concert) or Slower | R or S. While the piano is on screen S plays a note and Shift+S is Slower |
-| Hear the comparison after an answer in a beat activity | Tap Hear it again | R |
+| Hear the comparison after an answer in a beat activity or a pitch game | Tap Hear it again | R |
 | Start another attempt at the other speed after an answer in a beat activity | Tap Try slower or Try at normal speed | S |
 | Try the same example again after a miss or an unscored answer in a beat activity | Tap Try again | Shift+Tab from the stump, then Enter |
+| Try the same round again after a miss in a pitch game | Tap Try again | Enter on the result |
 | Pause or resume, master mute | Tap Pause or Mute | Escape or M |
 | Adjust volume | Drag slider or tap its step buttons | Arrow keys on slider |
 

@@ -121,6 +121,8 @@ export class PitchLesson {
   private example: PitchExample
   private marks: BirdMark[] = []
   private guided = false
+  // An easier retry or another attempt at a missed round.
+  private practice = false
   private response?: { answer?: Answer, correct: boolean }
   private step: BirdStep = 1
   private round?: Round
@@ -158,8 +160,14 @@ export class PitchLesson {
     else this.stage()
   }
 
-  private start(example: PitchExample, count = false) {
+  // The same round once more.
+  tryAgain() {
+    if (this.response && !this.response.correct) this.start(this.example, false, true)
+  }
+
+  private start(example: PitchExample, count = false, practice = example.easier) {
     this.example = example
+    this.practice = practice
     this.guided = false
     this.response = undefined
     this.step = stepOf(this.assessment.snapshot().trials)
@@ -168,7 +176,7 @@ export class PitchLesson {
     this.marks = example.notes.map(() => left.splice(Math.floor(Math.random() * left.length), 1)[0]!)
     this.interruption.phrase(fresh => this.restart(fresh))
     if (this.round) this.assessment.use(example.id)
-    else if (example.easier) {
+    else if (practice) {
       // It stays out of the answers of the level, so freshTune sees only new rounds there.
       this.assessment.practise(example.id)
       this.assessment.help()
@@ -182,7 +190,7 @@ export class PitchLesson {
   }
 
   restart(fresh: boolean) {
-    if (!fresh || this.response || this.example.easier) this.present(true)
+    if (!fresh || this.response || this.practice) this.present(true)
     else if (this.round) this.recall(this.round.exercise, true)
     else this.stage(true)
   }
@@ -221,7 +229,7 @@ export class PitchLesson {
       round.more = host.recalled(stageName, !!answer && correct && !round.helped)
       return
     }
-    if (!example.easier) {
+    if (!this.practice) {
       assessment.finish(correct, !answer)
       this.publish()
     }
@@ -233,7 +241,7 @@ export class PitchLesson {
     if (response) this.interruption.phrase(fresh => this.restart(fresh))
     const phase = response ? 'feedback' : 'visitor'
     const message = response ? 'Listen again.' : guided ? 'Listen with me.' : openings[stageName]
-    if (stageName === 'Higher or lower') garden.showPair(phase, [example.voice, example.voice], message)
+    if (stageName === 'Higher or lower') garden.showPair(phase, [example.voice, example.voice], message, 'nest', true)
     else garden.showBoard(phase, message, stageName === 'Order the notes' ? this.marks : undefined)
     const { notes } = example
     const sing = (birds: Answer, at = 0) => birds.map((bird, i) => tone(example, notes[bird]!, at + i * beat))

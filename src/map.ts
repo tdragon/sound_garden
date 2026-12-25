@@ -175,6 +175,7 @@ const goals: Partial<Record<Activity, string>> = {
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
 const easier = 'The easier retry is practice too.'
+const retries = 'Try again and the easier retry are practice too.'
 const free = 'Tapping one bird to hear it is free.'
 const trying = 'Trying keys is free. The last key you play is your answer.'
 const lessons = {
@@ -203,7 +204,7 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
   return {
     title: names[to], lines: lines[to as keyof typeof lines],
     notes: [...goal ? [goal, practice] : [], ...to === 'Stage 3' ? [warmup] : [],
-      ...tapped(to) ? [timing] : [], ...sung(to) ? [easier] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
+      ...tapped(to) ? [timing] : [], ...sung(to) ? [retries] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
       ...keys ? [lessons[keys], easier, trying] : [], ...mixed(to) ? [easier] : [],
       ...to === 'Blend or clash' ? [listening] : [], ...to === 'Settle the clash' ? [trying] : [],
       ...to === 'Slide two tones' || to === 'Hidden notes' ? [experiment] : []],

@@ -180,7 +180,8 @@ test('every card opens its instruction in silence, and Start begins it', async (
     }
     await expect(notes.getByText('Your very first rhythm and Two steps at a time are practice too.')).toHaveCount(name === 'Echo the rhythm' ? 1 : 0)
     await expect(notes.getByText('Taps are scored only after Timing is set up.')).toHaveCount(/beat$|rhythm/.test(name) ? 1 : 0)
-    await expect(notes.getByText('The easier retry is practice too.')).toHaveCount(name in pitchGames || ['Named notes', 'Intervals', 'Blend or clash', 'Settle the clash'].includes(name) ? 1 : 0)
+    await expect(notes.getByText('Try again and the easier retry are practice too.')).toHaveCount(name in pitchGames ? 1 : 0)
+    await expect(notes.getByText('The easier retry is practice too.')).toHaveCount(['Named notes', 'Intervals', 'Blend or clash', 'Settle the clash'].includes(name) ? 1 : 0)
     await expect(notes.getByText('An experiment has no score and no review.')).toHaveCount(experiments.includes(name) ? 1 : 0)
     // No instruction explains why notes blend.
     if (/Blend|Settle|Slide|Hidden/.test(name)) await expect(open).not.toContainText(/overtone|octave|fifth|wave|match|rub/i)

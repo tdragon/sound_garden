@@ -112,7 +112,27 @@ for (const player of players) {
 
         await player.press(page.locator('#next'))
         await run(page, phrase)
+        const retry = page.locator('#retry')
+        await expect(retry).toBeHidden()
+        await expect(page.locator('#again')).toHaveText('Again')
+        const { id } = await round(page, stage)
         await answer(page, player, stage, false)
+        // Try again is there during the replay already.
+        await expect(page.locator('#again')).toHaveText('Hear it again')
+        await player.press(retry)
+        await expect(page.locator('#verdict')).toBeHidden()
+        await expect(retry).toBeHidden()
+        await expect(page.locator('#again')).toBeFocused()
+        await run(page, phrase)
+        await answer(page, player, stage, false)
+        await run(page, phrase)
+        expect((await round(page, stage)).id).toBe(id)
+        await expect(retry).toBeFocused()
+        await expect(retry).toHaveClass('leaf')
+        await expect(page.locator('#next')).not.toHaveClass(/leaf/)
+        // Hear it again only plays.
+        await player.press(page.locator('#again'))
+        await expect(page.locator('#verdict')).toHaveText('Not quite')
         await run(page, phrase)
         await expect(page.locator('#verdict')).toHaveText('Not quite')
         const missed = await count()
@@ -290,7 +310,9 @@ for (const [width, height] of [[360, 800], [375, 667], [844, 390], [780, 360], [
       await answer(page, leftKeys, stage, false)
       await run(page, phrase)
       await expect(page.locator('#picture')).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('#retry')).toBeVisible()
       await fits()
+      await page.screenshot({ path: test.info().outputPath(`${keys[stage]}.png`) })
     }
   })
 }
