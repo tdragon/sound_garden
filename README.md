@@ -2,6 +2,8 @@
 
 A static, beginner-friendly listening game. The garden opens silently on every visit. You can play without an account or microphone access.
 
+Play it at <https://tdragon.github.io/sound_garden/>. Each push to `main` on GitHub builds the game and publishes `dist/` to GitHub Pages (`.github/workflows/pages.yml`, also runnable by hand).
+
 ## Start locally
 
 Use Node.js 24 with npm. From the project root, install the locked dependencies and start Vite in this order.
@@ -201,6 +203,7 @@ npm run e2e -- tests/e2e/review-journey.spec.ts
 npm test -- tests/playtest-materials.test.ts
 npm run test:count-in
 node --test tests/startup.test.mjs
+node --test tests/pages.test.mjs
 ```
 
 ## Playtest
