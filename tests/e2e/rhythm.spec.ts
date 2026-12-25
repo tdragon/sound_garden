@@ -171,8 +171,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 629 }
         const header = (await page.locator('header').boundingBox())!
         for (const part of ['#caption', '#knock', '#rest']) {
           await expect(page.locator(part)).toBeInViewport({ ratio: 1 })
-          // At 320x568 the header covers the top of the text even on an unscrolled page.
-          if (part === '#caption' && viewport.width === 320) continue
           expect((await page.locator(part).boundingBox())!.y, part).toBeGreaterThanOrEqual(header.y + header.height)
         }
         // A finger taps what is on screen. Playwright would scroll to the button first.

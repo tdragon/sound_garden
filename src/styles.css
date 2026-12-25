@@ -349,6 +349,10 @@ dialog button { margin: 24px auto 6px }
   .on-stump .nest { visibility: hidden }
   .on-stump #caption { font-size: clamp(19px, 5vw, 25px); max-width: 100% }
 }
+/* The header can wrap to three rows here, and step entry starts from the top of the page. */
+@media (max-width: 370px) and (min-height: 501px) {
+  .on-stump .invitation:has(#knock:not([hidden])) { top: 155px }
+}
 #mixer {
   position: absolute;
   bottom: calc(3% + 74px);
