@@ -167,6 +167,24 @@ describe('Stage 2 walks', () => {
     expect(walkText(shifted([0,0,-140,0,0,0,0,0]))).toBe('Your tap at step 3 came early.')
   })
 
+  it.each([
+    ['a missed step', attempt([...even.filter((_, i) => i !== 2), 4050]), 6],
+    ['an early step', attempt([...even.map((at, i) => i === 2 ? at + early : at), 4050]), 6],
+    ['a late step', attempt([...even.map((at, i) => i === 2 ? at + late : at), 4050]), 6],
+    ['a late tap at the same step', attempt([...even.map((at, i) => i === 2 ? at + late : at), 1800]), 3],
+    ['a late step, before another extra tap', attempt([...even.map((at, i) => i === 2 ? at + late : at), 2550, 4050]), 4],
+  ])('names the first extra tap after %s', (_, walk, step) => {
+    expect(walkText(walk)).toBe(`There was an extra tap near step ${step}.`)
+  })
+
+  it('keeps naming the earliest error with two slips, no extra tap, no taps or no score', () => {
+    const two = even.map((at, i) => i === 2 || i === 4 ? at + late : at)
+    for (const taps of [two, [...two, 4050]]) expect(walkText(attempt(taps))).toBe('Your tap at step 3 came late.')
+    expect(walkText(attempt(even.slice(1)))).toBe('There was no tap at step 1. Keep walking.')
+    expect(walkText(attempt([]))).toBe('Tap the stump with each step.')
+    expect(walkText({ ...attempt([...even, 4050]), score: undefined })).toBeUndefined()
+  })
+
   it('replays steps with taps at their actual places', () => {
     const cues = overlay(shifted([-40,0,30,0,0,0,0,200]), 1500, () => {}).cues
     expect(at(cues, 'step')).toEqual(Array.from({ length: 8 }, (_, i) => 1500 + i * 1500))
@@ -584,6 +602,21 @@ describe('the practice walk of Keep the beat', () => {
     expect(used).toHaveLength(2)
     expect(used[1]).not.toMatch(/^walk-80/)
     expect(run.play().filter(cue => cue.sound === 'step' && cue.gain !== undefined).length).toBeGreaterThan(0)
+  })
+
+  it('names the extra tap, not the allowed late step, in the result and at its step in the replay', () => {
+    const run = first()
+    run.pulse.stage()
+    run.play([...eight.map((at, i) => i === 2 ? at + 150 : at), 9.4 * 750])
+    expect(run.state.verdict).toBe('Not quite')
+    expect(run.state.graph!.marks.filter(({ kind }) => kind !== 'on time')).toMatchObject([{ kind: 'late', step: 2 }, { kind: 'extra', step: 5 }])
+    const said: { at: number, text: string }[] = []
+    const from = run.state.now
+    run.garden.caption = text => said.push({ at: run.state.now - from, text })
+    run.play()
+    // The replay starts with one empty beat.
+    expect(said).toEqual([{ at: 6 * 750, text: 'There was an extra tap near step 6.' }])
+    expect(run.state.result.text).toBe(`There was an extra tap near step 6. ${rule} That steady spacing is the pulse.`)
   })
 
   it('repeats after a miss with Try again, and a right second try leaves the count alone', () => {

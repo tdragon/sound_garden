@@ -1,6 +1,6 @@
 import type { Cue } from '../audio'
 import { beat } from '../calibration'
-import { firstSlip, marks, overlay, type Attempt } from '../comparison'
+import { firstSlip, marks, overlay, type Attempt, type Slip } from '../comparison'
 import type { Interruption } from '../interruption'
 import type { Exercise } from '../review'
 import { beatMs } from '../timing'
@@ -35,8 +35,16 @@ export function walkPasses(attempt: Attempt) {
 
 const rule = 'One step may be missed, early or late, but no extra tap.'
 
+// The error a walk's text names: the first extra tap when the other slips are allowed, else the earliest error.
+function namedSlip(attempt: Attempt): Pick<Slip, 'kind' | 'step' | 'early'> | undefined {
+  const slips = slipsOf(attempt)
+  const extras = slips.filter(({ kind }) => kind === 'extra')
+  return extras.length && slips.length - extras.length <= 1
+    ? { kind: 'extra', step: extras[0]!.step, early: false } : firstSlip(attempt)
+}
+
 export function walkText(attempt: Attempt) {
-  const slip = firstSlip(attempt)
+  const slip = namedSlip(attempt)
   if (!slip) return
   const step = `step ${slip.step + 1}`
   switch (slip.kind) {
@@ -111,7 +119,7 @@ export class PulseLesson extends TapLesson<Walk> {
     const attempt = this.attempts[0]!
     const { interval } = this
     const { cues, end } = overlay(attempt, interval, this.track())
-    const slip = this.outcome === 'missed' ? firstSlip(attempt) : undefined
+    const slip = this.outcome === 'missed' ? namedSlip(attempt) : undefined
     if (slip) cues.push({ at: (slip.step + 1) * interval, draw: () => this.garden.caption(walkText(attempt)!) })
     return { cues, end }
   }
