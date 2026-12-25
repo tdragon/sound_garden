@@ -151,6 +151,40 @@ for (const [name, leave] of [
   })
 }
 
+for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 629 }, { width: 802, height: 293 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport })
+
+    test('step entry keeps Knock and Rest on screen on small phones', async ({ page }) => {
+      await open(page)
+      await birds(page)
+      await opening(page, touch)
+      await play(page, touch, bar([0,1,3], 6000, 750), 9150)
+      await run(page, 18_100)
+      await expect(page.locator('#verdict')).toHaveText('Not scored')
+      await page.tap('#set-timing')
+      await page.tap('#untimed')
+      await run(page, 3200)
+      for (const [i, id] of ['knock','knock','rest','knock'].entries()) {
+        await expect(caption(page)).toHaveText(`Step ${i + 1} of 4`)
+        // The sticky header can cover what is in the viewport.
+        const header = (await page.locator('header').boundingBox())!
+        for (const part of ['#caption', '#knock', '#rest']) {
+          await expect(page.locator(part)).toBeInViewport({ ratio: 1 })
+          // At 320x568 the header covers the top of the text even on an unscrolled page.
+          if (part === '#caption' && viewport.width === 320) continue
+          expect((await page.locator(part).boundingBox())!.y, part).toBeGreaterThanOrEqual(header.y + header.height)
+        }
+        // A finger taps what is on screen. Playwright would scroll to the button first.
+        const { x, y, width, height } = (await page.locator('#' + id).boundingBox())!
+        await page.touchscreen.tap(x + width / 2, y + height / 2)
+      }
+      await run(page, 18_200)
+      await expect(caption(page)).toContainText('Your knocks and rests match.')
+    })
+  })
+}
+
 test('a pause during step entry returns to the lesson caption, its buttons and the first step', async ({ page }) => {
   await open(page)
   await birds(page)

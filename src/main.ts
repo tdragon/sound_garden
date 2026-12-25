@@ -326,14 +326,14 @@ function startCalibration() {
     status.textContent = 'Check timing again for this setup.'
   }
   setup.close()
-  garden.activity('Listen for four clicks.')
+  garden.activity('Listen for four clicks.', true)
   interruption.startActivity(startCalibration)
   const taps: number[] = []
   const clicks: Cue[] = Array.from({ length: total }, (_, i) => ({
     at: i * beat, sound: 'click',
     draw() {
       garden.beat(i < warmups)
-      if (i === warmups - 1) garden.activity('Tap along from the next click.')
+      if (i === warmups - 1) garden.activity('Tap along from the next click.', true)
     },
   }))
   capture = { record: time => taps.push(time), kind: 'calibration' }
@@ -376,7 +376,7 @@ button('replay-practice').onclick = replayPractice
 
 function walk() {
   setup.close()
-  garden.activity('Listen for four steps.')
+  garden.activity('Listen for four steps.', true)
   interruption.startActivity(walk)
   const interval = garden.slow ? 2 * beat : beat
   const delay = calibration.correction
@@ -385,7 +385,7 @@ function walk() {
   const cues = [...steps(4, true, interval), ...response]
   cues[3]!.draw = () => {
     garden.beat(true)
-    garden.activity('Tap the next four steps.')
+    garden.activity('Tap the next four steps.', true)
   }
   const start = audio.play([...cues, {
     at: 8 * interval + Math.max(0, delay ?? 0),
@@ -427,6 +427,8 @@ function enterSteps(done: (hits: boolean[]) => void) {
   garden.activity('Step 1 of 4')
   button('knock').hidden = button('rest').hidden = false
   button('knock').focus()
+  // The page can still be scrolled down to the stump, with these buttons under the header.
+  scrollTo(0, 0)
 }
 
 function enter(knock: boolean) {

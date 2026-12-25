@@ -941,7 +941,8 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       render()
       button('listen').focus({ preventScroll: true })
     },
-    activity(message: string) {
+    // Calibrate and Practice walk ask for taps on the stump.
+    activity(message: string, tapped = false) {
       if (message) {
         resetChoice()
       }
@@ -950,7 +951,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       if (!message) return
       stump.focus({ preventScroll: true })
       // Timing sits below the fold of a small screen, so the page can be scrolled past the stump.
-      stump.scrollIntoView({ block: 'end' })
+      if (tapped) stump.scrollIntoView({ block: 'end' })
     },
   }
 }
