@@ -40,7 +40,7 @@ Listen to the visitor call twice, then the left and right birds reply. When the 
 
 A result says **Right** or **Not quite** first, then what differed. In the three counted levels (Find the bird, Keep the beat, Echo the rhythm) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. The map shows the same count. **Again**, **Slower**, **Play with me**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
 
-Find the bird has three steps. Step 1 is a whistle or a flute against a buzz, step 2 a whistle against a husky whistle, and step 3 a whistle against a fainter husky one. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
+Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
 Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays, S toggles slower playback, M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
 
@@ -56,7 +56,7 @@ Taps are scored only after **Timing** is calibrated for the current input and ou
 
 ## Concert and mix
 
-**Start** in the Concert instruction counts in the whistle, buzz and woodpecker for one bar. Mute the woodpecker, hear the birds alone, unmute it and press **Replay**. The garden waits at every step, and a wrong mute plays so you can hear it and undo it. **Play with me** performs whatever is left and marks the finish as guided.
+**Start** in the Concert instruction counts in the flute, cello and woodpecker for one bar. The flute plays C5 and the cello G3. Mute the woodpecker, hear the birds alone, unmute it and press **Replay**. The garden waits at every step, and a wrong mute plays so you can hear it and undo it. **Play with me** performs whatever is left and marks the finish as guided.
 
 **Mix** loops all three. Pick a creature, then **Try next pattern** plays its other pattern for one bar and **Swap** keeps it. Both start on the next bar, and so does **Restore**, which clears Solo, part mutes and swaps but keeps your volume. A press in the last 100 ms of a bar waits for the bar after it. The mix survives Pause, Timing and master mute. After unmuting, **Listen** offers a button back to where you were.
 
@@ -97,4 +97,4 @@ node --test tests/startup.test.mjs
 
 [The playtest guide](docs/playtest-guide.md) covers setup, prompts and the interruption and variable-delay rounds for six beginners. Write in [the observation sheet](docs/playtest-observations.md) and [the results template](docs/playtest-results.md). Both are blank, because no playtest has been run. The delay simulation is a console script in the guide, not a control in the game.
 
-See [the game design](docs/sound-garden.md) for the release plan.
+See [the game design](docs/sound-garden.md) for the release plan. [Sound sources](public/audio/SOURCES.md) lists the source, licence and edits of every sound file.

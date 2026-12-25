@@ -3,11 +3,11 @@ import { Choices, shortcut } from '../src/controls'
 
 describe('garden controls', () => {
   it('auditions without committing and confirms only the latest position once', () => {
-    const choices = new Choices(['whistle', 'buzz'])
+    const choices = new Choices(['flute', 'trumpet'])
     expect(choices.confirm()).toBeUndefined()
-    expect(choices.audition(0)).toBe('whistle')
-    expect(choices.audition(1)).toBe('buzz')
-    expect(choices.confirm()).toEqual({ position: 1, voice: 'buzz' })
+    expect(choices.audition(0)).toBe('flute')
+    expect(choices.audition(1)).toBe('trumpet')
+    expect(choices.confirm()).toEqual({ position: 1, voice: 'trumpet' })
     expect(choices.confirm()).toBeUndefined()
   })
 

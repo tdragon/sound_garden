@@ -38,10 +38,13 @@ it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the
   }
   expect(text).toMatch(/what you will hear, what to do, the control and why/i)
   expect(text).toMatch(/how many answers are right in this set, how many are still needed and how many rounds are left/)
-  for (const step of [/whistle or a flute against a buzz/i, /whistle against a husky whistle/i, /whistle against a fainter husky/i]) {
+  for (const step of [/flute against a trumpet or a violin/i, /violin against a trumpet/i, /flute against a clarinet/i]) {
     expect(text).toMatch(step)
   }
   expect(text).toContain('Two counted right answers in a row move up one step.')
+  expect(text).toMatch(/flute plays C5 .*cello G3/i)
+  expect(text).toMatch(/easier retry.*maraca/i)
+  expect(text).not.toMatch(/whistle|buzz|husky|rattle/i)
 })
 
 describe('playtest materials', () => {

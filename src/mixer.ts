@@ -6,6 +6,8 @@ import { callLength } from './sounds'
 
 export const parts = ['whistle', 'buzz', 'woodpecker'] as const
 export type Part = typeof parts[number]
+// Saved mixes keep the old names of the parts. The player reads these.
+export const shown: Record<Part, string> = { whistle: 'flute', buzz: 'cello', woodpecker: 'woodpecker' }
 
 // Steps from 0 within the bar. The original pattern, then its alternate.
 export const patterns: Record<Part, readonly [readonly number[], readonly number[]]> = {
@@ -102,7 +104,7 @@ export class Mix {
       return patterns[part][alternate ? 1 : 0].map((step): Cue => ({
         at: step * beat, part, gain: partGain,
         ...part === 'woodpecker' ? { sound: 'knock' } :
-          { sound: part === 'buzz' ? 'low buzz' : 'whistle', sustain: callLength() },
+          { sound: part === 'buzz' ? 'concert cello' : 'concert flute', sustain: callLength() },
       }))
     })
   }
@@ -149,8 +151,8 @@ export class Mixer {
     const { swaps, trying, restore } = mix.advance()
     if (swaps.size || restore) this.save(mix.snapshot())
     conductor.open(mix.open, at)
-    const text = trying ? `Hear the ${trying} try its next pattern. Swap keeps it.` :
-      swaps.size ? `New pattern for the ${[...swaps].join(' and ')}.` :
+    const text = trying ? `Hear the ${shown[trying]} try its next pattern. Swap keeps it.` :
+      swaps.size ? `New pattern for the ${[...swaps].map(part => shown[part]).join(' and ')}.` :
       restore ? 'Everyone is back as they began.' : prompt
     return [
       { at: 0, draw() {
@@ -170,10 +172,10 @@ export class Mixer {
       case 'part-solo': mix.toggleSolo(action.part); break
       case 'try':
         mix.audition()
-        garden.caption(`The ${mix.selected} tries its next pattern on the next bar.`)
+        garden.caption(`The ${shown[mix.selected]} tries its next pattern on the next bar.`)
         break
       case 'swap':
-        garden.caption(mix.swap() ? `The ${mix.selected} changes on the next bar.` : `The ${mix.selected} keeps its pattern.`)
+        garden.caption(mix.swap() ? `The ${shown[mix.selected]} changes on the next bar.` : `The ${shown[mix.selected]} keeps its pattern.`)
         break
       case 'restore':
         mix.restore()

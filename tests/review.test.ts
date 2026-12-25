@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
@@ -8,7 +7,6 @@ import { freshPattern, patterns, reviewBird, reviewPattern, reviewWalk } from '.
 import { onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
 import { PulseLesson } from '../src/lessons/pulse'
 import { Reviews, type Schedules, type Stage } from '../src/review'
-import { birdSamples, husky } from '../src/sounds'
 import { at, setup } from './lesson'
 
 // A visit reads the saved schedules on a controlled local date.
@@ -97,7 +95,7 @@ describe('review dates', () => {
 })
 
 describe('review examples', () => {
-  it('asks for a brief call, two similar whistles, then both, always with an unheard take', () => {
+  it('asks for a brief call, a violin against a trumpet, then both, always with an unheard take', () => {
     const used = ['bird-0', 'bird-1']
     const [one, three, seven] = ([1, 3, 7] as const).map(day => reviewBird(day, used, () => 0))
     expect(one).toMatchObject({ id: 'bird-2', window: 0, windowOnly: true })
@@ -105,32 +103,9 @@ describe('review examples', () => {
     expect(seven!.window).toBe(0)
     for (const example of [three!, seven!]) {
       expect(example.id).toBe('bird-2')
-      expect([...example.nests].sort()).toEqual(['husky', 'whistle'])
+      expect([...example.nests].sort()).toEqual(['trumpet', 'violin'])
       expect(example.nests).toContain(example.target)
     }
-  })
-
-  it('gives the second whistle the same pitch, length and level with only some overtones', () => {
-    const [whistle, buzz] = ['whistle', 'buzz'].map(name => {
-      const file = readFileSync('public/audio/' + name + '.wav')
-      return Float32Array.from(new Int16Array(file.buffer, file.byteOffset + 44, 14400), n => n / 32768)
-    }) as [Float32Array, Float32Array]
-    const tone = (data: Float32Array, hz: number) => {
-      let [x, y] = [0, 0]
-      data.forEach((v, i) => {
-        x += v * Math.cos(2 * Math.PI * hz * i / 24000)
-        y += v * Math.sin(2 * Math.PI * hz * i / 24000)
-      })
-      return Math.hypot(x, y)
-    }
-    const overtones = (data: Float32Array) => Math.hypot(...[2,3,4,5].map(n => tone(data, 523.25 * n))) / tone(data, 523.25)
-    const mixed = husky(whistle, buzz)
-    expect(overtones(mixed)).toBeGreaterThan(5 * overtones(whistle))
-    expect(overtones(mixed)).toBeLessThan(.6 * overtones(buzz))
-    const [a, b] = [whistle, mixed].map(data => birdSamples(data, 24000, 3)) as [Float32Array, Float32Array]
-    expect(a.length).toBe(b.length)
-    const level = (data: Float32Array) => Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length)
-    expect(level(a)).toBeCloseTo(level(b), 4)
   })
 
   it('walks at new tempos, through silence, then at two contrasting speeds', () => {
@@ -236,7 +211,7 @@ describe('bird reviews', () => {
     run.lesson.assist()
     run.play()
     expect(run.state.result.next).toBe('Find the bird')
-    expect(run.state.result.text).toMatch(day === 1 ? /The bird sang [DEGAC]\.$/ : /clear whistle on [DEGAC], the other bird a dry rattle\./)
+    expect(run.state.result.text).toMatch(day === 1 ? /The bird sang [DEGAC]\.$/ : /a (violin|trumpet) on [DEGAC], the other bird a maraca\./)
     expect(run.recalled).toEqual([{ stage: 'Stage 1', success: false }])
     expect(run.state.progress!.trials).toEqual([])
   })
@@ -278,7 +253,7 @@ describe('bird reviews', () => {
     const run = birds()
     run.lesson.recall({ day: 3, step: 0 })
     const heard = run.play()
-    run.lesson.audition('whistle')
+    run.lesson.audition('violin')
     const [target, , left] = heard.map(cue => JSON.stringify(cue.sound))
     run.lesson.choose(target === left ? 0 : 1)
     run.lesson.again()

@@ -503,8 +503,8 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
   const actions = await events(page)
   const auditions = actions.filter(e => e.type === 'audition')
   expect(auditions.map(e => e.position)).toEqual([0, 1, 0, 0, 1])
-  expect(auditions.map(e => e.voice)).toEqual(['whistle', 'buzz', 'whistle', 'whistle', 'buzz'])
-  expect(actions.filter(e => e.type === 'choose').map(e => e.voice)).toEqual(['whistle', 'buzz'])
+  expect(auditions.map(e => e.voice)).toEqual(['flute', 'trumpet', 'flute', 'flute', 'trumpet'])
+  expect(actions.filter(e => e.type === 'choose').map(e => e.voice)).toEqual(['flute', 'trumpet'])
 })
 
 test.describe('touch', () => {

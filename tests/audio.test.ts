@@ -29,13 +29,11 @@ describe('audio clock', () => {
   })
 
   it('doubles spacing through gaps and extends only sustain envelopes', () => {
-    const events = timeline([{ at: 0, sound: 'step' }, { at: 1500, sound: 'buzz', sustain: 600 }], 10, true)
+    const events = timeline([{ at: 0, sound: 'step' }, { at: 1500, sound: 'concert cello', sustain: 600 }], 10, true)
     expect(events.map(e => [e.at, e.sustain])).toEqual([[10, undefined], [3010,1200]])
   })
 
-  it('ships eight non-silent local PCM effects with prompt attacks and matched bird levels', () => {
-    expect(names).toHaveLength(8)
-    const levels: number[] = []
+  it('ships every sound as non-silent local PCM with a prompt attack', () => {
     for (const name of names) {
       const file = readFileSync('public/audio/' + name + '.wav')
       expect(file.toString('ascii', 0, 4)).toBe('RIFF')
@@ -44,11 +42,6 @@ describe('audio clock', () => {
       const attack = pcm.findIndex(v => Math.abs(v) > 400)
       expect(attack).toBeGreaterThanOrEqual(0)
       expect(attack).toBeLessThan(360)
-      if (['whistle','buzz','flute'].includes(name)) {
-        expect(pcm.length).toBe(14400)
-        levels.push(Math.sqrt(pcm.reduce((sum,v) => sum + v*v, 0) / pcm.length))
-      }
     }
-    expect(Math.max(...levels) / Math.min(...levels)).toBeLessThan(1.1)
   })
 })

@@ -10,13 +10,13 @@ These are active seconds for one possible visit at 80 beats per minute (one beat
 
 The garden opens silent. The guide says in a caption, “Want to hear who's here?” Show volume, mute and a large Listen leaf. On activation, play one quiet, rounded chirp and let it decay into two seconds of silence. “Comfortable? Try it again or wake the birds.” Let the player adjust the level and repeat before continuing. Nothing gets louder automatically.
 
-When the learner taps Wake the birds and then Start on the instruction, the guide says, “Listen to our visitor.” Behind the hedge, a bird whistles twice, one beat per call with a beat of quiet between calls.
+When the learner taps Wake the birds and then Start on the instruction, the guide says, “Listen to our visitor.” Behind the hedge, a bird with the voice of a flute calls twice, one beat per call with a beat of quiet between calls.
 
 ### 15-45 seconds
 
-“Now listen to the left bird, then the right.” The two birds take turns replying automatically, one call each with a beat between them. One copies the whistle exactly and the other gives a breathy buzz at the same pitch, length and loudness. Randomize which goes first. Keep both nests still. After both replies ask “Which bird sang it back?” Tap a nest to hear it again and press Choose to commit. On a match, the bird emerges and echoes the call. Shuffle the nests. This time the visitor buzzes twice in the same rhythm. Let both birds reply in turn, then ask the same question.
+“Now listen to the left bird, then the right.” The two birds take turns replying automatically, one call each with a beat between them. One copies the flute exactly and the other is a trumpet at the same pitch, length and loudness. Randomize which goes first. Keep both nests still. After both replies ask “Which bird sang it back?” Tap a nest to hear it again and press Choose to commit. On a match, the bird emerges and echoes the call. Shuffle the nests. This time the visitor calls twice as a trumpet in the same rhythm. Let both birds reply in turn, then ask the same question.
 
-On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. Say what was wrong and wait. “Easier retry” brings two voices that sound farther apart. Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a dry rattle for the whistle target or a pure flute tone for the buzz target. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, name the note and both voices of the round, for example “Both birds sang G. The call was a rough buzz, the other bird a clear whistle. That difference is called timbre.”
+On a miss, keep both nests closed. “Hear them side by side.” Play the target, a short gap, then the chosen sound. Say what was wrong and wait. “Easier retry” brings two voices that sound farther apart. Shuffle the nests and repeat the double call followed by both replies, with two beats between sounds. Keep the exact match and replace the decoy with a maraca. Ask the same question. Allow unlimited untimed retries or let the guide play the matching pair and open the nest. After both rounds, name the note and both instruments of the round, for example “Both birds sang G. The call was a trumpet, the other bird a flute. That difference is called timbre.”
 
 ### 45-75 seconds
 
@@ -28,11 +28,11 @@ On a miss, keep both nests closed. “Hear them side by side.” Play the target
 
 ### 105-120 seconds
 
-Start on the concert's instruction begins a four-step count-in, then the whistle, buzz and woodpecker play their regular loops together for one bar. “Mute the woodpecker. What changes?” Invite the learner to tap its Mute button and hear the birds alone for a bar. “Bring it back. Now press Replay to hear all three.” Have them tap the same button to unmute, then Replay for a count-in and one full bar together. At 80 bpm these five bars take 15 seconds. Wait silently at each boundary for input. If the wrong part drops out, let them hear it, restore it and try again. With Play with me, the guide performs and narrates each action. “That's your garden!” Leave Replay and Mix available.
+Start on the concert's instruction begins a four-step count-in, then the flute, cello and woodpecker play their regular loops together for one bar. “Mute the woodpecker. What changes?” Invite the learner to tap its Mute button and hear the birds alone for a bar. “Bring it back. Now press Replay to hear all three.” Have them tap the same button to unmute, then Replay for a count-in and one full bar together. At 80 bpm these five bars take 15 seconds. Wait silently at each boundary for input. If the wrong part drops out, let them hear it, restore it and try again. With Play with me, the guide performs and narrates each action. “That's your garden!” Leave Replay and Mix available.
 
 ## Conducting the garden
 
-Each creature owns a four-beat loop on the same clock. The whistle plays C5 on beats 1 and 4, the buzz G4 on 2 and 4, and the unpitched woodpecker knocks on 1, 2 and 4. Alternate cards move the whistle to 2 and 3, the buzz to 1 and 3, or the knocks to 1 and 3. Keep the pitches fixed, notes shorter than a beat, and the combined level within the preview ceiling. Every combination fits one bar and any simultaneous bird notes form a fourth. These pitch names are production directions, hidden in early lessons.
+Each creature owns a four-beat loop on the same clock. The flute plays C5 on beats 1 and 4, the cello G3 on 2 and 4, and the unpitched woodpecker knocks on 1, 2 and 4. Alternate cards move the flute to 2 and 3, the cello to 1 and 3, or the knocks to 1 and 3. Keep the pitches fixed, notes shorter than a beat, and the combined level within the preview ceiling. Every combination fits one bar and any simultaneous bird notes lie an octave and a fourth apart. These pitch names are production directions, hidden in early lessons.
 
 Select a creature and audition its next pattern for one bar. Swap commits it at the next bar boundary without restarting the others. Mute silences just that part while its clock continues. Solo isolates one part, including a muted one, and leaving Solo returns to the saved mute choices. Restore clears Solo and part mutes and returns all three original patterns on the next downbeat. It preserves master mute and volume. Replay starts the current mix from beat one after a count-in. Mixing never affects mastery.
 
@@ -74,25 +74,27 @@ For every stage, count only the first unassisted response to each unfamiliar exa
 
 ### Stage 1. Find the bird: sound, silence and timbre
 
-**Mini-game:** Listen through two equal windows. Pick which contained a call, then find its maker among two auditionable nests. Try a flute-like chirp in the second window and a raspy decoy matched in pitch and duration. Name silence, the note and timbre after the comparison.
+**Mini-game:** Listen through two equal windows. Pick which contained a call, then find its maker among two auditionable nests. Try a flute in the second window and a trumpet decoy matched in pitch and duration. Name silence, the note and timbre after the comparison.
 
-**Notes:** Every round here, in Meet the birds and in the Stage 1 reviews sings one of five notes: D4, E4, G4, A4 or C5 (equal temperament, A4 = 440 Hz). A new round is at least 3 semitones from the last round heard, also after a move between these activities. After a reload it is at least 3 semitones from the last saved example. Both pitched birds share the note, and Again, Slower, the comparison and the easier retry keep it. Nothing names the note before the answer or the end of Play with me. The result then says “Both birds sang G.” With a rattle, which has no pitch, it says “The call was a clear whistle on G, the other bird a dry rattle.” When only one bird calls, it says “The bird sang G.”
+**Notes:** Every round here, in Meet the birds and in the Stage 1 reviews sings one of five notes: D4, E4, G4, A4 or C5 (equal temperament, A4 = 440 Hz). A new round is at least 3 semitones from the last round heard, also after a move between these activities. After a reload it is at least 3 semitones from the last saved example. Both pitched birds share the note, and Again, Slower, the comparison and the easier retry keep it. Nothing names the note before the answer or the end of Play with me. The result then says “Both birds sang G.” With a maraca, which has no pitch, it says “The call was a flute on G, the other bird a maraca.” When only one bird calls, it says “The bird sang G.”
+
+**Voices:** The birds are recorded instruments: flute, clarinet, violin and trumpet, each at several pitches, so no recording moves more than 2 semitones. All calls match in pitch, length and loudness. Nothing names or shows an instrument before the answer. After it the revealed bird has a colour for its instrument. [Sound sources](../public/audio/SOURCES.md) lists every file.
 
 **Steps:** The two voices get closer as the player succeeds. Either bird can be right, and pitch, length and loudness stay matched.
 
-1. A whistle or a flute against a buzz.
-2. A whistle against a husky whistle (60% whistle, 40% buzz).
-3. A whistle against a fainter husky whistle (80% whistle, 20% buzz).
+1. A flute against a trumpet or a violin.
+2. A violin against a trumpet.
+3. A flute against a clarinet.
 
 Two counted right answers in a row move up one step. A counted miss moves the next new round down one step. Practice, guided and review rounds move nothing. The result says when the next voices are closer or easier to tell apart.
 
 **Feedback:** Replay both windows and then the chosen voice beside the reference. Ask what changed when the pitch stayed still.
 
-**Easier retry:** At every step, lengthen the gap and contrast a whistle with a rattle.
+**Easier retry:** At every step, in the opening and in reviews, lengthen the gap and contrast the instrument of the missed call with a maraca.
 
 **Mastery:** In 5 of 6 new recordings, independently locate the sound and match the voice. Randomize window and nest order separately.
 
-**Review:** Day 1, find a brief call. Day 3, distinguish two similar whistles. Day 7, do both with a new pair.
+**Review:** Day 1, find a brief call. Day 3, tell a violin from a trumpet. Day 7, do both with a new pair.
 
 ### Stage 2. Keep the beat: pulse
 
@@ -170,7 +172,7 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 **Mini-game:** Play the opening of “Twinkle, Twinkle, Little Star” without its title or notation. Invite a hum or a keyboard echo from C4. After the attempt reveal the title and C C G G | A A G held for two beats. Ask where the big leap happened.
 
-“Now lead the garden.” Join the two bars from memory on the playable keys after four beetle steps at 80 bpm. Keep the steps going quietly. The buzz sustains C3 under the first bar, then F3 under A A and C3 under the held G. The woodpecker marks each downbeat. Rest the whistle so the learner carries the melody alone. Replay the performance with the same backing and invite another take.
+“Now lead the garden.” Join the two bars from memory on the playable keys after four beetle steps at 80 bpm. Keep the steps going quietly. The cello sustains C3 under the first bar, then F3 under A A and C3 under the held G. The woodpecker marks each downbeat. Rest the flute so the learner carries the melody alone. Replay the performance with the same backing and invite another take.
 
 **Feedback:** Play original and attempt at equal speed, then isolate the first differing pitch or duration.
 

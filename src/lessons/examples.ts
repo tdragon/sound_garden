@@ -18,8 +18,8 @@ function position(random: () => number): Position {
   return random() < .5 ? 0 : 1
 }
 
-function shuffled(target: Voice, other: Voice, random: () => number): Pair<Voice> {
-  return position(random) === 0 ? [target, other] : [other, target]
+function shuffled(pair: Pair<Voice>, random: () => number): Pair<Voice> {
+  return position(random) === 0 ? pair : [pair[1], pair[0]]
 }
 
 // A round starts at least 3 semitones from the take heard before it.
@@ -30,14 +30,14 @@ function distinct(take: number, last?: number) {
 // One take of each note, all with the full length.
 const openingTakes = [0, 5, 10, 15, 20]
 
-export function visitor(target: 'whistle' | 'buzz', random = Math.random, last?: number): BirdExample {
-  const other = target === 'whistle' ? 'buzz' : 'whistle'
-  const nests = shuffled(target, other, random)
+export function visitor(target: 'flute' | 'trumpet', random = Math.random, last?: number): BirdExample {
+  const other = target === 'flute' ? 'trumpet' : 'flute'
+  const nests = shuffled([target, other], random)
   const takes = openingTakes.filter(take => distinct(take, last))
   return { id: target, take: takes[Math.floor(random() * takes.length)]!, target, nests, easier: false }
 }
 
-// 1 is a whistle or flute against a buzz, 2 a whistle against a husky one, 3 against a fainter husky one.
+// 1 is a flute against a trumpet or a violin, 2 a violin against a trumpet, 3 a flute against a clarinet.
 export type BirdStep = 1 | 2 | 3
 
 // The take of the latest bird id in a saved list.
@@ -46,36 +46,39 @@ export function lastTake(used: readonly string[] = []) {
   return id === undefined ? undefined : Number(id.slice('bird-'.length))
 }
 
+// The pair of step 2 and of the reviews on days 3 and 7.
+const closePair: Pair<Voice> = ['violin', 'trumpet']
+
 export function freshBird(used: readonly string[], random = Math.random, step: BirdStep = 1, last?: number): BirdExample {
   const seen = new Set(used)
   let take = Math.floor(random() * 60)
   while (seen.has('bird-' + take) || !distinct(take, last)) take++
-  const clear = step === 1 && take % 2 === 0 ? 'flute' : 'whistle'
-  const other = ({ 1: 'buzz', 2: 'husky', 3: 'faint husky' } as const)[step]
-  const target = position(random) === 0 ? clear : other
+  const pairs: Record<BirdStep, Pair<Voice>> = {
+    1: ['flute', take % 2 ? 'violin' : 'trumpet'], 2: closePair, 3: ['flute', 'clarinet'],
+  }
+  const [target, other] = shuffled(pairs[step], random)
   return {
     id: 'bird-' + take, take, target, easier: false,
     window: position(random),
-    nests: shuffled(target, target === other ? clear : other, random),
+    nests: shuffled([target, other], random),
   }
 }
 
 export function reviewBird(day: ReviewDay, used: readonly string[], random = Math.random, last?: number): BirdExample {
   const example = freshBird(used, random, 1, last)
   if (day === 1) return { ...example, windowOnly: true }
-  const [target, other] = shuffled('whistle', 'husky', random)
-  const pair = { target, nests: shuffled(target, other, random) }
+  const [target, other] = shuffled(closePair, random)
+  const pair = { target, nests: shuffled([target, other], random) }
   return day === 3 ? { ...example, ...pair, window: undefined } : { ...example, ...pair }
 }
 
 export function easierBird(example: BirdExample, random = Math.random): BirdExample {
   const stage = example.window !== undefined
-  const target = stage || example.target === 'husky' ? 'whistle' : example.target
   return {
-    id: example.id, take: example.take, target, easier: true,
+    id: example.id, take: example.take, target: example.target, easier: true,
     window: stage ? position(random) : undefined,
     windowOnly: example.windowOnly,
-    nests: shuffled(target, target === 'buzz' ? 'flute' : 'rattle', random),
+    nests: shuffled([example.target, 'maraca'], random),
   }
 }
 

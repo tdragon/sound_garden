@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Schedule, timeline, type Cue, type GardenAudio } from '../src/audio'
 import { Concert, type ConcertFinish } from '../src/concert'
 import { Interruption } from '../src/interruption'
 import { Mix, Mixer, partGain, parts, patterns, type ConcertGarden, type Conductor, type MixChoices, type Part } from '../src/mixer'
-import { lowBuzz } from '../src/sounds'
+import { callLength } from '../src/sounds'
+import { recording as pcm, sung } from './recordings'
 
-const names = { whistle: 'whistle', buzz: 'low buzz', woodpecker: 'knock' } as const
+const names = { whistle: 'concert flute', buzz: 'concert cello', woodpecker: 'knock' } as const
 
 // Plays cues on a simulated clock with the real scheduler, in 25 ms steps.
 function stage() {
@@ -81,12 +81,8 @@ describe('patterns and sound', () => {
     })
   })
 
-  const pcm = (name: string) => {
-    const file = readFileSync('public/audio/' + name + '.wav')
-    return Float32Array.from(new Int16Array(file.buffer, file.byteOffset + 44, (file.length - 44) / 2), n => n / 32768)
-  }
   const samples: Record<Part, Float32Array> = {
-    whistle: pcm('whistle'), buzz: lowBuzz(pcm('buzz'), 24000), woodpecker: pcm('knock'),
+    whistle: sung('flute', 72, callLength()), buzz: sung('cello', 55, callLength()), woodpecker: pcm('knock'),
   }
   const tone = (data: Float32Array, hz: number) => {
     let real = 0
@@ -100,24 +96,23 @@ describe('patterns and sound', () => {
   const peak = (data: Float32Array) => data.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
   const rms = (data: Float32Array) => Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length)
 
-  it('plays C5 and G4 birds with matched levels and notes shorter than a beat', () => {
-    const strongest = (data: Float32Array) => Array.from({ length: 300 }, (_, i) => 300 + i)
+  it('plays a C5 flute and a G3 cello with matched levels and notes shorter than a beat', () => {
+    const strongest = (data: Float32Array) => Array.from({ length: 450 }, (_, i) => 150 + i)
       .reduce((best, hz) => tone(data, hz) > tone(data, best) ? hz : best)
     expect(Math.abs(strongest(samples.whistle) - 523.25)).toBeLessThan(3)
-    expect(Math.abs(strongest(samples.buzz) - 392)).toBeLessThan(3)
+    expect(Math.abs(strongest(samples.buzz) - 196)).toBeLessThan(3)
     expect(rms(samples.buzz) / rms(samples.whistle)).toBeCloseTo(1, 1)
     for (const data of Object.values(samples)) expect(data.length / 24).toBeLessThan(750)
   })
 
-  it('separates the two bird voices by harmonics and the knock from the footstep by brightness', () => {
-    // Energy above the first harmonic, relative to it.
-    const edge = (data: Float32Array, hz: number) => Math.hypot(...[2,3,4,5].map(n => tone(data, hz * n))) / tone(data, hz)
-    expect(edge(samples.buzz, 392)).toBeGreaterThan(5 * edge(samples.whistle, 523.25))
+  it('gives the knock a prompt start and twice the brightness of the footstep', () => {
     const brightness = (data: Float32Array) => {
       const levels = Array.from({ length: 100 }, (_, i) => [50 * (i + 1), tone(data, 50 * (i + 1)) ** 2] as const)
       return levels.reduce((sum, [hz, power]) => sum + hz * power, 0) / levels.reduce((sum, [, power]) => sum + power, 0)
     }
     expect(brightness(samples.woodpecker)).toBeGreaterThan(2 * brightness(pcm('step')))
+    const knock = samples.woodpecker
+    expect(knock.findIndex(v => Math.abs(v) >= .1 * peak(knock))).toBeLessThanOrEqual(3 * 24)
   })
 
   it('keeps every combination under the preview ceiling, with no jump between bars', () => {
@@ -287,10 +282,10 @@ describe('opening concert', () => {
     run.mute('whistle')
     run.run(3000)
     expect(run.bar(6000)).toEqual({ ...everyone, whistle: [] })
-    expect(run.state.caption).toBe('That was the whistle. Unmute it, then mute the woodpecker.')
+    expect(run.state.caption).toBe('That was the flute. Unmute it, then mute the woodpecker.')
     run.mute('woodpecker')
     run.run(3000)
-    expect(run.state.caption).toBe('That was the whistle. Unmute it to hear the birds alone.')
+    expect(run.state.caption).toBe('That was the flute. Unmute it to hear the birds alone.')
     run.mute('whistle')
     run.run(3000)
     expect(run.bar(12_000)).toEqual({ ...everyone, woodpecker: [] })

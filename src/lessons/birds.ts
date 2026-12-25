@@ -17,8 +17,8 @@ const brief = 250
 
 export function call(example: BirdExample, voice: Voice, at = 0): Cue {
   const { take, windowOnly, easier } = example
-  const sound = voice === 'rattle' ? voice : { voice, take }
-  const sustain = voice === 'rattle' ? undefined : windowOnly && !easier ? brief : callLength(take)
+  const sound = voice === 'maraca' ? voice : { voice, take }
+  const sustain = voice === 'maraca' ? undefined : windowOnly && !easier ? brief : callLength(take)
   return { at, sound, sustain }
 }
 
@@ -49,17 +49,16 @@ export function matches(example: BirdExample, position?: Position, window?: Posi
 }
 
 const sounds: Record<Voice, string> = {
-  whistle: 'a clear whistle', flute: 'a soft flute', buzz: 'a rough buzz', husky: 'a husky whistle',
-  'faint husky': 'a slightly husky whistle', rattle: 'a dry rattle',
+  flute: 'a flute', clarinet: 'a clarinet', violin: 'a violin', trumpet: 'a trumpet', maraca: 'a maraca',
 }
 const ordinal = ['first', 'second'] as const
 
-// Only the call has a note when the other bird is a rattle.
+// Only the call has a note when the other bird is a maraca.
 export function difference({ take, target, nests, windowOnly }: BirdExample, named = true) {
   const { name } = noteOf(take)
   if (windowOnly) return `The bird sang ${name}.`
   const other = nests[0] === target ? nests[1] : nests[0]
-  const voices = other === 'rattle' ? `The call was ${sounds[target]} on ${name}, the other bird ${sounds[other]}.` :
+  const voices = other === 'maraca' ? `The call was ${sounds[target]} on ${name}, the other bird ${sounds[other]}.` :
     `Both birds sang ${name}. The call was ${sounds[target]}, the other bird ${sounds[other]}.`
   return named ? `${voices} That difference is called timbre.` : voices
 }
@@ -109,7 +108,7 @@ export interface BirdProgress extends Progress {
 
 export class BirdLesson {
   private assessment: Assessment
-  private example = visitor('whistle')
+  private example = visitor('flute')
   private guided = false
   private response?: { voice: Voice, correct: boolean, mistake?: string }
   private step: BirdStep = 1
@@ -134,7 +133,7 @@ export class BirdLesson {
 
   wake(count: boolean) {
     this.round = undefined
-    this.start(visitor('whistle', Math.random, this.last), count)
+    this.start(visitor('flute', Math.random, this.last), count)
   }
 
   stage(count = false) {
@@ -159,8 +158,8 @@ export class BirdLesson {
   next() {
     if (this.response && !this.response.correct) this.start(easierBird(this.example))
     else if (this.round) this.host.go(this.round.more ? 'Review' : 'Stage 1')
-    else if (this.example.id === 'whistle') this.start(visitor('buzz', Math.random, this.last))
-    else if (this.example.id === 'buzz') this.host.go('Walk')
+    else if (this.example.id === 'flute') this.start(visitor('trumpet', Math.random, this.last))
+    else if (this.example.id === 'trumpet') this.host.go('Walk')
     else this.stage()
   }
 
@@ -186,8 +185,8 @@ export class BirdLesson {
     if (fresh && !this.response && !easier) {
       if (this.round) return this.recall(this.round.exercise, true)
       if (window !== undefined) return this.stage(true)
-      // Keep the scripted voice.
-      return this.start(visitor(id === 'whistle' ? 'whistle' : 'buzz', Math.random, this.last), true)
+      // Keep the scripted instrument.
+      return this.start(visitor(id === 'flute' ? 'flute' : 'trumpet', Math.random, this.last), true)
     }
     this.present(true)
   }
@@ -278,10 +277,10 @@ export class BirdLesson {
     }
     const { round, response, assessment } = this
     const opening = example.window === undefined && !round
-    const voices = difference(example, !opening || (success && example.id === 'buzz'))
+    const voices = difference(example, !opening || (success && example.id === 'trumpet'))
     if (opening) {
       if (!success) garden.result(`${response!.mistake} ${voices}`, 'Easier retry')
-      else if (example.id === 'whistle') garden.result(`That bird sang it back! ${voices}`, 'Next pair')
+      else if (example.id === 'flute') garden.result(`That bird sang it back! ${voices}`, 'Next pair')
       else {
         this.host.completed('Stage 1')
         this.host.played('Birds')

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import type { GardenAudio } from '../src/audio'
+import type { mountGarden } from '../src/garden'
+import { Interruption } from '../src/interruption'
+import { BirdLesson } from '../src/lessons/birds'
 import { Assessment, cardText, countText } from '../src/lessons/assessment'
+import { Mixer } from '../src/mixer'
 import { key, Store } from '../src/progress'
 import { Reviews } from '../src/review'
 
@@ -103,6 +108,34 @@ describe('a save from before the map', () => {
     expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
     store.set('played', ['Walk'])
     expect(JSON.parse(storage.items.get(key)!)).toEqual({ ...older, played: ['Walk'] })
+  })
+
+  it('opens Find the bird and the mix with the answers and choices of the synthetic voices', () => {
+    const { store } = open({ ...older, mix: { muted: ['buzz'], solo: 'whistle', selected: 'buzz', swapped: ['whistle', 'buzz'] } })
+    let nests: readonly string[] = []
+    const captions: string[] = []
+    const garden = {
+      showPair(_phase: string, pair: readonly string[]) { nests = pair },
+      showConcert() {}, parts() {}, caption(text: string) { captions.push(text) }, slow: false,
+    } as unknown as ReturnType<typeof mountGarden>
+    const interruption = new Interruption({ pause() {} } as GardenAudio)
+    const birds = new BirdLesson(garden, () => {}, interruption, saved => store.set('birds', saved),
+      { go() {}, completed() {}, recalled: () => false, played() {} }, store.get('birds'))
+    expect(birds.count).toMatchObject({ right: 4, left: 1 })
+    birds.stage()
+    // Right, right, miss, right, right: step 2.
+    expect([...nests].sort()).toEqual(['trumpet', 'violin'])
+    expect(store.get('birds')!.used.slice(0, 5)).toEqual(older.birds.used)
+
+    let gates: Record<string, boolean> = {}
+    const mixer = new Mixer(garden, { play() {}, open(parts) { gates = parts } }, interruption,
+      choices => store.set('mix', choices), store.get('mix'))
+    mixer.again()
+    expect(gates).toEqual({ whistle: true, buzz: false, woodpecker: false })
+    mixer.conduct({ type: 'try' })
+    expect(captions.at(-1)).toBe('The cello tries its next pattern on the next bar.')
+    mixer.conduct({ type: 'part-mute', part: 'whistle' })
+    expect(store.get('mix')).toEqual({ muted: ['buzz', 'whistle'], solo: 'whistle', selected: 'buzz', swapped: ['whistle', 'buzz'] })
   })
 
   it('counts Meet the birds as played only with review dates of its level', () => {

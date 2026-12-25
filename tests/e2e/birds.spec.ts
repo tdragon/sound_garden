@@ -89,32 +89,44 @@ test('birds wait for both replies, stay neutral and shuffle keyboard auditions b
   await expect(page.locator('#choose')).toBeDisabled()
   const notes = await calls(page)
   expect(notes.map(c => c.at - notes[0]!.at)).toEqual([0,1500,3000,4500])
-  const whistle = notes[0]!.buffer
-  const buzz = notes[3]!.buffer
-  expect(whistle).not.toBe(buzz)
-  expect(notes.map(c => c.buffer)).toEqual([whistle,whistle,whistle,buzz])
+  const flute = notes[0]!.buffer
+  const trumpet = notes[3]!.buffer
+  expect(flute).not.toBe(trumpet)
+  expect(notes.map(c => c.buffer)).toEqual([flute,flute,flute,trumpet])
   await advance(page, 120000)
   const waiting = await appearance()
   await page.keyboard.press('1')
   await expect(page.locator('.left')).toBeFocused()
   await expect(page.locator('#caption')).toHaveText('Which bird sang it back?')
   expect(await appearance()).toEqual(waiting)
-  expect((await calls(page)).at(-1)?.buffer).toBe(whistle)
+  expect((await calls(page)).at(-1)?.buffer).toBe(flute)
   await page.click('#choose')
   await advance(page, 900)
   await expect(page.locator('.left .hatchling')).toBeVisible()
+  await expect(page.locator('.left')).toHaveAttribute('data-voice', 'flute')
   await page.click('#next')
+  await expect(page.locator('[data-voice]')).toHaveCount(0)
   await advance(page, 5400)
   // The second round sings both voices on another note.
   const second = (await calls(page)).slice(-4).map(c => c.buffer)
   expect(second).toEqual([second[0],second[0],second[2],second[0]])
-  expect(new Set([whistle,buzz,...second]).size).toBe(4)
+  expect(new Set([flute,trumpet,...second]).size).toBe(4)
   expect(await appearance()).toEqual(waiting)
   await page.keyboard.press('2')
   expect((await calls(page)).at(-1)?.buffer).toBe(second[0])
   await page.click('#choose')
   await advance(page, 900)
-  await expect(caption).toContainText('timbre')
+  await expect(caption).toContainText('The call was a trumpet, the other bird a flute. That difference is called timbre.')
+  await expect(page.locator('.right')).toHaveAttribute('data-voice', 'trumpet')
+})
+
+test('a revealed bird has its own colour for each instrument', async ({ page }) => {
+  await page.goto('/')
+  const colours = await page.locator('.left').evaluate((nest: HTMLElement) => ['flute', 'clarinet', 'violin', 'trumpet'].map(voice => {
+    nest.dataset.voice = voice
+    return getComputedStyle(nest.querySelector('.hatchling')!).filter
+  }))
+  expect(new Set(colours).size).toBe(4)
 })
 
 test('birds compare a miss in order, keep nests closed through retries and demonstrate the match', async ({ page }) => {

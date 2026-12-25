@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
@@ -6,7 +5,8 @@ import { Interruption } from '../src/interruption'
 import { Assessment } from '../src/lessons/assessment'
 import { BirdLesson, comparison, listen, matches, stepOf, type BirdProgress } from '../src/lessons/birds'
 import { easierBird, freshBird, visitor } from '../src/lessons/examples'
-import { birdSamples, noteOf, type Voice } from '../src/sounds'
+import { noteOf, type Voice } from '../src/sounds'
+import { taken } from './recordings'
 
 function sequence(...draws: number[]) {
   return () => draws.shift() ?? 0
@@ -20,20 +20,19 @@ const takeOf = (cue?: Cue) => {
 }
 
 describe('bird calls', () => {
-  it.each(['whistle', 'buzz'] as const)('plays %s twice, both nests in order, and the easier contrast after a miss', target => {
+  it.each(['flute', 'trumpet'] as const)('plays %s twice, both nests in order, and the easier contrast after a miss', target => {
     const example = visitor(target, () => .8)
     const { take } = example
     expect(take % 5).toBe(0)
-    const sung = (voice: Voice) => voice === 'rattle' ? voice : { voice, take }
-    const decoy = target === 'whistle' ? 'buzz' : 'whistle'
+    const sung = (voice: Voice) => voice === 'maraca' ? voice : { voice, take }
+    const decoy = target === 'flute' ? 'trumpet' : 'flute'
     const cues = listen(example, ignoreCaption)
     expect(audible(cues)).toEqual([[0,sung(target)], [1500,sung(target)], [3000,sung(decoy)], [4500,sung(target)]])
     expect(cues.at(-1)?.at).toBe(5250)
     expect(audible(comparison(example, decoy, ignoreCaption))).toEqual([[0,sung(target)], [1125,sung(decoy)]])
     const retry = easierBird(example, () => 0)
-    const other = target === 'whistle' ? 'rattle' : 'flute'
-    expect(audible(listen(retry, ignoreCaption))).toEqual([[0,sung(target)], [2250,sung(target)], [4500,sung(target)], [6750,sung(other)]])
-    expect(easierBird(retry, () => .8).nests).toEqual([other, target])
+    expect(audible(listen(retry, ignoreCaption))).toEqual([[0,sung(target)], [2250,sung(target)], [4500,sung(target)], [6750,'maraca']])
+    expect(easierBird(retry, () => .8).nests).toEqual(['maraca', target])
   })
 
   it('draws window and nest independently and gives both windows identical neutral boundaries', () => {
@@ -51,42 +50,26 @@ describe('bird calls', () => {
         expect(matches(example, nest)).toBe(false)
         expect(matches(example, nest, window ? 0 : 1)).toBe(false)
         expect(matches(example, nest ? 0 : 1, window)).toBe(false)
-        const feedback = comparison(example, 'buzz', ignoreCaption)
-        expect(audible(feedback)).toEqual([...audible(cues), [3000, { voice: 'buzz', take: 0 }], [4125, { voice: 'flute', take: 0 }]])
+        const feedback = comparison(example, 'trumpet', ignoreCaption)
+        expect(audible(feedback)).toEqual([...audible(cues), [3000, { voice: 'trumpet', take: 0 }], [4125, { voice: 'flute', take: 0 }]])
         const retry = easierBird(example, () => .9)
-        expect(retry.nests).toEqual(['rattle', 'whistle'])
-        expect(audible(listen(retry, ignoreCaption))).toEqual([[2250, { voice: 'whistle', take: 0 }]])
+        expect(retry.nests).toEqual(['maraca', 'flute'])
+        expect(audible(listen(retry, ignoreCaption))).toEqual([[2250, { voice: 'flute', take: 0 }]])
       }
     }
   })
 
-  it('provides different PCM examples for new sets and reviews with matched pitch, length and RMS level', () => {
-    const samples = (name: Voice) => {
-      const file = readFileSync('public/audio/' + name + '.wav')
-      return Float32Array.from(new Int16Array(file.buffer, file.byteOffset + 44, 14400), n => n / 32768)
-    }
-    const whistle = samples('whistle')
-    const buzz = samples('buzz')
-    const flute = samples('flute')
+  it('provides different PCM examples for new sets and reviews', () => {
     const used: string[] = []
     const calls = new Set<string>()
     for (let i = 0; i < 16; i++) {
       const example = freshBird(used, () => 0)
       used.push(example.id)
-      const clear = birdSamples(i % 2 ? whistle : flute, 24000, example.take!)
-      const raspy = birdSamples(buzz, 24000, example.take!)
-      calls.add(Buffer.from(clear.buffer).toString('base64'))
-      expect(clear.length).toBe(raspy.length)
-      const periods = [clear, raspy].map(data => {
-        expect(Math.sqrt(data.reduce((sum, v) => sum + v*v, 0) / data.length)).toBeCloseTo(.14, 4)
-        const correlation = Array.from({ length: 60 }, (_, lag) =>
-          data.slice(0, -95).reduce((sum, v, j) => sum + v * data[j + 35 + lag]!, 0))
-        return correlation.indexOf(Math.max(...correlation))
-      })
-      expect(Math.abs(periods[0]! - periods[1]!)).toBeLessThanOrEqual(1)
-      expect(raspy.some((v, j) => Math.abs(v - clear[j]!) > .2)).toBe(true)
+      for (const voice of example.nests) {
+        if (voice !== 'maraca') calls.add(Buffer.from(taken(voice, example.take).buffer).toString('base64'))
+      }
     }
-    expect(calls.size).toBe(16)
+    expect(calls.size).toBe(32)
   })
 })
 
@@ -132,7 +115,7 @@ describe('bird results', () => {
   }
 
   it('says Right or Not quite at once and names the wrong part and both voices', () => {
-    const voices = / Both birds sang [DEGAC]\. The call was a (rough buzz|soft flute|clear whistle), the other bird a (rough buzz|soft flute|clear whistle)\. That difference is called timbre\.$/
+    const voices = / Both birds sang [DEGAC]\. The call was a (flute, the other bird a (trumpet|violin)|(trumpet|violin), the other bird a flute)\. That difference is called timbre\.$/
     for (const [voice, window, verdict, part] of [
       [true, true, 'Right', /^The (first|second) window held silence\./],
       [true, false, 'Not quite', /^The bird was right, the window was wrong\. The call was in the (first|second) window\./],
@@ -149,16 +132,16 @@ describe('bird results', () => {
   it('keeps the opening miss on screen and has no count there', () => {
     const run = stage(undefined, lesson => lesson.wake(false))
     const { name } = noteOf(takeOf(run.play()[0]))
-    run.lesson.choose(run.state.nests[0] === 'whistle' ? 1 : 0)
+    run.lesson.choose(run.state.nests[0] === 'flute' ? 1 : 0)
     expect(run.state.verdict).toBe('Not quite')
     run.play()
     expect(run.state).toMatchObject({ next: 'Easier retry', count: '', result:
-      `The bird's voice was wrong. Both birds sang ${name}. The call was a clear whistle, the other bird a rough buzz.` })
+      `The bird's voice was wrong. Both birds sang ${name}. The call was a flute, the other bird a trumpet.` })
     run.lesson.next()
     run.play()
-    run.lesson.choose(run.state.nests[0] === 'whistle' ? 0 : 1)
+    run.lesson.choose(run.state.nests[0] === 'flute' ? 0 : 1)
     run.play()
-    expect(run.state.result).toBe(`That bird sang it back! The call was a clear whistle on ${name}, the other bird a dry rattle.`)
+    expect(run.state.result).toBe(`That bird sang it back! The call was a flute on ${name}, the other bird a maraca.`)
   })
 
   it('moves two steps up after two right answers in a row each, down after a miss, and not for help or reviews', () => {
@@ -170,7 +153,7 @@ describe('bird results', () => {
       run.lesson.next()
       return count
     }
-    const steps = [/buzz \/ (flute|whistle)/, /^husky \/ whistle$/, /^faint husky \/ whistle$/]
+    const steps = [/^flute \/ (trumpet|violin)$/, /^trumpet \/ violin$/, /^clarinet \/ flute$/]
     expect(pair()).toMatch(steps[0]!)
     expect(right()).not.toMatch(/closer/)
     expect(right()).toMatch(/The next two voices are closer\.$/)
@@ -196,28 +179,46 @@ describe('bird results', () => {
 
     // A reload works the step out again from the saved answers.
     const again = stage(JSON.parse(JSON.stringify(run.state.progress)))
-    expect([...again.state.nests].sort()).toEqual(['faint husky', 'whistle'])
+    expect([...again.state.nests].sort()).toEqual(['clarinet', 'flute'])
+    const target = again.play().map(cue => cue.sound).find(sound => typeof sound === 'object')!.voice
     expect(again.answer(false)).toBe('Not quite')
     expect(again.state.count).toMatch(/In the next new round the voices are easier to tell apart\.$/)
     again.lesson.next()
-    expect([...again.state.nests].sort()).toEqual(['rattle', 'whistle'])
+    expect([...again.state.nests].sort()).toEqual([target, 'maraca'].sort())
     again.answer(true)
     again.lesson.next()
-    expect([...again.state.nests].sort()).toEqual(['husky', 'whistle'])
+    expect([...again.state.nests].sort()).toEqual(['trumpet', 'violin'])
   })
 
-  it.each([1, 2, 3] as const)('retries a miss at step %i with a whistle against a rattle, and lets either bird be right', step => {
+  it.each([1, 2, 3] as const)('retries a miss at step %i with the missed instrument against a maraca, and lets either bird be right', step => {
     const targets = new Set<Voice>()
     for (const draw of [0, .9]) {
       const example = freshBird([], () => draw, step)
       targets.add(example.target)
       expect(example.nests).toContain(example.target)
       const retry = easierBird(example, () => draw)
-      expect(retry.target).toBe('whistle')
-      expect([...retry.nests].sort()).toEqual(['rattle', 'whistle'])
+      expect(retry.target).toBe(example.target)
+      expect([...retry.nests].sort()).toEqual([example.target, 'maraca'].sort())
       expect(audible(listen(retry, ignoreCaption))[0]![0]).toBe(draw ? 2250 : 0)
     }
     expect(targets.size).toBe(2)
+  })
+
+  it('pairs a flute with a trumpet or a violin, a violin with a trumpet, then a flute with a clarinet', () => {
+    const pairs = { 1: ['flute / trumpet', 'flute / violin'], 2: ['trumpet / violin'], 3: ['clarinet / flute'] }
+    for (const step of [1, 2, 3] as const) {
+      const heard = new Set<string>()
+      const targets = new Set<string>()
+      for (let take = 0; take < 60; take++) {
+        for (const draw of [0, .9]) {
+          const { nests, target } = freshBird([], sequence(take / 60, draw), step)
+          heard.add([...nests].sort().join(' / '))
+          targets.add(target)
+        }
+      }
+      expect([...heard].sort()).toEqual(pairs[step])
+      expect([...targets].sort()).toEqual([...new Set(pairs[step].join(' / ').split(' / '))].sort())
+    }
   })
 
   it('starts at step 1, stays between 1 and 3 and counts a new row after each move', () => {
@@ -229,19 +230,19 @@ describe('bird results', () => {
     }
   })
 
-  it('claims a shared note for pitched voices only, not for the rattle', () => {
+  it('claims a shared note for pitched voices only, not for the maraca', () => {
     const { lesson, state, play } = stage()
     // A choice without a window is a miss, so an easier retry follows.
     lesson.choose()
     play()
-    expect(state.nests).not.toContain('rattle')
+    expect(state.nests).not.toContain('maraca')
     expect(state.result).toMatch(/Both birds sang [DEGAC]\..* timbre\.$/)
     for (const position of [0, 1] as const) {
       lesson.next()
       lesson.choose(position)
       play()
-      expect(state.nests).toContain('rattle')
-      expect(state.result).toMatch(/The call was a clear whistle on [DEGAC], the other bird a dry rattle\. That difference is called timbre\.$/)
+      expect(state.nests).toContain('maraca')
+      expect(state.result).toMatch(/The call was a (flute|trumpet|violin) on [DEGAC], the other bird a maraca\. That difference is called timbre\.$/)
       expect(state.result).not.toMatch(/Both birds/)
     }
   })

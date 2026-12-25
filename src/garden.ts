@@ -2,7 +2,7 @@ import type { Voice } from './sounds'
 import type { Mark } from './comparison'
 import { bindInputs, Choices, type Pair, type Position } from './controls'
 import { label, type Activity } from './map'
-import { parts, type Mix, type PartAction } from './mixer'
+import { parts, shown, type Mix, type PartAction } from './mixer'
 
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector)
@@ -122,7 +122,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   const stump = button('stump')
   const choose = button('choose')
   const light = element('.pulse i')
-  const voices = new Choices<Voice>(['whistle', 'buzz'])
+  const voices = new Choices<Voice>(['flute', 'trumpet'])
   const windows = [button('first'), button('second')] as const
   const woodpecker = element('.woodpecker')
   let asking: Asking = 'nest'
@@ -277,7 +277,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     voices.clear()
     heardNest = false
     selected = undefined
-    for (const nest of nests) nest.classList.remove('revealed', 'buzzy')
+    for (const nest of nests) {
+      nest.classList.remove('revealed')
+      delete nest.dataset.voice
+    }
     woodpecker.classList.remove('hopped')
   }
 
@@ -333,7 +336,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
     for (const card of cards) {
       const off = muted.has(card.part)
       card.mute.textContent = off ? 'Unmute' : 'Mute'
-      card.mute.setAttribute('aria-label', `${off ? 'Unmute' : 'Mute'} ${card.part}`)
+      card.mute.setAttribute('aria-label', `${off ? 'Unmute' : 'Mute'} ${shown[card.part]}`)
       card.solo.setAttribute('aria-pressed', String(solo === card.part))
       card.select.setAttribute('aria-pressed', String(mixing && selected === card.part))
       card.select.classList.toggle('silent', solo ? solo !== card.part : off)
@@ -352,7 +355,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
 
   function reveal(position: Position, voice: Voice) {
     nests[position].classList.add('revealed')
-    nests[position].classList.toggle('buzzy', voice === 'buzz')
+    nests[position].dataset.voice = voice
   }
 
   function result(message: string, next: string, place?: Place, added: Extras = {}) {

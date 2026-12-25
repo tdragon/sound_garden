@@ -2,7 +2,7 @@ import type { Cue } from './audio'
 import { beat } from './calibration'
 import type { Place } from './garden'
 import type { Interruption } from './interruption'
-import { bar, countIn, lights, Mix, type ConcertGarden, type Conductor, type PartAction } from './mixer'
+import { bar, countIn, lights, Mix, shown, type ConcertGarden, type Conductor, type PartAction } from './mixer'
 
 // The step names the bar being played, or the action the garden waits for after it.
 type Step = 'full' | 'mute' | 'unmute' | 'finale' | 'done'
@@ -103,7 +103,7 @@ export class Concert {
 
   private ask() {
     const { garden, step, mix: { muted } } = this
-    const wrong = [...muted].filter(part => part !== 'woodpecker')
+    const wrong = [...muted].filter(part => part !== 'woodpecker').map(part => shown[part])
     const text = step === 'unmute' ?
       !muted.size ? 'Now press Replay to hear all three.' :
       this.birdsAlone ? 'Bring it back. Now press Replay to hear all three.' :

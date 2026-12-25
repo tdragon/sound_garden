@@ -52,7 +52,7 @@ test('a learner plays the whole opening, with one wrong mute, and every choice w
 
   await page.click(part('buzz', 'part-mute'))
   await run(page, 3100)
-  await expect(caption(page)).toHaveText('That was the buzz. Unmute it, then mute the woodpecker.')
+  await expect(caption(page)).toHaveText('That was the cello. Unmute it, then mute the woodpecker.')
   await page.click(part('buzz', 'part-mute'))
   await expect(caption(page)).toHaveText('Mute the woodpecker. What changes?')
   await page.getByRole('button', { name: 'Mute woodpecker' }).press('Enter')

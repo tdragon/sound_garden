@@ -304,7 +304,7 @@ test('Wake the birds takes over the buttons after sound fails to restart in an e
     await expect(caption(page)).toHaveText('Listen to our visitor.')
     await expect(page.locator('main')).not.toHaveClass(/on-stump/)
   }
-  // Play with me finishes the whistle round and Next pair opens the buzz round.
+  // Play with me finishes the flute round and Next pair opens the trumpet round.
   await page.click('#assist')
   await run(page, 5400)
   await expect(page.locator('#next')).toHaveText('Next pair')
@@ -356,7 +356,7 @@ test('the mix returns whole after an interruption', async ({ page }) => {
   await returning(page, keyboardPlayer, 'Mix')
   await go(page, keyboardPlayer, named(page, 'Mix'), 'Mix')
   await run(page, 3500)
-  await keyboardPlayer.press(named(page, 'Mute buzz'))
+  await keyboardPlayer.press(named(page, 'Mute cello'))
   const { mix } = await saved(page)
   await hide(page, true)
   await hide(page, false)
@@ -366,7 +366,7 @@ test('the mix returns whole after an interruption', async ({ page }) => {
   await resume(page, keyboardPlayer)
   await run(page, 6000)
   expect(await count(page, 'step')).toBe(4)
-  await expect(named(page, 'Unmute buzz')).toBeVisible()
+  await expect(named(page, 'Unmute cello')).toBeVisible()
   expect((await saved(page)).mix).toEqual(mix)
 })
 

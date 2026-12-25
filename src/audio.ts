@@ -194,6 +194,7 @@ export class GardenAudio {
     source.buffer = this.buffers!.get(sound)!
     const start = at / 1000
     const end = start + (sustain === undefined ? source.buffer.duration : sustain / 1000)
+    const shortened = sustain !== undefined && sustain < source.buffer.duration * 1000 - 1
     if (sustain && sustain > source.buffer.duration * 1000) {
       const loop = this.loop(source.buffer)
       source.loop = true
@@ -204,7 +205,7 @@ export class GardenAudio {
     envelope.gain.value = 0
     envelope.gain.setValueAtTime(0, start)
       .linearRampToValueAtTime(gain, start + .001)
-      .setValueAtTime(gain, end - (source.loop ? .075 : .008))
+      .setValueAtTime(gain, end - (source.loop || shortened ? .075 : .008))
       .linearRampToValueAtTime(0, end)
     source.connect(envelope).connect(part === undefined ? this.mix! : this.part(part).gain)
     source.onended = () => {

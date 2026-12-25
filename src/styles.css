@@ -330,7 +330,10 @@ dialog button { margin: 24px auto 6px }
 .nest svg { overflow: visible }
 .hatchling { display: none }
 .revealed .hatchling { display: block }
-.revealed.buzzy .hatchling { filter: hue-rotate(135deg) }
+/* The flute keeps the yellow of the drawing. */
+[data-voice=clarinet] .hatchling { filter: hue-rotate(75deg) }
+[data-voice=violin] .hatchling { filter: hue-rotate(300deg) }
+[data-voice=trumpet] .hatchling { filter: hue-rotate(170deg) }
 #windows { margin-top: 10px }
 @media (max-width: 790px) {
   .bubble:has(#windows:not([hidden])) { padding-block: 9px 13px }
