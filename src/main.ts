@@ -33,8 +33,10 @@ const status = document.querySelector('#timing-status')!
 const input = document.querySelector<HTMLSelectElement>('#input-route')!
 const output = document.querySelector<HTMLSelectElement>('#output-route')!
 const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
-const calibration = new Calibration('pointer', 'speakers')
 const store = new Store()
+const setupBefore = store.get('timing')
+const calibration = new Calibration(setupBefore?.input ?? 'pointer', setupBefore?.output ?? 'speakers',
+  setupBefore?.routes, value => store.set('timing', value))
 const garden = mountGarden(handle, store.get('vibration'))
 const map = mountMap(handle, closeMap)
 const audio = new GardenAudio(interrupt)
@@ -213,6 +215,7 @@ function begin(to: Activity) {
   heading = undefined
   go(to, needsCount)
   needsCount = false
+  checkRoute()
   if (routeChanged) openSetup()
 }
 
@@ -323,7 +326,7 @@ function interrupt(reason: 'stall' | 'latency' | 'interrupted' | 'route') {
   if (reason !== 'interrupted') {
     routeChanged = true
     if (reason === 'route') {
-      calibration.change(calibration.input, calibration.output)
+      calibration.recheck()
       status.textContent = 'Check timing again for this setup.'
     } else {
       calibration.suspend()
@@ -365,16 +368,41 @@ setup.oncancel = leaveSetup
 function changeRoute() {
   const sink = output.value === 'speakers' || output.value === 'bluetooth' ? output.value : 'other'
   calibration.change(input.value === 'keyboard' ? 'keyboard' : 'pointer', sink)
+  const outdated = calibration.outdated(audio.latency)
+  showRoute()
+  if (outdated) status.textContent = 'Check timing again for this setup.'
+}
+
+function showRoute() {
   status.textContent = calibration.uncertain ? varied + ' Repeat two consistent checks.' :
+    calibration.correction !== undefined ? 'Using the remembered timing for this setup. Calibrate replaces it.' :
     'Check timing for this setup. Practice is always available.'
 }
 
-input.onchange = output.onchange = changeRoute
+// The delay can differ from the one of a remembered result, for example on the next visit.
+function checkRoute(changed = false) {
+  if (changed) calibration.recheck()
+  else if (!calibration.outdated(audio.latency)) return
+  routeChanged = true
+  status.textContent = 'Check timing again for this setup.'
+}
+
+input.onchange = changeRoute
+output.onchange = () => {
+  // The player names the new output, so its delay is no surprise to the next sound.
+  audio.synchronize()
+  changeRoute()
+}
+if (setupBefore) {
+  input.value = calibration.input
+  output.value = calibration.output
+  showRoute()
+}
 
 function startCalibration() {
   // The output may have changed in silence without a device event.
   if (audio.synchronize()) {
-    calibration.change(calibration.input, calibration.output)
+    calibration.recheck()
     status.textContent = 'Check timing again for this setup.'
   }
   setup.close()
@@ -392,7 +420,7 @@ function startCalibration() {
   const start = audio.play([...clicks, {
     at: captureEnd((total - 1) * beat, beat, beat / 2),
     draw() {
-      const result = calibration.finish(start, taps)
+      const result = calibration.finish(start, taps, audio.latency)
       publish('garden-calibration')({ input: calibration.input, output: calibration.output, ...result })
       status.textContent = result.correction !== undefined ? 'Timing ready for this setup.' :
         result.valid ? 'One more consistent check on this setup will confirm the timing.' :
@@ -499,7 +527,7 @@ function enter(knock: boolean) {
 button('knock').onclick = () => enter(true)
 button('rest').onclick = () => enter(false)
 
-// The time of an event on the audio clock. There is none when it opened Timing.
+// The time of an event on the audio clock. There is none when it opened Timing or restarted the take.
 function clocked(timestamp: number, method: Input) {
   if (!audio.check()) return
   const reading = audio.reading()
@@ -507,6 +535,13 @@ function clocked(timestamp: number, method: Input) {
     const scored = calibration.correction !== undefined
     input.value = method
     changeRoute()
+    // The take began with the timing of the other input. It starts again with the remembered one.
+    if (capture?.kind === 'lesson' && calibration.correction !== undefined) {
+      audio.cancel()
+      clearTake()
+      interruption.resume()
+      return
+    }
     // An unscored lesson take can continue with either input.
     if (capture && (scored || capture.kind !== 'lesson')) {
       openSetup()
@@ -578,17 +613,14 @@ function playBirds(cues: Cue[], count = false, preserveCount = false) {
 
 function activate(preview: boolean) {
   void interruption.activate(changed => {
-    if (changed) {
-      calibration.change(calibration.input, calibration.output)
-      routeChanged = true
-      status.textContent = 'Check timing again for this setup.'
-    }
+    checkRoute(changed)
     if (preview) {
       audio.play([{ at: 0, sound: 'preview' }, {
         at: audio.duration('preview') + 2000,
         draw() {
           if (heading) return arrive(heading)
           welcome()
+          checkRoute()
           if (routeChanged) openSetup()
         },
       }])

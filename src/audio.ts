@@ -173,6 +173,9 @@ export class GardenAudio {
 
   reading() { return readClock(this.context!) }
 
+  // The reported output delay in ms.
+  get latency() { return (this.context!.outputLatency || 0) * 1000 }
+
   check() {
     if (!this.active) return false
     const ctx = this.context!

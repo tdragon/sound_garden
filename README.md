@@ -146,7 +146,7 @@ When an answer is **Not quite** or **Not scored**, **Try again** starts a new at
 
 After a round the stump keeps focus, so Space never presses a button by accident. Shift+Tab reaches the main button.
 
-Taps are scored only after **Timing** is calibrated for the current input and output. Without it you still hear both versions, the result says **Not scored** and offers **Set up timing**, and nothing counts as right or wrong. During a woodpecker lesson, **Timing > Untimed pattern** lets you enter one knock or rest per step at any pace. Echo the rhythm has eight unfamiliar bars. Once all eight are used, older ones return as new items.
+Taps are scored only after **Timing** is calibrated for the current input and output. The garden remembers one result for each pair of input and output, also on the next visit. A device change, a changed delay or an audio stall asks for a new check. Without it you still hear both versions, the result says **Not scored** and offers **Set up timing**, and nothing counts as right or wrong. During a woodpecker lesson, **Timing > Untimed pattern** lets you enter one knock or rest per step at any pace. Echo the rhythm has eight unfamiliar bars. Once all eight are used, older ones return as new items.
 
 ## Concert and mix
 
@@ -156,7 +156,7 @@ Taps are scored only after **Timing** is calibrated for the current input and ou
 
 ## Return visits and reviews
 
-Answers, used examples, level results, the opening activities played, review dates, the latest activity, the mix and the vibration choice are stored in this browser. The garden still opens silently, at 10% volume. After **Listen** it offers a due review, or a button back to the latest activity. A sound that was already playing when you left is replaced and never counts as an answer. Clearing the site's data resets the garden. If the browser blocks storage, progress lasts until the page closes. Play in one tab at a time, because two tabs in the same level overwrite each other's answers.
+Answers, used examples, level results, the opening activities played, review dates, the latest activity, the mix, the timing setup and the vibration choice are stored in this browser. The garden still opens silently, at 10% volume. After **Listen** it offers a due review, or a button back to the latest activity. A sound that was already playing when you left is replaced and never counts as an answer. Clearing the site's data resets the garden. If the browser blocks storage, progress lasts until the page closes. Play in one tab at a time, because two tabs in the same level overwrite each other's answers.
 
 Each level sets reviews for days 1, 3 and 7 after its first completed lesson. For Find the bird that is the opening bird pair, for the other levels the first round in that level that is not a miss. Guided rounds count, and so do rounds without calibrated timing if you tapped. The opening walk and echo set no dates.
 

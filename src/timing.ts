@@ -22,6 +22,9 @@ export function readClock(clock: BaseAudioContext): Reading {
   return { audio, monotonic: (before + performance.now()) / 2 }
 }
 
+// Delays in ms. A browser reports 0 while it does not know the delay.
+export const latencyChanged = (before: number, now: number) => before > 0 && now > 0 && Math.abs(now - before) > 55
+
 export class ClockWatch {
   private anchor?: Reading
   private latency?: number
@@ -29,7 +32,7 @@ export class ClockWatch {
   check(now: Reading, latency: number) {
     this.anchor ??= now
     if (latency > 0) this.latency ??= latency
-    if (this.latency && latency > 0 && Math.abs(latency - this.latency) > 55) return 'latency'
+    if (latencyChanged(this.latency ?? 0, latency)) return 'latency'
     const elapsed = now.monotonic - this.anchor.monotonic
     const advanced = now.audio - this.anchor.audio
     if (advanced < 0 || (elapsed >= 100 && Math.abs(elapsed - advanced) > 55)) return 'stall'

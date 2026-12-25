@@ -1,3 +1,4 @@
+import type { TimingSetup } from './calibration'
 import type { Place } from './garden'
 import type { Opening } from './map'
 import type { BirdProgress } from './lessons/birds'
@@ -36,6 +37,7 @@ export interface Saved {
   reviews?: Schedules
   mix?: MixChoices
   vibration?: boolean
+  timing?: TimingSetup
   // The latest activity, offered again on the next visit.
   place?: Place
   // The opening activities that reached their end.
