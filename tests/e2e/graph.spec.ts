@@ -243,3 +243,46 @@ test('an uncalibrated answer gets neutral taps, a note and Set up timing, and fi
   await expect(page.locator('figcaption')).toHaveText('')
   await fits(page, '#graph')
 })
+
+test('the graph and the step row leave the layout of Birds, Concert, Mix and the practice walk alone', async ({ page }) => {
+  const box = async (part: string) => (await page.locator(part).boundingBox())!
+  // On a low screen the text starts right after the 10 px padding of the bubble.
+  const textStartsTheBubble = async () => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    expect((await box('#caption')).y - (await box('.bubble')).y).toBeCloseTo(10, 0)
+  }
+  await open(page)
+  await visit(page, 'Find the bird')
+  await start(page)
+  await run(page, 2400)
+  await textStartsTheBubble()
+  await page.click('#second')
+  await page.keyboard.press('1')
+  await page.click('#choose')
+  await run(page, 6000)
+  await expect(page.locator('#verdict')).toHaveText('Not quite')
+  for (const [width, height] of [[1920, 1080], [1366, 650], [1280, 720], [820, 1180]] as const) {
+    await page.setViewportSize({ width, height })
+    expect((await box('#caption')).width, `${width}x${height}`).toBeLessThanOrEqual(width * .62 + 1)
+    // 58 characters of the sentence's own font.
+    expect(await page.locator('#caption').evaluate(node => {
+      const ruler = node.appendChild(document.createElement('span'))
+      ruler.style.cssText = 'position: absolute; width: 58ch'
+      const limit = ruler.getBoundingClientRect().width
+      ruler.remove()
+      return node.getBoundingClientRect().width - limit
+    }), `${width}x${height}`).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize({ width: 844, height: 390 })
+  expect((await box('#caption')).width).toBeLessThanOrEqual(541)
+  for (const name of ['Concert', 'Mix']) {
+    await visit(page, name)
+    await start(page, name)
+    await run(page, 4000)
+    await textStartsTheBubble()
+  }
+  await page.click('#timing')
+  await page.click('#walk')
+  await run(page, 500)
+  await textStartsTheBubble()
+})

@@ -633,7 +633,7 @@ figcaption:empty { display: none }
     align-content: center;
   }
   .bubble:has(#graph:not([hidden])) .actions { grid-column: 1 / -1 }
-  .at-result .bubble #caption { max-width: 100% }
+  .bubble:has(#graph:not([hidden])) #caption { max-width: 100% }
   #graph { grid-area: 1 / 2 / span 4; margin: 0; align-self: center }
 }
 /* On a small screen the guide sits on the corner of a bubble that shows a graph. */
@@ -655,8 +655,10 @@ figcaption:empty { display: none }
   .invitation:has(#graph:not([hidden])) { width: 97% }
   .bubble:has(#steps:not([hidden])) { display: grid; grid-template-columns: 200px minmax(0, 330px); align-items: center; column-gap: 16px }
   .bubble:has(#steps:not([hidden])) :is(#caption, .actions) { grid-column: 1 / -1 }
-  #sign, #steps { grid-row: 1; margin-block: 0 }
-  #steps ~ .actions, #caption { margin-top: 6px }
+  #sign, #steps { grid-row: 1 }
+  /* Birds, Concert, Mix and the practice walk keep their own spacing. */
+  :where(.on-board, .bubble:has(:is(#steps, #graph, #picture):not([hidden]))) :is(#sign, #steps) { margin-block: 0 }
+  :where(.on-board, .bubble:has(:is(#steps, #graph, #picture):not([hidden]))) #steps ~ .actions, :where(.on-board, .bubble:has(:is(#steps, #graph, #picture):not([hidden]))) #caption { margin-top: 6px }
   .bubble:has(#graph:not([hidden])) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); padding: 8px 16px }
   .bubble:has(#graph:not([hidden])) #sign { grid-row: auto; height: 40px; margin-bottom: 5px }
   .bubble:has(#graph:not([hidden])) :is(#verdict, #caption, #count) { padding-left: 48px }
