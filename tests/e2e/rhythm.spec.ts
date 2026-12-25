@@ -32,7 +32,7 @@ test.describe('stump touch', () => {
     await captionIsClear(page)
     await targetsAreClear(page)
 
-    await page.tap('#next')
+    await page.tap('#retry')
     await play(page, touch, bar([0,1,3], 6000, 750), 9200)
     await expect(caption(page)).toContainText("You left a space on step three. That's a rest.")
     await expect(page.locator('.woodpecker')).toHaveClass(/hopped/)
@@ -180,7 +180,7 @@ test('all seven result buttons and the guide stay inside tablet and sideways pho
   for (const [width, height] of [[820, 1180], [844, 390], [912, 800]] as const) {
     await page.setViewportSize({ width, height })
     const buttons = page.locator('.bubble button:visible')
-    await expect(buttons).toHaveText(['Again', 'Slower', 'Play with me', 'Footsteps', 'Set up timing', 'Concert', 'Try again'])
+    await expect(buttons).toHaveText(['Hear it again', 'Try slower', 'Play with me', 'Footsteps', 'Set up timing', 'Concert', 'Try again'])
     for (const target of [...await buttons.all(), page.locator('#guide')]) {
       const box = (await target.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)

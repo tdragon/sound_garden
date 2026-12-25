@@ -63,8 +63,8 @@ describe('opening echo without taps', () => {
     run.rhythm.open()
     run.play()
     run.play()
-    expect(run.state.result).toMatchObject({ text: 'Tap the stump after the count-in.', next: 'Try again', onward: 'Concert' })
-    run.rhythm.next()
+    expect(run.state.result).toMatchObject({ text: 'Tap the stump after the count-in.', next: 'Concert', onward: undefined })
+    run.rhythm.tryAgain()
     run.play([6000])
     run.play()
     expect(run.state.result.text).toContain('That gap is a rest.')
@@ -138,7 +138,7 @@ describe('comparison', () => {
     expect(run.state.verdict).toBe('Not quite')
     expect(run.played).toEqual(['Woodpecker'])
     expect(run.state.result.text).toBe('I waited on the third step. Try leaving it empty. That gap is a rest.')
-    expect(run.state.result.next).toBe('Try again')
+    expect(run.state.result).toMatchObject({ next: 'Concert', onward: undefined })
   })
 
   it('keeps early, late, extra and missing taps where they were at either tempo', () => {
@@ -424,7 +424,7 @@ describe('step row and graph', () => {
     run.rhythm.open()
     run.play()
     run.play()
-    run.rhythm.next()
+    run.rhythm.tryAgain()
     expect(run.rows).toEqual([empty, empty])
   })
 
@@ -504,5 +504,143 @@ describe('step row and graph', () => {
     run.state.enter!([true, false, true, true])
     expect(kinds(run)).toEqual(['tap', 'tap', 'tap'])
     expect(run.state.graph!.note).toBeUndefined()
+  })
+})
+
+describe('another attempt after an answer', () => {
+  // One tap on the first step misses both the opening bar and any other one.
+  function missed(activity: 'open' | 'stage', replayed: boolean) {
+    const run = activity === 'open' ? lesson() : assessed()
+    run.rhythm[activity]()
+    run.play([6000 + 750 * 2.5])
+    expect(run.state).toMatchObject({ verdict: 'Not quite', phase: 'feedback' })
+    run.play([], replayed ? Infinity : 500)
+    expect(run.state.phase).toBe(replayed ? 'confirmed' : 'feedback')
+    return run
+  }
+  const hitsOf = (run: ReturnType<typeof lesson>) => run.state.progress ? current(run) : openingPattern.hits
+  const right = (run: ReturnType<typeof lesson>, scale = 1) => run.state.progress ?
+    both(run).map(time => time * scale) : bar(openingPattern.hits, 6000, 750).map(time => time * scale)
+
+  describe.each(['open', 'stage'] as const)('%s', activity => {
+    describe.each([['during', false], ['after', true]] as const)('%s the replay', (_, replayed) => {
+      it('Try again starts with the same model and a count-in, as practice', () => {
+        const run = missed(activity, replayed)
+        const used = run.state.progress?.used
+        run.rhythm.tryAgain()
+        expect(run.state).toMatchObject({ phase: 'echo', verdict: '', graph: undefined })
+        const from = run.signs.length
+        expect(at(run.play(right(run)), 'knock')).toEqual(bar(hitsOf(run), 0, 750))
+        expect(run.signs.slice(from, from + 6).map(({ sign }) => sign)).toEqual(['listen', 4, 3, 2, 1, 'turn'])
+        expect(run.state.verdict).toBe('Right')
+        expect(run.state.progress?.used).toEqual(used)
+        expect(run.state.progress?.trials.map(t => [t.independent, t.correct])).toEqual(
+          activity === 'stage' ? [[true, false], [false, true]] : undefined)
+      })
+
+      it('Hear it again only replays', () => {
+        const run = missed(activity, replayed)
+        const before = JSON.stringify(run.state.progress)
+        const rows = run.rows.length
+        for (const _ of [1, 2]) {
+          run.rhythm.again()
+          expect(run.state).toMatchObject({ phase: 'feedback', verdict: 'Not quite' })
+          run.play()
+        }
+        expect(run.rows).toHaveLength(rows)
+        expect(JSON.stringify(run.state.progress)).toBe(before)
+      })
+
+      it.each([true, false])('the speed button starts an attempt at the new speed (slow: %s)', slow => {
+        const run = missed(activity, replayed)
+        const scale = slow ? 2 : 1
+        if (!slow) {
+          run.state.slow = true
+          run.rhythm.again(true)
+          run.play()
+          if (replayed) run.play()
+        }
+        run.state.slow = slow
+        run.rhythm.again(true)
+        expect(run.state.phase).toBe('echo')
+        expect(at(run.play(right(run, scale)), 'knock')).toEqual(bar(hitsOf(run), 0, 750 * scale))
+        expect(run.state.verdict).toBe('Right')
+        if (activity === 'stage') expect(run.state.progress!.trials.at(-1)).toMatchObject({ independent: false, correct: true })
+      })
+    })
+  })
+
+  it.each(['Try again', 'Try slower'])('keeps the opening echo Played when %s cuts its replay, but not without taps', name => {
+    const press = (run: ReturnType<typeof lesson>) => {
+      run.state.slow = name === 'Try slower'
+      if (run.state.slow) run.rhythm.again(true)
+      else run.rhythm.tryAgain()
+    }
+    const run = missed('open', false)
+    expect(run.played).toEqual([])
+    press(run)
+    expect(run.played).toEqual(['Woodpecker'])
+
+    const silent = lesson()
+    silent.rhythm.open()
+    silent.play()
+    press(silent)
+    expect(silent.played).toEqual([])
+  })
+
+  it('leads on to the concert from a missed and an unscored opening echo', () => {
+    for (const correction of [0, undefined]) {
+      const run = lesson()
+      run.state.correction = correction
+      run.rhythm.open()
+      run.play([6000])
+      run.play()
+      expect(run.state.result).toMatchObject({ next: 'Concert', onward: undefined })
+      run.rhythm.next()
+      expect(run.places).toEqual([{ place: 'Concert' }])
+    }
+  })
+
+  it('repeats a missed two-step round or leads on to the next rhythm', () => {
+    const run = missed('stage', true)
+    expect(run.state.result).toMatchObject({ next: 'Two steps at a time', onward: undefined })
+    run.rhythm.next()
+    run.play()
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next rhythm', onward: undefined })
+    const hits = current(run)
+    const from = run.signs.length
+    run.rhythm.tryAgain()
+    run.play([...onsetsOf(hits).map(step => (step < 2 ? 4500 : 9000) + 750 * step), ...bar(hits, 15_000, 750)])
+    expect(run.signs.slice(from).filter(({ sign }) => sign === 'turn')).toHaveLength(3)
+    expect(run.state.result).toMatchObject({ text: 'You joined both halves.', next: 'Next rhythm', onward: 'Mix' })
+    expect(run.state.progress!.trials.map(t => t.independent)).toEqual([true, false, false])
+  })
+
+  it('offers Next rhythm without a shortcut when taps were not scored', () => {
+    const run = assessed()
+    run.state.correction = undefined
+    run.rhythm.stage()
+    run.play([6000])
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next rhythm', onward: undefined })
+    run.rhythm.assist()
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next rhythm', onward: 'Mix' })
+  })
+
+  it('asks for the steps again after steps entered one by one', () => {
+    const run = assessed()
+    run.rhythm.stage()
+    run.rhythm.stepwise()
+    run.play()
+    run.state.enter!([true, true, true, true])
+    expect(run.state.verdict).toBe('Not scored')
+    run.state.enter = undefined
+    const used = run.state.progress!.used
+    run.rhythm.tryAgain()
+    expect(at(run.play(), 'step')).toEqual([0, 750, 1500, 2250])
+    expect(run.state.enter).toBeDefined()
+    expect(run.state.progress!.used).toEqual(used)
   })
 })

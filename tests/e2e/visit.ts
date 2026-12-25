@@ -165,3 +165,33 @@ export async function targetsAreClear(page: Page) {
     }
   }
 }
+
+// Everything a player needs is on screen, and no two parts overlap.
+export async function fits(page: Page, plot: '#steps' | '#graph') {
+  for (const [width, height] of [[360, 800], [844, 390], [820, 1180]] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(page.locator(plot)).toBeVisible()
+    // The footer of a sideways phone lies below the fold, as it did before the row.
+    const parts = await page.locator(`${plot}, #sign:visible, #verdict:visible, #caption, #count:visible, ${
+      height < 500 ? ':not(footer) > ' : ''}button:visible:enabled`).evaluateAll(nodes => nodes.map(node => {
+      // A line of text can be narrower than its block.
+      const text = document.createRange()
+      text.selectNodeContents(node)
+      const { left, right, top, bottom } = (['verdict', 'caption', 'count'].includes(node.id) ? text : node).getBoundingClientRect()
+      return { name: node.id || node.textContent!.trim(), button: node.tagName === 'BUTTON', left, right, top, bottom }
+    }))
+    for (const [i, a] of parts.entries()) {
+      const where = `${a.name} at ${width}x${height}`
+      expect(a.left, where).toBeGreaterThanOrEqual(0)
+      expect(a.top, where).toBeGreaterThanOrEqual(0)
+      expect(a.right, where).toBeLessThanOrEqual(width)
+      expect(a.bottom, where).toBeLessThanOrEqual(height)
+      if (a.button) expect(Math.min(a.right - a.left, a.bottom - a.top), where).toBeGreaterThanOrEqual(44)
+      for (const b of parts.slice(i + 1)) {
+        expect(Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom), `${where} and ${b.name}`).toBeGreaterThanOrEqual(0)
+      }
+    }
+    const bubble = (await page.locator('.bubble').boundingBox())!
+    expect(bubble.y + bubble.height).toBeLessThan((await page.locator('#stump').boundingBox())!.y)
+  }
+}

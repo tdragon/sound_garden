@@ -115,25 +115,18 @@ export class PulseLesson extends TapLesson<Walk> {
       walkText(this.attempts[0]!)
     if (item === this.opening) {
       const message = [text, responded && 'That steady step is the pulse.'].filter(Boolean).join(' ')
-      return this.finished ? garden.result(message, 'Woodpecker', undefined, this.extras) :
-        garden.result(message, 'Try again', 'Woodpecker', this.extras)
+      return garden.result(message, 'Echo the woodpecker', undefined, this.extras)
     }
     const name = this.named || !responded ? '' : ' That steady spacing is the pulse.'
     this.named ||= responded
     garden.result((text ?? 'Did your taps stay with the steps?') + name,
-      this.following('Easier walk', 'Next walk', 'Walk again'), 'Stage 3', this.extras)
-  }
-
-  // The opening walk leads on unless it was missed or nobody tapped.
-  private get finished() {
-    return this.outcome !== 'missed' && (this.outcome === 'guided' || this.attempts[0]!.taps.length > 0)
+      this.following(item.practice ? undefined : 'Easier walk', 'Next walk', 'Walk again'),
+      this.retriable ? undefined : 'Stage 3', this.extras)
   }
 
   next() {
-    if (this.item === this.opening) {
-      if (this.finished) this.host.go('Woodpecker')
-      else this.retry()
-    } else if (this.outcome === 'missed') this.start(easierWalk(this.item))
+    if (this.item === this.opening) this.host.go('Woodpecker')
+    else if (this.outcome === 'missed' && !this.item.practice) this.start(easierWalk(this.item))
     else this.proceed()
   }
 }

@@ -562,4 +562,7 @@ figcaption:empty { display: none }
   .bubble:has(#graph:not([hidden])) :is(#verdict, #caption, #count) { padding-left: 48px }
   .bubble:has(#graph:not([hidden])) .actions { gap: 6px; margin-top: 6px }
   .bubble:has(#graph:not([hidden])) .actions button { min-height: 44px }
+  /* Seven buttons with the longest names share one row. */
+  .bubble:has(#retry:not([hidden])) .actions button:is(button) { font-size: 14px; padding-inline: 7px }
+  .bubble:has(#retry:not([hidden])) #retry { padding-inline: 12px }
 }

@@ -9,7 +9,7 @@ import { Take } from '../scoring'
 import { Assessment, reviewNote, type Progress } from './assessment'
 
 export type TapGarden = Pick<ReturnType<typeof mountGarden>,
-  'showStump' | 'beat' | 'sign' | 'verdict' | 'caption' | 'result' | 'slow' | 'phase' | 'steps' | 'step' | 'taps' | 'graph'>
+  'showStump' | 'beat' | 'sign' | 'verdict' | 'caption' | 'result' | 'slow' | 'steps' | 'step' | 'taps' | 'graph'>
 
 export interface Host {
   // Replaces the current phrase and returns its start on the audio clock in ms.
@@ -20,7 +20,7 @@ export interface Host {
   enterSteps(done: (hits: boolean[]) => void): void
   practice(cues: Cue[]): void
   go(place: Place): void
-  // An opening activity reached its end with an answer or with the guide.
+  // An opening activity was answered with taps or finished by the guide.
   played(activity: Opening): void
   // The first completion of a stage starts its reviews.
   completed(stage: Stage): void
@@ -168,7 +168,11 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
 
   // Any second hearing of an example is practice.
   protected retry(options: { guided?: boolean, footsteps?: boolean } = {}) {
-    if (this.outcome) this.begin()
+    if (this.outcome) {
+      // A new attempt can cut the replay of the answer.
+      this.markPlayed()
+      this.begin()
+    }
     this.assessment.help()
     if (this.round) this.round.helped = true
     this.guided = options.guided ?? false
@@ -176,9 +180,11 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
   }
 
   again(changedSpeed = false) {
-    if (this.outcome && !(changedSpeed && this.garden.phase === 'confirmed')) this.feedback()
+    if (this.outcome && !changedSpeed) this.feedback()
     else this.retry({ guided: this.guided && !this.outcome })
   }
+
+  tryAgain() { this.retry() }
 
   assist() { this.retry({ guided: true }) }
 
@@ -279,12 +285,15 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     }
   }
 
-  // The label of the button that follows a result. A missed easier retry leads on to a new example.
+  // These answers offer Try again.
+  protected get retriable() { return this.outcome === 'missed' || this.outcome === 'unscored' }
+
+  // The label of the button that leads on from a result. A missed easier retry leads on to a new example.
   protected following(easier: string | undefined, next: string, again: string) {
     const { outcome, round } = this
     if (outcome === 'missed' && easier) return easier
-    if (round) return !round.answered ? 'Try again' : round.more ? next : label(this.stageName)
-    return this.assessment.mastered ? `Mastered · ${again}` : next
+    if (round?.answered) return round.more ? next : label(this.stageName)
+    return this.assessment.mastered && !this.retriable ? `Mastered · ${again}` : next
   }
 
   protected proceed() {
@@ -316,15 +325,19 @@ export abstract class TapLesson<Item extends { id?: string, practice: boolean }>
     this.host.stop()
     this.interruption.complete()
     this.judge()
+    this.markPlayed()
+    this.show()
+  }
+
+  private markPlayed() {
     if (this.item === this.opening && (this.outcome === 'guided' || this.attempts.some(({ taps }) => taps.length))) {
       this.host.played(this.openingName)
     }
-    this.show()
   }
 
   // Without trusted timing there is no answer to judge, and the guide has none either.
   private judge() {
-    this.garden.verdict({ passed: 'Right', missed: 'Not quite', unscored: 'Not scored', guided: '' }[this.outcome!])
+    this.garden.verdict(({ passed: 'Right', missed: 'Not quite', unscored: 'Not scored', guided: '' } as const)[this.outcome!])
     this.garden.graph(this.outcome === 'guided' ? undefined :
       graphOf(this.compared, this.outcome !== 'unscored', this.heading))
   }

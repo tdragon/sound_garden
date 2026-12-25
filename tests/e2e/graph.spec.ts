@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { bar, calibrate, caption, clear, open, play, progress, run, space, start, starts, visit } from './visit'
+import { bar, calibrate, caption, clear, fits, open, play, progress, run, space, start, starts, visit } from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -194,35 +194,6 @@ test('the graph shows early, late, missed and extra taps, and its marker follows
   }))
   expect(new Set(looks).size).toBe(6)
 })
-
-// Everything a player needs is on screen, and no two parts overlap.
-async function fits(page: Page, plot: '#steps' | '#graph') {
-  for (const [width, height] of [[360, 800], [844, 390], [820, 1180]] as const) {
-    await page.setViewportSize({ width, height })
-    await expect(page.locator(plot)).toBeVisible()
-    // The footer of a sideways phone lies below the fold, as it did before the row.
-    const parts = await page.locator(`${plot}, #sign:visible, #verdict:visible, #caption, #count:visible, ${
-      height < 500 ? ':not(footer) > ' : ''}button:visible:enabled`).evaluateAll(nodes => nodes.map(node => {
-      // A line of text can be narrower than its block.
-      const text = document.createRange()
-      text.selectNodeContents(node)
-      const { left, right, top, bottom } = (['verdict', 'caption', 'count'].includes(node.id) ? text : node).getBoundingClientRect()
-      return { name: node.id || node.textContent!.trim(), left, right, top, bottom }
-    }))
-    for (const [i, a] of parts.entries()) {
-      const where = `${a.name} at ${width}x${height}`
-      expect(a.left, where).toBeGreaterThanOrEqual(0)
-      expect(a.top, where).toBeGreaterThanOrEqual(0)
-      expect(a.right, where).toBeLessThanOrEqual(width)
-      expect(a.bottom, where).toBeLessThanOrEqual(height)
-      for (const b of parts.slice(i + 1)) {
-        expect(Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom), `${where} and ${b.name}`).toBeGreaterThanOrEqual(0)
-      }
-    }
-    const bubble = (await page.locator('.bubble').boundingBox())!
-    expect(bubble.y + bubble.height).toBeLessThan((await page.locator('#stump').boundingBox())!.y)
-  }
-}
 
 test('the row, a scored graph and all buttons fit three screens', async ({ page }) => {
   await open(page)

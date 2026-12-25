@@ -20,7 +20,7 @@ export function setup(correction = 0) {
   const markers: { at: number, step?: number }[] = []
   const marked: { at: number, places: number[] }[] = []
   const state = {
-    slow: false, more: false, phase: 'confirmed' as TapGarden['phase'], correction: correction as number | undefined, now: 1000,
+    slow: false, more: false, phase: 'confirmed' as 'echo' | 'feedback' | 'confirmed', correction: correction as number | undefined, now: 1000,
     result: { text: '', next: '', onward: undefined as string | undefined, hop: false, count: '', timing: false },
     verdict: '',
     graph: undefined as Graph | undefined,
@@ -50,7 +50,6 @@ export function setup(correction = 0) {
       state.result = { text, next, onward, hop, count, timing }
     },
     get slow() { return state.slow },
-    get phase() { return state.phase },
   }
   const host: Host = {
     play(cues, record) {

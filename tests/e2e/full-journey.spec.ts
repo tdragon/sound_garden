@@ -92,7 +92,7 @@ for (const player of players) {
       await go(page, player, named(page, 'Walk with the beetle'), 'Walk with the beetle')
       await play(page, player.tap, bar([4,5,6,7], 0, 750), 6200)
       await expect(caption(page)).toHaveText('You walked with the beetle. That steady step is the pulse.')
-      await go(page, player, named(page, 'Woodpecker'), 'Echo the woodpecker')
+      await go(page, player, named(page, 'Echo the woodpecker'), 'Echo the woodpecker')
       await play(page, player.tap, bar([0,1,2,3], 6000, 750), 27_400)
       await expect(caption(page)).toHaveText('I waited on the third step. Try leaving it empty. That gap is a rest.')
       await player.press(named(page, 'Try again'))

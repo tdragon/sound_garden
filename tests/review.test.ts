@@ -340,11 +340,43 @@ describe('pulse reviews', () => {
     run.play()
     run.play()
     expect(run.recalled).toEqual([])
-    expect(run.state.result.next).toBe('Try again')
+    expect(run.state.result).toMatchObject({ next: 'Next walk', onward: undefined })
+    run.lesson.tryAgain()
+    expect(run.state.progress!.used).toHaveLength(1)
+    run.play()
+    run.play()
+    expect(run.recalled).toEqual([])
     run.lesson.next()
+    expect(run.places).toEqual([])
     expect(new Set(run.state.progress!.used).size).toBe(2)
     run.answer()
     expect(run.recalled).toEqual([{ stage: 'Stage 2', success: true }])
+  })
+
+  it('tries the same missed walk again without a second recorded answer', () => {
+    for (const replayed of [false, true]) {
+      const run = walking(0)
+      run.lesson.recall({ day: 1, step: 0 })
+      run.answer(3)
+      if (replayed) run.play()
+      run.lesson.tryAgain()
+      run.answer()
+      expect(run.state.verdict).toBe('Right')
+      expect(run.state.progress).toMatchObject({ used: [expect.any(String)], trials: [] })
+      expect(run.recalled).toEqual([{ stage: 'Stage 2', success: false }])
+      expect(run.state.result.next).toBe('Keep the beat')
+    }
+  })
+
+  it('leads an unscored review on to its second walk, then to the level', () => {
+    const run = walking()
+    for (const [more, next] of [[true, 'Next walk'], [false, 'Keep the beat']] as const) {
+      run.state.more = more
+      run.lesson.recall({ day: 7, step: more ? 0 : 1 })
+      run.answer()
+      run.play()
+      expect(run.state.result).toMatchObject({ next, onward: undefined })
+    }
   })
 
   it('keeps the round open after a replayed first walk and starts the second without the mark', () => {
@@ -372,8 +404,9 @@ describe('rhythm reviews', () => {
   const steps = (id: string) => onsetsOf([...id.slice(7, 11)].map(step => step === '1'))
 
   // Opens a day 1 review and answers its latest example correctly.
-  function reviewing(slow = false) {
+  function reviewing(slow = false, timed = true) {
     const run = setup(0)
+    if (!timed) run.state.correction = undefined
     run.state.slow = slow
     const lesson = new RhythmLesson(run.garden, run.host, run.interruption, run.save)
     lesson.recall({ day: 1, step: 0 })
@@ -434,6 +467,46 @@ describe('rhythm reviews', () => {
     expect(run.recalled).toEqual([{ stage: 'Stage 3', success: true }, { stage: 'Stage 3', success: true }])
     expect(run.state.progress!.trials).toEqual([])
     expect(run.completed).toEqual([])
+  })
+
+  it('tries the same missed bar again without a second recorded answer', () => {
+    for (const replayed of [false, true]) {
+      const run = reviewing()
+      run.play()
+      if (replayed) run.play()
+      run.lesson.tryAgain()
+      run.right()
+      expect(run.state.progress).toMatchObject({ used: [expect.any(String)], trials: [] })
+      expect(run.recalled).toEqual([{ stage: 'Stage 3', success: false }])
+      expect(run.state.result.next).toBe('Echo the rhythm')
+    }
+  })
+
+  it('repeats an unanswered bar with Try again and brings a new one with Next rhythm', () => {
+    const run = reviewing(false, false)
+    run.play()
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next rhythm', onward: undefined })
+    run.lesson.tryAgain()
+    expect(run.state.progress!.used).toHaveLength(1)
+    run.play()
+    run.play()
+    expect(run.recalled).toEqual([])
+    run.lesson.next()
+    expect(run.places).toEqual([])
+    expect(new Set(run.state.progress!.used).size).toBe(2)
+    run.play([6000])
+    expect(run.recalled).toEqual([{ stage: 'Stage 3', success: true }])
+  })
+
+  it('keeps the round open for a right answer after Try again on an unanswered bar', () => {
+    const run = reviewing(false, false)
+    run.play()
+    run.play()
+    run.state.correction = 0
+    run.lesson.tryAgain()
+    run.right()
+    expect(run.recalled).toEqual([{ stage: 'Stage 3', success: false }])
   })
 
   it('offers two steps at a time after a miss and accepts stepwise entry without timing', () => {

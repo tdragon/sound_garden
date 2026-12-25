@@ -41,7 +41,7 @@ Write each result as a count of the actual denominator, never as a percentage. A
 
 ## First attempts
 
-Count only the first attempt at each new example. A round after **Easier retry** or **Two steps at a time** repeats the same example, so leave it out.
+Count only the first attempt at each new example. A round after **Try again**, **Try slower**, **Easier retry**, **Easier walk** or **Two steps at a time** repeats the same example, so leave it out.
 
 | First attempt | Correct | Not correct | Absent | Timing unavailable | Missing response |
 | --- | --- | --- | --- | --- | --- |

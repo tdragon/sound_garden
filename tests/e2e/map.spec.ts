@@ -342,9 +342,12 @@ test('no button says Stage 1, 2 or 3', async ({ page }) => {
   await answer(page)
   await onward('Keep the beat')
   await enter(page, '#onward', 'Keep the beat')
+  // An answer without timing hides the shortcut. The guide keeps it.
+  await page.click('#assist')
   await run(page, 32_000)
   await onward('Echo the rhythm')
   await enter(page, '#onward', 'Echo the rhythm')
+  await page.click('#assist')
   await run(page, 45_000)
   await onward('Mix')
   await enter(page, '#onward', 'Mix')

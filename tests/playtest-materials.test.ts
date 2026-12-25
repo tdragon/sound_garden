@@ -124,6 +124,18 @@ describe('playtest materials', () => {
       ['touch / speakers', 'touch / Bluetooth', 'keyboard / speakers', 'keyboard / Bluetooth'])
   })
 
+  it('keeps Try again out of the first attempts and opens Mix from the Map unless the result is Right', () => {
+    expect(section(guide, '### First setup')).toContain(
+      '**Try again** repeats the same example, so do not count that round as a first attempt.')
+    expect(section(results, '## First attempts')).toMatch(/\*\*Try again\*\*.* repeats the same example, so leave it out\./)
+    expect(section(guide, '### Second setup')).toContain(
+      'If the result says Right, press **Mix**. Otherwise open **Map** and start **Mix**.')
+  })
+
+  it.each(['README.md', 'docs/sound-garden.md', 'index.html'])('%s names the buttons after an answer', path => {
+    for (const name of ['Try again', 'Hear it again', 'Try slower']) expect(read(path)).toContain(name)
+  })
+
   it('covers unavailable timing, a pause after the switch and reused patterns', () => {
     const [available, unavailable] = section(guide, '### Separate practice round')
       .split('\nWhen timing is available:\n')[1]!.split('\nWhen timing is unavailable:\n') as [string, string]

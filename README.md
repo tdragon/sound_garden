@@ -38,11 +38,11 @@ Listen to the visitor call twice, then the left and right birds reply. When the 
 
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the three counted levels (Find the bird, Keep the beat, Echo the rhythm) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. The map shows the same count. **Again**, **Slower**, **Play with me**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
+A result says **Right** or **Not quite** first, then what differed. In the three counted levels (Find the bird, Keep the beat, Echo the rhythm) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
-Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays, S toggles slower playback, M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
+Touch down on the stump or press Space when it has focus. Tab and Shift+Tab move focus, Enter activates buttons and the arrow keys adjust the volume slider. R replays and S toggles slower playback. After an answer in a beat activity R is **Hear it again** and S is **Try slower** or **Try at normal speed**. M mutes or unmutes, and Escape pauses or resumes. Count-in vibration is optional on supported devices.
 
 During the four-beat **Play with me** count-in, S toggles half speed without adding a beat. Resuming a walk or an echo, or leaving **Timing** during one, puts focus on the stump, so Space taps right away. Elsewhere, resuming restores focus to the previous control when available.
 
@@ -50,7 +50,11 @@ During the four-beat **Play with me** count-in, S toggles half speed without add
 
 A large sign says **Listen**, counts **4, 3, 2, 1** and then says **Your turn**. While the guide plays it says **The guide plays**. It never shows where the knocks or rests are.
 
-After the birds, walk with the beetle and echo the woodpecker on the stump. **Footsteps** plays eight steps alone before another try, and **Slower** at a result retries at half speed. After a round the stump keeps focus, so Space never presses Next by accident. Shift+Tab reaches Next.
+After the birds, walk with the beetle and echo the woodpecker on the stump. **Footsteps** plays eight steps alone before another try.
+
+When an answer is **Not quite** or **Not scored**, **Try again** starts a new attempt at the same example at once, also during the replay. **Hear it again** only plays the comparison. **Try slower** starts an attempt at half speed, and **Try at normal speed** goes back. The result also offers a second choice, such as **Easier walk**, **Two steps at a time** or **Next rhythm**. A second attempt at the same example is practice.
+
+After a round the stump keeps focus, so Space never presses a button by accident. Shift+Tab reaches the main button.
 
 Taps are scored only after **Timing** is calibrated for the current input and output. Without it you still hear both versions, the result says **Not scored** and offers **Set up timing**, and nothing counts as right or wrong. During a woodpecker lesson, **Timing > Untimed pattern** lets you enter one knock or rest per step at any pace. Echo the rhythm has eight unfamiliar bars. Once all eight are used, older ones return as new items.
 
@@ -82,6 +86,7 @@ npm run e2e -- tests/e2e/garden.spec.ts
 npm run e2e -- tests/e2e/map.spec.ts
 npm run e2e -- tests/e2e/birds.spec.ts
 npm run e2e -- tests/e2e/rhythm.spec.ts
+npm run e2e -- tests/e2e/try-again.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts
 npm run e2e -- tests/e2e/return.spec.ts

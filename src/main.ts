@@ -96,6 +96,7 @@ const mixer = new Mixer(garden, conductor, interruption, save('mix'), store.get(
 
 interface Lesson {
   again(changedSpeed?: boolean): void
+  tryAgain?(): void
   next?(): void
   assist?(): void
   footsteps?(): void
@@ -569,6 +570,7 @@ function handle(action: GardenAction) {
       break
     case 'again': lesson.again(); break
     case 'slow': lesson.again(true); break
+    case 'retry': lesson.tryAgain?.(); break
     case 'audition': birds.audition(action.voice); break
     case 'choose': birds.choose(action.position, action.window); break
   }

@@ -55,6 +55,27 @@ A filled box is an expected tap. Every beetle step shows in advance. A woodpecke
 
 **Answer.** Every result starts with Right or Not quite, then names what differed. A walk that is Right with one missed step says that one missed step is still right. When taps could not be scored it says so, gives no verdict and offers the Timing window.
 
+**After an answer.** In the four beat activities and the reviews of the counted ones, three buttons say what they start:
+
+- **Try again** is the main button as soon as the answer is Not quite or Not scored, during the replay and on the result. It stops the replay and starts a new attempt at the same example and the current speed: listen, count-in, your turn. After steps entered one by one it asks for the steps again. It does not show after Right or Play with me. The stump keeps the focus, so a late Space tap cannot press it.
+- **Hear it again** only plays the comparison.
+- **Try slower** starts a new attempt at half speed, also during the replay. When slow is already on, it is named **Try at normal speed** and starts an attempt at normal speed.
+
+During a round the last two are named Again and Slower. A second attempt at the same example is practice. An opening walk or echo answered with taps is Played also when a new attempt cuts its replay.
+
+The result adds a second choice beside Try again:
+
+| Activity | Not quite | Not scored |
+| --- | --- | --- |
+| Walk with the beetle | Echo the woodpecker | Echo the woodpecker |
+| Echo the woodpecker | Concert | Concert |
+| Keep the beat | Easier walk | Next walk |
+| Echo the rhythm | Two steps at a time | Next rhythm |
+| Easier walk | Next walk | Next walk |
+| Two steps at a time | Next rhythm | Next rhythm |
+
+A review follows the same table, but once it is answered, Next walk or Next rhythm gives way to its second round or its level. A review that nobody tapped without scored timing is still unanswered: Try again repeats its example and Next walk or Next rhythm brings a new one. In the counted levels and their reviews the shortcut to another activity (Echo the rhythm or Mix) is hidden on Not quite and Not scored results. It stays after Right and Play with me.
+
 **Graph.** With the answer comes one time line, during the replay and on the result. Expected taps are filled boxes in the top row. The player's taps lie below at their real places. Five marks differ in shape and colour, a legend names them, and a text description names every mark:
 
 - **On time:** a tap inside the tolerance of its step.
@@ -102,6 +123,8 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 **Feedback:** Play footsteps and recorded taps together. Point out where the taps began to run ahead or fall behind, and show every tap on the graph.
 
+**After a miss:** Try again repeats the walk. Easier walk stands beside it, and after a miss in the easier walk Next walk does.
+
 **Easier retry:** Keep all steps audible at 70 bpm and walk for four beats. The marker moves to the end.
 
 **Mastery:** On 3 of 4 unheard walks at varied tempos from 72 to 96 bpm, independently hit at least 7 of 8 beats in tolerance with no extra taps.
@@ -114,7 +137,9 @@ Two counted right answers in a row move up one step. A counted miss moves the ne
 
 **Feedback:** Alternate the model and the recorded bar over the same pulse. Identify one extra, missing or displaced knock in words. The graph shows them all for that take.
 
-**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves. The step row shows the expected knocks. A four-step count-in comes before each of the three echoes. After a miss here the next button brings a new rhythm.
+**After a miss:** Try again repeats the bar. Two steps at a time stands beside it.
+
+**Easier retry:** Echo two steps at a time with the pulse audible, then join the halves. The step row shows the expected knocks. A four-step count-in comes before each of the three echoes. After a miss here Try again repeats the two-step round, and Next rhythm beside it brings a new bar.
 
 **Mastery:** Independently reproduce 4 of 5 unfamiliar four-beat patterns containing one or two rests. For each, hear it once at 80 bpm, echo at 80 bpm and transfer it to 100 bpm after only a new count-in. Count a pattern only if both takes pass. Every hit must be in tolerance with no extras.
 
@@ -192,7 +217,10 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Audition a choice and confirm | Tap a choice to hear it, then tap Choose | Press a number key to hear the choice at that position. In the opening, 1 plays the left nest and 2 plays the right. Numbers follow screen position after every shuffle so they never reveal the match. Tab to Choose and press Enter to confirm the last choice heard. |
 | Echo the beat | Touch down on the stump | Space on the focused stump |
 | Play a keyboard note or hold it | Press and release a key | Left or Right to focus, Space to hold and release |
-| Replay or toggle slow playback | Tap Replay or Slower | R or S |
+| Replay or toggle slow playback | Tap Again (Replay in the concert) or Slower | R or S |
+| Hear the comparison after an answer in a beat activity | Tap Hear it again | R |
+| Start another attempt at the other speed after an answer in a beat activity | Tap Try slower or Try at normal speed | S |
+| Try the same example again after a miss or an unscored answer in a beat activity | Tap Try again | Shift+Tab from the stump, then Enter |
 | Pause or resume, master mute | Tap Pause or Mute | Escape or M |
 | Adjust volume | Drag slider or tap its step buttons | Arrow keys on slider |
 

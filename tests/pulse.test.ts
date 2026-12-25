@@ -35,7 +35,7 @@ describe('opening walk', () => {
     expect(run.captions.join()).not.toMatch(/pulse/)
     expect(run.state.verdict).toBe('Right')
     expect(run.state.result).toMatchObject({
-      text: 'You walked with the beetle. That steady step is the pulse.', next: 'Woodpecker', count: '', timing: false })
+      text: 'You walked with the beetle. That steady step is the pulse.', next: 'Echo the woodpecker', count: '', timing: false })
     expect(run.played).toEqual(['Walk'])
     expect(run.places).toEqual([])
     run.pulse.next()
@@ -50,13 +50,13 @@ describe('opening walk', () => {
     run.play()
     expect(run.played).toEqual([])
     expect(run.state.result.text).toBe('Tap the stump with each step.')
-    expect(run.state.result).toMatchObject({ next: 'Try again', onward: 'Woodpecker' })
-    run.pulse.next()
+    expect(run.state.result).toMatchObject({ next: 'Echo the woodpecker', onward: undefined })
+    run.pulse.tryAgain()
     run.play([3000, 3750, 4700, 5250])
     expect(run.state.verdict).toBe('Not quite')
     run.play()
     expect(run.state.result).toMatchObject({
-      text: 'Your tap at step 3 came late. That steady step is the pulse.', next: 'Try again', onward: 'Woodpecker' })
+      text: 'Your tap at step 3 came late. That steady step is the pulse.', next: 'Echo the woodpecker', onward: undefined })
     expect(run.played).toEqual(['Walk'])
   })
 
@@ -66,7 +66,7 @@ describe('opening walk', () => {
     run.pulse.open()
     run.play([3000])
     expect(run.state.verdict).toBe('Not scored')
-    expect(run.state.result).toMatchObject({ next: 'Woodpecker', timing: true,
+    expect(run.state.result).toMatchObject({ next: 'Echo the woodpecker', timing: true,
       count: 'Timing is not set up, so your taps were not scored.' })
   })
 
@@ -352,5 +352,147 @@ describe('step row and graph', () => {
     run.play([3000, 4100])
     expect(run.state.graph).toMatchObject({ marks: [{ kind: 'tap' }, { kind: 'tap' }], note: 'Your device may shift these places.' })
     expect(run.state.result.timing).toBe(true)
+  })
+})
+
+describe('another attempt after an answer', () => {
+  const beatOf = (run: ReturnType<typeof lesson>) => {
+    const id = run.state.progress?.used.at(-1)
+    return id ? 60000 / Number(id.slice(5, 7)) : 750
+  }
+  // One tap on the first step is a miss.
+  function missed(activity: 'open' | 'stage', replayed: boolean, correction?: number) {
+    const run = lesson(correction)
+    run.pulse[activity]()
+    run.play([4 * beatOf(run)])
+    expect(run.state).toMatchObject({ verdict: 'Not quite', phase: 'feedback' })
+    run.play([], replayed ? Infinity : 500)
+    expect(run.state.phase).toBe(replayed ? 'confirmed' : 'feedback')
+    return run
+  }
+
+  describe.each([['open', 4], ['stage', 8]] as const)('%s', (activity, beats) => {
+    describe.each([['during', false], ['after', true]] as const)('%s the replay', (_, replayed) => {
+      it('Try again starts the same walk from its lead-in, as practice', () => {
+        const run = missed(activity, replayed)
+        const beat = beatOf(run)
+        const used = run.state.progress?.used
+        run.pulse.tryAgain()
+        expect(run.state).toMatchObject({ phase: 'echo', verdict: '' })
+        const from = run.signs.length
+        const heard = run.play(Array.from({ length: beats }, (_, i) => (4 + i) * beat))
+        expect(at(heard, 'step').slice(0, 5)).toEqual([0,1,2,3,4].map(i => Math.round(i * beat)))
+        expect(run.signs.slice(from, from + 5).map(({ sign }) => sign)).toEqual([4, 3, 2, 1, 'turn'])
+        expect(run.state.verdict).toBe('Right')
+        expect(run.state.progress?.used).toEqual(used)
+        expect(run.state.progress?.trials.map(t => [t.independent, t.correct])).toEqual(
+          activity === 'stage' ? [[true, false], [false, true]] : undefined)
+      })
+
+      it('Hear it again only replays', () => {
+        const run = missed(activity, replayed)
+        const before = JSON.stringify(run.state.progress)
+        const rows = run.rows.length
+        for (const _ of [1, 2]) {
+          run.pulse.again()
+          expect(run.state).toMatchObject({ phase: 'feedback', verdict: 'Not quite' })
+          run.play()
+        }
+        expect(run.rows).toHaveLength(rows)
+        expect(JSON.stringify(run.state.progress)).toBe(before)
+      })
+
+      it.each([true, false])('the speed button starts an attempt at the new speed (slow: %s)', slow => {
+        const run = missed(activity, replayed)
+        const beat = beatOf(run) * (slow ? 2 : 1)
+        if (!slow) {
+          run.state.slow = true
+          run.pulse.again(true)
+          run.play()
+          if (replayed) run.play()
+        }
+        run.state.slow = slow
+        run.pulse.again(true)
+        expect(run.state.phase).toBe('echo')
+        expect(at(run.play(Array.from({ length: beats }, (_, i) => (4 + i) * beat)), 'step').slice(0, 5))
+          .toEqual([0,1,2,3,4].map(i => Math.round(i * beat)))
+        expect(run.state.verdict).toBe('Right')
+        if (activity === 'stage') expect(run.state.progress!.trials.at(-1)).toMatchObject({ independent: false, correct: true })
+      })
+    })
+  })
+
+  it.each(['Try again', 'Try slower'])('keeps the opening walk Played when %s cuts its replay, but not without taps', name => {
+    const press = (run: ReturnType<typeof lesson>) => {
+      run.state.slow = name === 'Try slower'
+      if (run.state.slow) run.pulse.again(true)
+      else run.pulse.tryAgain()
+    }
+    const run = missed('open', false)
+    expect(run.played).toEqual([])
+    press(run)
+    expect(run.played).toEqual(['Walk'])
+
+    const silent = lesson()
+    silent.pulse.open()
+    silent.play()
+    press(silent)
+    expect(silent.played).toEqual([])
+  })
+
+  it('leads on to the woodpecker from a missed and an unscored opening walk', () => {
+    for (const correction of [0, undefined]) {
+      const run = lesson()
+      run.state.correction = correction
+      run.pulse.open()
+      run.play([3000])
+      if (run.state.phase === 'feedback') run.play()
+      expect(run.state.result).toMatchObject({ next: 'Echo the woodpecker', onward: undefined })
+      run.pulse.next()
+      expect(run.places).toEqual([{ place: 'Woodpecker' }])
+    }
+  })
+
+  it('repeats a missed easier walk or leads on to the next walk', () => {
+    const run = missed('stage', true)
+    expect(run.state.result).toMatchObject({ next: 'Easier walk', onward: undefined })
+    run.pulse.next()
+    run.play()
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next walk', onward: undefined })
+    run.pulse.tryAgain()
+    expect(run.rows.at(-1)!.beats).toBe(4)
+    run.play([4, 5, 6, 7].map(i => i * 60000 / 70))
+    expect(run.state.verdict).toBe('Right')
+    expect(run.state.result).toMatchObject({ next: 'Next walk', onward: 'Stage 3' })
+    expect(run.state.progress!.used).toHaveLength(1)
+    run.pulse.next()
+    expect(run.state.progress!.used).toHaveLength(2)
+  })
+
+  it('offers Next walk without a shortcut when taps were not scored, and the shortcut after the guide', () => {
+    const run = lesson()
+    run.state.correction = undefined
+    run.pulse.stage()
+    run.play([3000])
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next walk', onward: undefined })
+    run.pulse.assist()
+    run.play()
+    expect(run.state.result).toMatchObject({ next: 'Next walk', onward: 'Stage 3' })
+  })
+
+  it('offers Next walk instead of the mastered button after an unscored walk', () => {
+    const run = lesson()
+    for (let i = 0; i < 4; i++) {
+      run.pulse.stage()
+      answer(run)
+    }
+    expect(run.state.result.next).toBe('Mastered · Walk again')
+    run.state.correction = undefined
+    run.pulse.stage()
+    run.play([3000])
+    run.play()
+    expect(run.state.result.next).toBe('Next walk')
   })
 })

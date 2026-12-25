@@ -77,7 +77,7 @@ Before any reload, run `copy(JSON.stringify(playtest, null, 2))` and save the te
    - “Can you hear one bird alone and bring everyone back?”
    - “How would you try a different beat?”
 4. Ask the participant to open **Timing**, pick this setup and press **Calibrate**. If it stays uncertain after two more passes, go on without scores and mark timing unavailable.
-5. Open **Map**, start **Find the bird** and play one round. Then start **Keep the beat** for the pulse walk and **Echo the rhythm** for the echo lesson, both from **Map**. Each waits for **Start** on its instruction. Play each until a round is not a miss, so that all three stages have review dates. Record the first attempt of each.
+5. Open **Map**, start **Find the bird** and play one round. Then start **Keep the beat** for the pulse walk and **Echo the rhythm** for the echo lesson, both from **Map**. Each waits for **Start** on its instruction. Play each until a round is not a miss, so that all three stages have review dates. Record the first attempt of each. After a miss in a beat activity, **Try again** repeats the same example, so do not count that round as a first attempt.
 6. Ask “How fair did the rhythm feedback feel, from 1 (very unfair) to 5 (very fair)? What made you choose that?”
 
 ### Second setup
@@ -86,7 +86,7 @@ Before any reload, run `copy(JSON.stringify(playtest, null, 2))` and save the te
 2. If the garden pauses by itself after the switch, the caption reads Garden paused and **Timing** is hidden. Press **Resume**, and **Timing** opens by itself. Otherwise open **Timing**. Pick the new input and output there and press **Calibrate**.
 3. Press **Next rhythm** for a short new echo. Record the first attempt.
 4. Ask the fairness question again: “How fair did the rhythm feedback feel, from 1 (very unfair) to 5 (very fair)? What made you choose that?”
-5. Press **Mix**, then **Start**. Observe whether the participant solos, restores and swaps without help.
+5. If the result says Right, press **Mix**. Otherwise open **Map** and start **Mix**. Then press **Start**. Observe whether the participant solos, restores and swaps without help.
 
 ### Separate practice round
 
@@ -145,7 +145,7 @@ Invite all six. Use the original device, browser and address, with local progres
 2. Let them press **Start** and finish the review round. The visit offers the oldest open review, so this can be the shorter question about two windows.
 3. Open **Map** and start **Find the bird** for a fresh bird pair: two rounds, each with a new recording. Record both first attempts and the two voices that the result names. They get closer after two right answers in a row, so they can be harder than on visit 1. After a miss, **Easier retry** repeats the same recording. Let the participant finish it, with **Play with me** if needed, and do not count it. Start the second round once **Next pair** appears.
 4. Open **Timing** and calibrate, because it is not kept between visits. Then open **Map** and start **Echo the rhythm**.
-5. Play two rounds in **Echo the rhythm**, each with a new four-beat echo with rests. Record both first attempts before offering help. After a miss, **Two steps at a time** repeats the same echo. Let the participant finish it, with **Play with me** if needed, and do not count it. Start the second round once **Next rhythm** appears. In either level, **Mastered · Play again** also brings a new example.
+5. Play two rounds in **Echo the rhythm**, each with a new four-beat echo with rests. Record both first attempts before offering help. After a miss, **Try again** and **Two steps at a time** repeat the same echo. Let the participant finish it, with **Play with me** if needed, and do not count it. Start the second round once **Next rhythm** appears. In either level, **Mastered · Play again** also brings a new example.
 6. The garden's own result needs both the 80 and the 100 bpm echo. After a miss, the result names the normal or the faster take. A miss in the faster take means the 80 bpm echo was clean.
 
 If someone does not come, write absent. An absence is not a failed review, and unavailable timing is not a rhythm error. Record the two separately.
@@ -165,6 +165,6 @@ If someone does not come, write absent. An absence is not a failed review, and u
 
 Break down errors by setup before changing lesson difficulty. If two or more people lose timing on Bluetooth alone, retest route calibration and fallback first. Repeat affected tasks with fresh examples after changes. These are decision thresholds for a small pilot, not measured outcomes.
 
-A fresh example is a recording or pattern that the participant's browser has not used. **Next pair** always picks one. **Next walk** and **Next rhythm** pick one while any are left. **Again** does not.
+A fresh example is a recording or pattern that the participant's browser has not used. **Next pair** always picks one. **Next walk** and **Next rhythm** pick one while any are left. **Again**, **Try again**, **Try slower** and **Try at normal speed** do not.
 
 Patterns can run out in repeat rounds, because **Echo the rhythm** has only eight. The garden then brings back an old one with an ending on its id, such as `rhythm-0110/2`. To check a round, find the latest `rhythm` record in the recorder text: the last id in `detail.used` belongs to that round. An ending such as `/2` marks a reused pattern. Do not record that round as a fresh first attempt. Walks work the same way in the `pulse` records.

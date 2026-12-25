@@ -190,15 +190,12 @@ export class RhythmLesson extends TapLesson<Pattern> {
     const { garden, outcome, item } = this
     const text = outcome === 'unscored' || outcome === 'missed' ? barText(this.compared) : undefined
     if (item === this.opening) {
-      const passed = outcome === 'passed' || outcome === 'guided'
       const message = outcome === 'passed' ? "You left a space on step three. That's a rest. Can you still hear the space?" :
         outcome === 'guided' ? "There is a space on step three. That's a rest." :
         text ? text + (this.compared.taps.length ? ' That gap is a rest.' : '') :
         this.untimed ? 'Your knocks and rests match. That gap is a rest.' :
         'Did we both leave step three empty? That gap is a rest.'
-      const extras = { ...this.extras, hop: outcome === 'passed' }
-      return passed ? garden.result(message, 'Concert', undefined, extras) :
-        garden.result(message, 'Try again', 'Concert', extras)
+      return garden.result(message, 'Concert', undefined, { ...this.extras, hop: outcome === 'passed' })
     }
     const message = text ?? (outcome === 'passed' ? item.halves ? 'You joined both halves.' :
       item.single ? 'You kept the rhythm and its rests.' :
@@ -208,15 +205,14 @@ export class RhythmLesson extends TapLesson<Pattern> {
     // Untimed entry skips the phrase that names them between the takes.
     const name = this.untimed && item === firstPattern ? ' ' + naming : ''
     const take = outcome === 'missed' ? this.quick ? 'Faster take: ' : 'Normal take: ' : ''
-    garden.result(take + message + name, this.following(item.halves ? undefined : 'Two steps at a time', 'Next rhythm', 'Play again'), 'Mix',
+    garden.result(take + message + name, this.following(item.halves ? undefined : 'Two steps at a time', 'Next rhythm', 'Play again'),
+      this.retriable ? undefined : 'Mix',
       { ...this.extras, hop: outcome === 'passed' })
   }
 
   next() {
-    if (this.item === this.opening) {
-      if (this.outcome === 'passed' || this.outcome === 'guided') this.host.go('Concert')
-      else this.retry()
-    } else if (this.outcome === 'missed' && !this.item.halves) this.start(halves(this.item))
+    if (this.item === this.opening) this.host.go('Concert')
+    else if (this.outcome === 'missed' && !this.item.halves) this.start(halves(this.item))
     else this.proceed()
   }
 }
