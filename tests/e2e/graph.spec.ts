@@ -18,6 +18,29 @@ const places = (page: Page, plot = '#steps') => page.locator(plot).evaluate(node
   })
 })
 
+// The two rows are named, and a line drops from the middle of each expected step, and of no other, through the taps.
+async function explains(page: Page) {
+  const graph = page.locator('#graph')
+  const seen = await graph.evaluate(node => {
+    const middle = ({ top, height }: DOMRect) => top + height / 2
+    const [expected, yours] = [...node.querySelectorAll('.lanes > span')].map(name => middle(name.getBoundingClientRect()))
+    const marks = [...node.querySelectorAll('.plot i')].map(mark => mark.getBoundingClientRect())
+    return [...node.querySelectorAll('.plot b')].map(step => {
+      const box = step.getBoundingClientRect()
+      const line = getComputedStyle(step, '::before')
+      const drawn = line.content !== 'none'
+      return {
+        expected: step.classList.contains('expected'), drawn,
+        named: Math.abs(middle(box) - expected!) < 3 && marks.every(mark => Math.abs(middle(mark) - yours!) < 3),
+        centred: !drawn || Math.abs(parseFloat(line.left) + parseFloat(line.width) / 2 - box.width / 2) < 1,
+        reaches: !drawn || marks.every(mark => box.top + parseFloat(line.top) + parseFloat(line.height) >= mark.bottom),
+      }
+    })
+  })
+  await expect(graph.locator('.lanes > span')).toHaveText(['Expected', 'Your taps'])
+  for (const step of seen) expect(step).toEqual({ expected: step.expected, drawn: step.expected, named: true, centred: true, reaches: true })
+}
+
 // Runs the clock and notes each move of the marker with its time after the first step since clear(), in beats.
 async function moves(page: Page, ms: number, beat: number) {
   const seen = await page.evaluate(length => {
@@ -174,7 +197,8 @@ test('the graph shows early, late, missed and extra taps, and its marker follows
   expect(await expected(page, '#graph')).toEqual([1, 2, 4])
   expect(await kinds(page)).toEqual(['late', 'on time', 'extra', 'missed'])
   expect(await places(page, '#graph')).toEqual([1.3, 1.9, 3, 4])
-  await expect(page.locator('.legend span')).toHaveText(['Expected', 'On time', 'Late', 'Missed', 'Extra'])
+  await explains(page)
+  await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'On time', 'Late', 'Missed', 'Extra'])
   await expect(page.getByRole('img', { name: 'Expected taps on steps 1, 2 and 4. Step 1 late. Step 2 on time. Extra tap near step 3. Step 4 missed.' }))
     .toBeVisible()
 
@@ -226,7 +250,8 @@ test('an uncalibrated answer gets neutral taps, a note and Set up timing, and fi
   await run(page, 6000)
   await expect(page.locator('#verdict')).toHaveText('Not scored')
   expect(await kinds(page)).toEqual(['tap', 'tap', 'tap'])
-  await expect(page.locator('.legend span')).toHaveText(['Expected', 'Your tap'])
+  await explains(page)
+  await expect(page.locator('#graph .legend span')).toHaveText(['When to tap', 'Your tap'])
   await expect(page.locator('figcaption')).toHaveText('Faster take. Your device may shift these places.')
   await expect(page.locator('#set-timing')).toBeVisible()
   await expect(page.locator('#count')).toContainText('your taps were not scored')
@@ -241,6 +266,28 @@ test('an uncalibrated answer gets neutral taps, a note and Set up timing, and fi
   await expect(caption(page)).toContainText('I waited on the second step.')
   expect(await kinds(page)).toEqual(['tap', 'tap', 'tap', 'tap'])
   await expect(page.locator('figcaption')).toHaveText('')
+  await fits(page, '#graph')
+})
+
+test('a half of only rests says that no taps were expected', async ({ page }) => {
+  await open(page)
+  // The bar after 1011 is then 0011.
+  await page.evaluate(() => { Math.random = () => .3 })
+  await calibrate(page, space, 'keyboard')
+  await visit(page, 'Echo the rhythm')
+  await start(page)
+  await page.click('#assist')
+  await run(page, 45_000)
+  await page.click('#next')
+  await run(page, 45_000)
+  await expect(page.locator('#next')).toHaveText('Two steps at a time')
+  await page.click('#next')
+  expect(await expected(page)).toEqual([3, 4])
+  await play(page, space, [4500], 18_500)
+  await expect(page.locator('#verdict')).toHaveText('Not quite')
+  await expect(page.locator('figcaption')).toHaveText('Steps 1 and 2. No expected taps')
+  await expect(page.locator('#graph .legend span')).toHaveText(['Extra'])
+  await explains(page)
   await fits(page, '#graph')
 })
 

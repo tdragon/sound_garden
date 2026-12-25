@@ -80,7 +80,7 @@ The result adds a second choice beside Try again:
 
 A review follows the same table, but once it is answered, Next walk or Next rhythm gives way to its second round or its level. A review that nobody tapped without scored timing is still unanswered: Try again repeats its example and Next walk or Next rhythm brings a new one. In the counted levels and their reviews the shortcut to another activity (Echo the rhythm or Mix) is hidden on Not quite and Not scored results. It stays after Right and Play with me.
 
-**Graph.** With the answer comes one time line, during the replay and on the result. Expected taps are filled boxes in the top row. The player's taps lie below at their real places. Five marks differ in shape and colour, a legend names them, and a text description names every mark:
+**Graph.** With the answer comes one time line, during the replay and on the result. The top row is named Expected and fills the box of each expected tap. The row below is named Your taps and shows the player's taps at their real places. A line drops from each expected step through the taps, so the space between a tap and its line shows how far off it was. The legend calls the line When to tap. When a half has only rests, the heading says No expected taps. Five marks differ in shape and colour, a legend names them, and a text description names every mark:
 
 - **On time:** a tap inside the tolerance of its step.
 - **Early** or **late:** the closest tap to an expected step that no tap hit. That step is not also missed.

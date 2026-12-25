@@ -869,13 +869,13 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       graph = next
       step()
       if (next) {
-        const { heading, note, text, marks } = next
-        figure.querySelector('figcaption')!.textContent = [heading, note].filter(Boolean).join('. ')
+        const { heading, note, text, marks, onsets } = next
+        figure.querySelector('figcaption')!.textContent = [heading, !onsets.length && 'No expected taps', note].filter(Boolean).join('. ')
         const line = figure.querySelector('.plot')!
         line.setAttribute('aria-label', text)
         line.innerHTML = plot(next, marks)
         const kinds = (Object.keys(shapes) as Shape[]).filter(kind => marks.some(mark => mark.kind === kind))
-        figure.querySelector('.legend')!.innerHTML = '<span><b class="expected"></b>Expected</span>' +
+        figure.querySelector('.legend')!.innerHTML = (onsets.length ? '<span><b></b>When to tap</span>' : '') +
           kinds.map(kind => `<span><i data-kind="${kind}"></i>${shapes[kind]}</span>`).join('')
       }
       render()
