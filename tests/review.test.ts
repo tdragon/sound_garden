@@ -3,7 +3,7 @@ import type { Cue, GardenAudio } from '../src/audio'
 import type { mountGarden } from '../src/garden'
 import { Interruption } from '../src/interruption'
 import { BirdLesson, type BirdProgress } from '../src/lessons/birds'
-import { closest, distanceOf, effectOf, freshPattern, leapOf, patterns, settling, readPitch, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
+import { closest, distanceOf, effectOf, freshPattern, leapOf, patterns, settling, readPhrase, readPitch, reviewBird, reviewPattern, reviewWalk } from '../src/lessons/examples'
 import { onsetsOf, RhythmLesson } from '../src/lessons/rhythm'
 import { PitchLesson, solution, type PitchProgress } from '../src/lessons/pitch'
 import { PulseLesson } from '../src/lessons/pulse'
@@ -14,7 +14,8 @@ import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
 import { BuildLesson, ChangesLesson, MajorMinorLesson } from '../src/lessons/chords'
 import { ScalesLesson } from '../src/lessons/scales'
 import { SettleLesson } from '../src/lessons/settle'
-import { at, keysOpen, setup } from './lesson'
+import { EarLesson, type EarProgress } from '../src/lessons/tunes'
+import { at, keysOpen, setup, tunesOpen } from './lesson'
 
 // A visit reads the saved schedules on a controlled local date.
 function calendar() {
@@ -881,5 +882,63 @@ describe('reviews of Scales and the chord games', () => {
     }
     expect(visit(garden, 4, stage, 'right').review).toEqual([stage, 1])
     expect(due(garden.visit(5))).toEqual([stage, 3])
+  })
+})
+
+describe('reviews of Tune by ear', () => {
+  type How = 'right' | 'wrong' | 'guided' | 'again'
+  // One take on a day: the open review, or a counted round while none is due.
+  function visit(garden: ReturnType<typeof calendar>, day: number, how: How, correction: number | null = 0) {
+    const reviews = garden.visit(day)
+    const review = reviews.due
+    const { lesson, state, play, perform } = tunesOpen<EarProgress, EarLesson>((view, host, interruption, save) =>
+      new EarLesson(view, host, interruption, save, { used: ['known-60', 'known-60/2'], trials: [], mastered: false, taught: 2 }), correction, reviews)
+    if (review) lesson.recall(review)
+    else lesson.stage()
+    const { notes } = readPhrase(state.saved!.used.at(-1)!, 'flute')
+    if (how === 'again') lesson.again()
+    if (how === 'guided') lesson.assist()
+    play()
+    perform(how === 'wrong' ? notes.slice(0, -1) : notes)
+    if (correction === null) lesson.take()
+    play()
+    return { review: review && [review.stage, review.day], pitches: notes.map(({ pitch }) => pitch), state }
+  }
+  const twinkle = [60, 60, 67, 67, 69, 69, 67]
+
+  it('sets its dates after the first right take and asks for the opening, the opening from F and a new ending', () => {
+    const garden = calendar()
+    visit(garden, 0, 'wrong')
+    expect(garden.saved['Tune by ear']).toBeUndefined()
+    visit(garden, 0, 'right')
+    expect(garden.saved['Tune by ear']).toMatchObject({ completed: '2026-03-01', due: ['2026-03-02', '2026-03-04', '2026-03-08'] })
+    expect(visit(garden, 1, 'right')).toMatchObject({ review: ['Tune by ear', 1], pitches: twinkle })
+    expect(visit(garden, 3, 'right')).toMatchObject({ review: ['Tune by ear', 3], pitches: twinkle.map(pitch => pitch + 5) })
+    const last = visit(garden, 7, 'right')
+    expect(last.review).toEqual(['Tune by ear', 7])
+    // The first bar stays, the second one ends in a new way.
+    const moved = last.pitches.map(pitch => pitch - last.pitches[0]! + 60)
+    expect(moved.slice(0, 4)).toEqual(twinkle.slice(0, 4))
+    expect(moved).not.toEqual(twinkle)
+    expect(garden.visit(60).due).toBeUndefined()
+  })
+
+  it('brings a review back the next day after a miss or help', () => {
+    const garden = calendar()
+    visit(garden, 0, 'right')
+    for (const [day, how] of [[1, 'wrong'], [2, 'guided'], [3, 'again']] as const) {
+      expect(visit(garden, day, how).review).toEqual(['Tune by ear', 1])
+      expect(garden.visit(day, 22).due).toBeUndefined()
+      expect(garden.saved['Tune by ear']!.due).toHaveLength(3)
+    }
+    expect(visit(garden, 4, 'right').review).toEqual(['Tune by ear', 1])
+    expect(due(garden.visit(5))).toEqual(['Tune by ear', 3])
+  })
+
+  it('is finished by a right take that was judged on its notes only', () => {
+    const garden = calendar()
+    visit(garden, 0, 'right', null)
+    expect(visit(garden, 1, 'right', null).state.recalled).toEqual([true])
+    expect(due(garden.visit(3))).toEqual(['Tune by ear', 3])
   })
 })

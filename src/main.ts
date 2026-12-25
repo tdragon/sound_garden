@@ -15,8 +15,11 @@ import { KeyLesson, NotesLesson, type KeyHost } from './lessons/notes'
 import { PitchLesson } from './lessons/pitch'
 import { PulseLesson } from './lessons/pulse'
 import { RhythmLesson } from './lessons/rhythm'
+import { BandLesson, HarmonyLesson } from './lessons/band'
 import { ScalesLesson } from './lessons/scales'
 import { SettleLesson } from './lessons/settle'
+import { SongbookLesson } from './lessons/songbook'
+import { EarLesson, TakeLesson, type KeyTake, type TuneHost } from './lessons/tunes'
 import { Concert } from './concert'
 import { cardText } from './lessons/assessment'
 import { mountMap, type Activity, type Opening } from './map'
@@ -45,7 +48,7 @@ let returnToLesson = false
 const publish = (name: string) => (detail: object) => {
   document.dispatchEvent(new CustomEvent(name, { detail }))
 }
-function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'notes' | 'intervals' | 'blend' | 'settle' | 'scales' | 'chords' | 'build' | 'changes' | 'mix'>(name: Name) {
+function save<Name extends 'birds' | 'pulse' | 'rhythm' | 'higher' | 'order' | 'tune' | 'notes' | 'intervals' | 'blend' | 'settle' | 'scales' | 'chords' | 'build' | 'changes' | 'ear' | 'songbook' | 'harmony' | 'band' | 'mix'>(name: Name) {
   return (value: NonNullable<Saved[Name]>) => {
     store.set(name, value)
     publish('garden-' + name)(value)
@@ -96,6 +99,21 @@ const scales = new ScalesLesson(garden, playBirds, interruption, save('scales'),
 const majorMinor = new MajorMinorLesson(garden, playBirds, interruption, save('chords'), keyHost, store.get('chords'))
 const build = new BuildLesson(garden, playBirds, interruption, save('build'), keyHost, store.get('build'))
 const changes = new ChangesLesson(garden, playBirds, interruption, save('changes'), keyHost, store.get('changes'))
+const tuneHost: TuneHost = {
+  play(cues, keys) {
+    const start = host.play(cues)
+    capture = keys && { record() {}, kind: 'lesson', keys }
+    return start
+  },
+  stop: host.stop, get now() { return host.now }, get correction() { return host.correction },
+  go: host.go, completed: host.completed, recalled: host.recalled,
+  prepare(notes) { audio.prepare(notes) },
+}
+const ear = new EarLesson(garden, tuneHost, interruption, save('ear'), store.get('ear'))
+const songbook: SongbookLesson = new SongbookLesson(garden, tuneHost, interruption, save('songbook'), store.get('songbook'),
+  id => ({ chords: !!harmony.saved[id]?.done, band: band.saved[id] }))
+const harmony: HarmonyLesson = new HarmonyLesson(garden, tuneHost, interruption, save('harmony'), store.get('harmony'), () => songbook.saved)
+const band = new BandLesson(garden, tuneHost, interruption, save('band'), store.get('band'), () => harmony.saved)
 const slideTones = new SlideTones(garden, audio, interruption)
 const hiddenNotes = new HiddenNotes(garden, cues => { host.play(cues) }, interruption)
 const freeKeys = new KeyPlay(garden, () => audio.cancel(), interruption, keyHost.prepare)
@@ -104,8 +122,9 @@ const stages = {
   'Higher or lower': pitch('Higher or lower', 'higher'), 'Order the notes': pitch('Order the notes', 'order'),
   'Follow the tune': pitch('Follow the tune', 'tune'), 'Named notes': notes, Intervals: intervals,
   'Blend or clash': blend, 'Settle the clash': settle,
-  Scales: scales, 'Major or minor': majorMinor, 'Build the chord': build, 'Chord changes': changes,
+  Scales: scales, 'Major or minor': majorMinor, 'Build the chord': build, 'Chord changes': changes, 'Tune by ear': ear,
 }
+const tuneGames = { Songbook: songbook, 'Add the chords': harmony, 'Lead the band': band }
 const invitations: Record<Stage, string> = {
   'Stage 1': 'The birds have a new call. Try Review.',
   'Stage 2': 'The beetle has a new walk. Try Review.',
@@ -121,6 +140,7 @@ const invitations: Record<Stage, string> = {
   'Major or minor': 'Three notes wait together. Try Review.',
   'Build the chord': 'The keys have a new chord. Try Review.',
   'Chord changes': 'The chords have a new order. Try Review.',
+  'Tune by ear': 'The keys have a phrase for you. Try Review.',
 }
 const conductor: Conductor = {
   play(cues) {
@@ -144,6 +164,11 @@ interface Lesson {
   assist?(): void
   footsteps?(): void
   conduct?(action: PartAction): void
+  take?(): void
+  replay?(): void
+  contents?(): void
+  check?(): void
+  pick?(which: number): void
 }
 let lesson: Lesson = birds
 let place: Place | undefined
@@ -155,7 +180,7 @@ let reviewed = false
 let reciting = false
 let pulseFrame: number | undefined
 let pulseStart = 0
-let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' | 'lesson' } | undefined
+let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' | 'lesson', keys?: KeyTake } | undefined
 let practice: { cues: Cue[], walk?: WalkRecord } | undefined
 let pattern: { hits: boolean[], done: (hits: boolean[]) => void } | undefined
 
@@ -216,7 +241,8 @@ function openMap() {
     'Higher or lower': level('Higher or lower'), 'Order the notes': level('Order the notes'), 'Follow the tune': level('Follow the tune'),
     'Named notes': notes.card, Intervals: intervals.card,
     'Blend or clash': blend.card, 'Slide two tones': 'Experiment, no score', 'Hidden notes': 'Experiment, no score', 'Settle the clash': settle.card,
-    Scales: scales.card, 'Major or minor': majorMinor.card, 'Build the chord': build.card, 'Chord changes': changes.card, Mix: 'Free play', 'Play the keys': 'Free play', ...dueReview() && { Review: 'A review is due' },
+    Scales: scales.card, 'Major or minor': majorMinor.card, 'Build the chord': build.card, 'Chord changes': changes.card,
+    'Tune by ear': ear.card, Songbook: songbook.card, 'Add the chords': harmony.card, 'Lead the band': band.card, Mix: 'Free play', 'Play the keys': 'Free play', ...dueReview() && { Review: 'A review is due' },
   }, garden.muted)
 }
 
@@ -259,8 +285,15 @@ function go(to: Activity, count = false) {
     case 'Major or minor':
     case 'Build the chord':
     case 'Chord changes':
+    case 'Tune by ear':
       lesson = stages[to]
       stages[to].stage(count)
+      break
+    case 'Songbook':
+    case 'Add the chords':
+    case 'Lead the band':
+      lesson = tuneGames[to]
+      tuneGames[to].stage(count)
       break
   }
 }
@@ -315,13 +348,14 @@ function openSetup() {
 function leaveSetup() {
   // Close first, so the restarted exercise can take the focus.
   setup.close()
-  if (returnToLesson || garden.phase === 'echo' || garden.phase === 'playing') {
+  if (returnToLesson || garden.phase === 'echo' || garden.phase === 'playing' || garden.phase === 'taking') {
     returnToLesson = false
     interruption.resume()
   } else if (garden.phase === 'visitor' || garden.phase === 'feedback') {
     lesson.again()
   } else if (garden.phase === 'question') {
     startPulse()
+    if (lesson instanceof TakeLesson) lesson.settled()
   }
 }
 
@@ -465,7 +499,8 @@ function enter(knock: boolean) {
 button('knock').onclick = () => enter(true)
 button('rest').onclick = () => enter(false)
 
-function tap(timestamp: number, method: Input) {
+// The time of an event on the audio clock. There is none when it opened Timing.
+function clocked(timestamp: number, method: Input) {
   if (!audio.check()) return
   const reading = audio.reading()
   if (method !== calibration.input) {
@@ -478,9 +513,14 @@ function tap(timestamp: number, method: Input) {
       return
     }
   }
-  const raw = audioTime(timestamp, reading)
-  capture?.record(raw)
-  if (capture?.kind !== 'calibration') audio.sound({ sound: 'click', at: reading.audio })
+  return { raw: audioTime(timestamp, reading), now: reading.audio }
+}
+
+function tap(timestamp: number, method: Input) {
+  const time = clocked(timestamp, method)
+  if (!time) return
+  capture?.record(time.raw)
+  if (capture?.kind !== 'calibration') audio.sound({ sound: 'click', at: time.now })
 }
 
 function stopPulse() {
@@ -648,13 +688,32 @@ function handle(action: GardenAction) {
       break
     case 'hear': if (lesson instanceof PitchLesson) lesson.hear(action.bird); break
     case 'press':
+      if (lesson instanceof TakeLesson) {
+        // Trying keys leaves Timing alone.
+        if (capture?.keys) {
+          const time = clocked(action.time, action.input)
+          if (!time) break
+          capture.keys.press(action.pitch, time.raw)
+        }
+        audio.hold({ voice: lesson.voice, pitch: action.pitch })
+      }
       if (lesson instanceof KeyLesson || lesson instanceof KeyPlay) {
         if (reciting) audio.cancel()
         reciting = false
         audio.hold({ voice: lesson.voice, pitch: action.pitch }, lesson instanceof KeyLesson ? lesson.beside : undefined)
       }
       break
-    case 'release': audio.release(action.pitch); break
+    case 'release':
+      capture?.keys?.release(action.pitch, audioTime(action.time, audio.reading()))
+      audio.release(action.pitch)
+      break
+    case 'take':
+    case 'replay':
+    case 'contents':
+    case 'check': lesson[action.type]?.(); break
+    case 'pick': lesson.pick?.(action.which); break
+    case 'reply': if (lesson === ear) ear.confirm(action.choice); break
+    case 'chord': if (lesson === harmony) harmony.fill(action.box, action.step); break
     case 'settle': if (lesson instanceof KeyLesson) lesson.confirm(action.answer); break
     case 'recite':
       if (!(lesson instanceof KeyLesson)) break

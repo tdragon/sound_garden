@@ -38,7 +38,7 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 
 ## Map, instructions and answers
 
-**Map** is always on screen and lists 22 activities with a name, what each trains, its progress and a start button. Nothing is locked.
+**Map** is always on screen and lists 26 activities with a name, what each trains, its progress and a start button. Nothing is locked.
 
 - **Meet the birds**, **Walk with the beetle**, **Echo the woodpecker** and **Concert** are the opening. They show Played or Not played yet. Played means that the activity reached its end with an answer or with Play with me.
 - **Find the bird**, **Keep the beat** and **Echo the rhythm** are stages 1 to 3 below. They show the right answers in the open set and how many the set needs, or Mastered.
@@ -47,6 +47,7 @@ Select a creature and audition its next pattern for one bar. Swap commits it at 
 - **Blend or clash** and **Settle the clash** are the two games of stage 7. They show the right answers in the open set and how many the set needs, or Mastered.
 - **Slide two tones** and **Hidden notes** are the two experiments of stage 7. They show “Experiment, no score”.
 - **Scales** is stage 8. **Major or minor**, **Build the chord** and **Chord changes** are the three games of stage 9. They show the same count. In Scales only scales of eight notes count.
+- **Tune by ear**, **Songbook**, **Add the chords** and **Lead the band** are the four games of stage 10. Tune by ear shows the right takes in the open set. The other three show how many of the five tunes are done. A card adds “notes only” while a take behind its count was judged without timing.
 - **Mix** and **Play the keys** are free play.
 - **Review** joins them while a review is due and leaves after one finished review in a visit.
 
@@ -369,17 +370,57 @@ Three counted games follow Scales on the map in this order: Major or minor, Buil
 
 ### Stage 10. A familiar phrase by ear
 
-**Mini-game:** Play the opening of “Twinkle, Twinkle, Little Star” without its title or notation. Invite a hum or a keyboard echo from C4. After the attempt reveal the title and C C G G | A A G held for two beats. Ask where the big leap happened.
+Four games turn listening into playing: **Tune by ear**, **Songbook**, **Add the chords** and **Lead the band**. The keys go from C4 to D5. The melody is a flute, the chords are a clarinet and the bass is a cello. In Tune by ear the melody changes its instrument between rounds.
 
-“Now lead the garden.” Join the two bars from memory on the playable keys after four beetle steps at 80 bpm. Keep the steps going quietly. The cello sustains C3 under the first bar, then F3 under A A and C3 under the held G. The woodpecker marks each downbeat. Rest the flute so the learner carries the melody alone. Replay the performance with the same backing and invite another take.
+**A take.** Listen, try the keys as long as you like, then press Play it now. Trying is never judged. A take runs at 80 bpm after four count-in steps, and the beetle keeps its quiet steps. The starting key is marked. Before the take ends nothing else shows or says which key comes next. Play with me may show the keys it plays. Pause, mute, the map and a tab switch stop all notes and drop the take. It starts again with a count-in.
 
-**Feedback:** Play original and attempt at equal speed, then isolate the first differing pitch or duration.
+**Judging.** The notes played are matched to the expected ones in their order, with as few slips as possible. A start is in time within 15% of a beat. The measured delay is taken off once.
 
-**Easier retry:** Echo two notes at a time, link one bar, then add the second.
+**Without calibration** only the order and the pitch of the notes are judged. The result says so and offers Set up timing. In a short phrase no beat runs, the player keeps their own speed and presses Done. Such a take counts toward the goals and finishes a review. The result, the list of tunes and the map say “notes only”. A later right take with timing removes the mark.
 
-**Mastery:** Independently play 2 of 3 previously unheard two-bar variations from supplied starting keys after one hearing each. Require exact pitches, all onsets in tolerance, no extras and the final hold within one tolerance window of its intended release.
+**The picture.** The expected notes are boxes at their height and with their length. The player's notes lie over them at their real places. Five marks differ in shape and colour, a legend names them, and a text description tells every slip: On time, Wrong note, Early or Late, Missed and Extra. Without calibration a right note is marked Right, and there is no early or late one. A whole tune has one line for each phrase. The names of the notes appear here, after the answer.
 
-**Review:** Day 1, recall the familiar opening. Day 3, start on F. Day 7, echo a new ending by ear.
+#### Tune by ear
+
+**Mini-game:** The first visit is practice with the opening of “Twinkle, Twinkle, Little Star” from C4, without its title. After the attempt the title and C C G G, A A G appear, and the game asks where the big leap was. Then the player plays the two bars again with a backing: the cello holds C3 under bar 1, F3 under A A and C3 under the held G, and the woodpecker knocks each downbeat. After that every round has a new phrase of two bars, heard once, from a given starting key. There are 32 of them, and each ends with a held note. A used phrase returns only after all others.
+
+**Feedback:** The original, then the take at the same speed, then only the first place that differs. One sentence names it.
+
+**Easier retry:** Two notes at a time, then the first bar, then both bars.
+
+**Mastery:** 2 right takes in a set of 3 rounds. Every pitch is right, there are no extra notes, every start is in time and the last note is released in time. Again, Slower and Play with me are practice.
+
+**Review:** Day 1, the opening of “Twinkle”. Day 3, the same opening from F. Day 7, a phrase with a new ending. The other three games have no reviews.
+
+#### Songbook
+
+**Mini-game:** Five tunes: Twinkle, Twinkle, Little Star, Mary Had a Little Lamb, Au clair de la lune, Ode to Joy and Frère Jacques. Learn the phrases one by one, then play the whole tune. A phrase that returns is learned once. The list shows for each tune its learned phrases, the whole tune, its chords and its band take. `docs/tune-sources.md` names where the tunes come from.
+
+**Feedback:** Right or Not quite, one sentence on the first slip and the picture with every slip, also when the tune was right. The length of held notes is drawn and not judged.
+
+**Easier retry:** The first half of the phrase, then the whole phrase. After a whole tune, the phrase with the first slip.
+
+**Mastery:** All 5 tunes learned. A phrase needs one take with every note right and no extra ones. A whole tune needs at least 9 of 10 notes right and at most 1 extra note for each 10. Slower, Play with me and the easier retry are practice. Again is free.
+
+#### Add the chords
+
+**Mini-game:** Pick a learned tune. If there is none, the game leads to the Songbook. The tune plays by itself with one box for each bar, or two in Twinkle. Choose the chord on step 1, 4 or 5 for every box, at any time. The tune plays with the chords chosen so far. A repeated phrase takes the same chords, and the last box has its own.
+
+**Feedback:** Each box is marked as fitting or not, and the tune plays with the chosen chords. A box that does not fit names the chords that do. A chord fits when its three notes cover at least half of the time that the melody sounds in the box. The last box takes only step 1.
+
+**Easier retry:** All boxes but four are filled.
+
+**Mastery:** Chords that fit every box of all 5 tunes, without help. Slower, Play with me and the easier retry are practice.
+
+#### Lead the band
+
+**Mini-game:** Play the melody of any of the five tunes. The beetle steps on every beat, the woodpecker knocks on beats 1, 2 and 4, and the cello plays the lowest note of each chord. It follows the player's chords from Add the chords, or the tune's own ones.
+
+**Feedback:** The result, the sentence and the picture of the Songbook. Replay plays the whole performance with the player's notes at their real places, and Stop ends it. The take is gone after leaving the game.
+
+**Easier retry:** One phrase of the tune with the band, the one with the first slip.
+
+**Mastery:** One right take of each of the 5 tunes without help, by the rule for a whole tune.
 
 ## Controls and listening comfort
 
@@ -403,6 +444,10 @@ Start silent on every visit. Offer a quiet preview at 10% game volume after expl
 | Put chords in order in Chord changes | Tap 1 Home, 4 or 5, then Choose | 1, 4 or 5, then Tab to Choose and Enter |
 | Change an unfinished answer in Scales, Build the chord and Chord changes | Tap Take back, Clear or Hear it | Tab to the button, then Enter |
 | Turn major into minor and back after an answer in Build the chord | Tap Change the middle note | Tab to the button, then Enter |
+| Play a phrase or a tune in Tune by ear, Songbook and Lead the band | Tap Play it now, then press the keys. Tap Done where no beat runs | Tab to Play it now, then Enter. Then the letters of the piano, with O and L for C♯5 and D5 |
+| Choose a tune or a phrase in Songbook, Add the chords and Lead the band | Tap it, or tap All tunes to go back | Tab to it, then Enter |
+| Fill the boxes in Add the chords | Tap a box, tap 1 Home, 4 or 5, then Check | Tab to a box and Enter, then 1, 4 or 5. Tab to Check and press Enter |
+| Hear or stop a performance in Lead the band | Tap Replay or Stop | Tab to the button, then Enter |
 | Move the second tone in Slide two tones | Drag the slider, or tap − or + | Arrow keys on the slider, or Tab to − or +, then Enter |
 | Play a hidden note, a pair or a mark in Hidden notes | Tap its button | Tab to the button, then Enter |
 | Choose the sound, the octave and the note names in Play the keys | Tap the button | Tab to the button, then Enter |
@@ -429,7 +474,7 @@ Use visible focus, large separated targets and text alongside icons. Offer capti
 
 ## First release
 
-Ship stages 1–9, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments, stage 8 with Scales and stage 9 with its three chord games. Keep only stage 10 for later, with phrase assessment. The first release needs no account or microphone.
+Ship stages 1–10, the guided opening and concert, two-bird and woodpecker remixing, local progress and spaced review. Store stage results, used examples, due dates, cue preferences and mix choices on this device. Explain that clearing site data resets the garden. Include preview, both input methods, slow comparison, calibration, fallback and interruption handling from day one. Stage 4 is in the game with its three pitch games, stages 5 and 6 with the piano keys, the staff and the free play Play the keys, stage 7 with its two games and two experiments, stage 8 with Scales and stage 9 with its three chord games, and stage 10 with Tune by ear, Songbook, Add the chords and Lead the band. No stage is left for later. The first release needs no account or microphone.
 
 ## Six-beginner playtest
 

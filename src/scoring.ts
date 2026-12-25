@@ -40,6 +40,58 @@ export interface WalkRecord {
   score: ReturnType<typeof scoreTaps> | undefined
 }
 
+// A note of a melody or of a take. Its place and length are in beats from the first step.
+export interface TuneNote { pitch: number, at: number, length: number }
+// A key as it went down and up, in raw milliseconds on the audio timeline.
+export interface Pressed { pitch: number, at: number, until: number }
+export type NoteKind = 'on time' | 'right' | 'wrong' | 'early' | 'late' | 'missed' | 'extra'
+// `note` is the number of the expected note. Only an extra note has none.
+export interface NoteMark { kind: NoteKind, note?: number, played?: TuneNote }
+
+// The one place where the measured delay is taken off.
+export const placeNotes = (pressed: readonly Pressed[], start: number, beat: number, delay: number): TuneNote[] =>
+  pressed.map(({ pitch, at, until }) => ({ pitch, at: (at - delay - start) / beat, length: (until - at) / beat }))
+
+// In time in beats. The last digits of a sum in milliseconds do not decide a note.
+const inTime = (off: number) => Math.abs(off) <= tolerance(1) + 1e-6
+export function releaseOf(expected: TuneNote, played: TuneNote) {
+  const off = played.at + played.length - expected.at - expected.length
+  return inTime(off) ? undefined : off < 0 ? 'early' as const : 'late' as const
+}
+
+// Pairs the notes of a take with the expected ones in their order, with as few slips as possible and
+// then as close in time as possible. The right pitch can be up to a beat away, another one half a beat.
+// Without timing only the order and the pitches count.
+export function matchNotes(expected: readonly TuneNote[], played: readonly TuneNote[], timed: boolean): NoteMark[] {
+  function pair(note: TuneNote, mine: TuneNote): { kind: NoteKind, cost: number } | undefined {
+    const same = note.pitch === mine.pitch
+    if (!timed) return same ? { kind: 'right', cost: 0 } : { kind: 'wrong', cost: 1 }
+    const off = mine.at - note.at
+    if (Math.abs(off) > (same ? 1 : .5)) return
+    const kind = !same ? 'wrong' : inTime(off) ? 'on time' : off < 0 ? 'early' : 'late'
+    // All distances of a tune add up to less than one slip.
+    return { kind, cost: Number(kind !== 'on time') + Math.abs(off) / (2 * expected.length) }
+  }
+  // The least cost of the notes from i and j on.
+  const least = Array.from({ length: expected.length + 1 }, () => new Array<number>(played.length + 1).fill(0))
+  for (let i = expected.length; i >= 0; i--) {
+    for (let j = played.length; j >= 0; j--) {
+      const both = i < expected.length && j < played.length ? pair(expected[i]!, played[j]!) : undefined
+      least[i]![j] = i === expected.length && j === played.length ? 0 : Math.min(
+        both ? both.cost + least[i + 1]![j + 1]! : Infinity,
+        i < expected.length ? 1 + least[i + 1]![j]! : Infinity, j < played.length ? 1 + least[i]![j + 1]! : Infinity)
+    }
+  }
+  const marks: NoteMark[] = []
+  for (let i = 0, j = 0; i < expected.length || j < played.length;) {
+    const both = i < expected.length && j < played.length ? pair(expected[i]!, played[j]!) : undefined
+    if (both && both.cost + least[i + 1]![j + 1]! === least[i]![j]) marks.push({ kind: both.kind, note: i++, played: played[j++] })
+    else if (i < expected.length && 1 + least[i + 1]![j]! === least[i]![j]) marks.push({ kind: 'missed', note: i++ })
+    else marks.push({ kind: 'extra', played: played[j++] })
+  }
+  return marks
+}
+
 export class Take {
   private raw: number[] = []
   readonly end: number

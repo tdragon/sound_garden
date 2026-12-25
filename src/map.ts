@@ -25,6 +25,10 @@ const cards = [
   ['Major or minor', 'Major or minor', 'Hearing if a chord is major or minor'],
   ['Build the chord', 'Build the chord', 'Finding the notes of a chord by ear'],
   ['Chord changes', 'Chord changes', 'Hearing chords leave home and return'],
+  ['Tune by ear', 'Tune by ear', 'Playing a short phrase you heard'],
+  ['Songbook', 'Songbook', 'Learning whole tunes'],
+  ['Add the chords', 'Add the chords', 'Choosing chords that fit a tune'],
+  ['Lead the band', 'Lead the band', 'Playing a tune with the band'],
   ['Mix', 'Mix', 'Arranging the parts'],
   ['Play the keys', 'Play the keys', 'Playing any note you like'],
   ['Review', 'Review', 'Remembering an earlier level'],
@@ -52,6 +56,9 @@ const keep = 'Take back, Clear and Hear it change or play your answer. Then Choo
 const building = `${piano}. ${keep}`
 const scale = `First tap Major or Minor or press 1 / 2, then Choose. After that tap keys or press A W S E D F T G Y H U J K, from left to right. ${keep}`
 const order = 'Tap 1 Home, 4 or 5 or press these numbers. ' + keep
+const taking = 'Tap a key or press A W S E D F T G Y H U J K O L, from left to right. Play it now starts your take'
+const picking = `Pick a tune and a phrase from the list. ${taking}`
+const filling = 'Tap a box, then 1 Home, 4 or 5, or press these numbers. Then Check'
 const moves = 'Up, Same or Down for each move, then Confirm'
 
 const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
@@ -94,6 +101,14 @@ const lines: Record<Exclude<Activity, 'Review'>, Lines> = {
     'You learn what a chord is made of'],
   'Chord changes': ['A chord called Home, then a few chords in the same key', 'Put the chords in the order you heard', order,
     'You learn to hear when music leaves home and comes back'],
+  'Tune by ear': ['A short phrase of two bars', 'Try the keys as long as you like, then play the phrase once', taking,
+    'You learn to play what you hear'],
+  Songbook: ['A phrase of a tune, or the whole tune', 'Learn the phrases one by one, then play the whole tune', picking,
+    'You learn whole tunes that people know'],
+  'Add the chords': ['A tune you learned, with one box for each bar or half bar', 'Choose the chord on step 1, 4 or 5 for every box', filling,
+    'You learn which chords carry a tune'],
+  'Lead the band': ['A tune with steps, knocks and a cello', 'Play the melody on the keys while the garden plays along', `Pick a tune from the list. ${taking}`,
+    'You learn to lead a tune in time with others'],
   Mix: ['Your garden in a loop', 'Change, mute or solo a creature', 'The buttons beside each creature',
     'You hear how parts fit together'],
   'Play the keys': ['Only the keys you play', 'Play and hold any keys. Choose the sound and the octave', piano,
@@ -195,6 +210,11 @@ const reviews: Record<Stage, Record<Exercise['day'], Lines>> = {
     7: ['A chord of three notes from another lowest key', 'Add the middle and the top note by ear, in any order', building,
       'You check that you build a chord from any key'],
   },
+  'Tune by ear': {
+    1: ['The phrase you heard first in this game', 'Try the keys as long as you like, then play the phrase once', taking, 'You check that you still remember a phrase'],
+    3: ['The same phrase from another starting key', 'Try the keys as long as you like, then play the phrase once', taking, 'You check that you know a phrase from any key'],
+    7: ['A phrase with a new ending', 'Try the keys as long as you like, then play the phrase once', taking, 'You check that you hear where a phrase changes'],
+  },
   'Chord changes': {
     1: ['A chord called Home, then two chords in the same key', 'Put the two chords in the order you heard', order, 'You check that you still hear a change'],
     3: ['A chord called Home, then three chords in the same key', 'Put the three chords in the order you heard', order, 'You check that you still follow three chords'],
@@ -217,6 +237,10 @@ const goals: Partial<Record<Activity, string>> = {
   'Major or minor': 'You need 5 right answers in a set of 6 rounds.',
   'Build the chord': 'You need 5 right answers in a set of 6 rounds.',
   'Chord changes': 'You need 5 right answers in a set of 6 rounds.',
+  'Tune by ear': 'You need 2 right takes in a set of 3 rounds.',
+  Songbook: 'Learn all 5 tunes: every phrase, then the whole tune with at least 9 of 10 notes right.',
+  'Add the chords': 'Find chords that fit every box, for all 5 tunes.',
+  'Lead the band': 'Play each of the 5 tunes once with at least 9 of 10 notes right.',
 }
 const practice = 'Again, Slower and Play with me turn a round into practice that does not count.'
 const warmup = 'Your very first rhythm and Two steps at a time are practice too.'
@@ -233,6 +257,10 @@ const collecting = 'Pressing keys to listen is free. Only Choose sends your answ
 const comparing = 'Change the middle note, after your answer, has no score.'
 const listening = 'After each set one listening round has no score.'
 const experiment = 'An experiment has no score and no review.'
+const songs = 'Slower, Play with me and the easier retry are practice. Again is free, and you can try as often as you like.'
+const chords = 'Slower, Play with me and the easier retry are practice. A repeated phrase takes the same chords. Only the last box has its own.'
+const attempts = 'Your very first two rounds are practice too. The last note counts from its start to its end.'
+const takes = 'Trying keys is free. Without Timing only the order and the pitch of the notes are judged.'
 const timing = 'Taps are scored only after Timing is set up.'
 
 const tapped = (to: Activity) => to === 'Stage 2' || to === 'Stage 3'
@@ -247,14 +275,15 @@ export function instruction(to: Activity, review?: Exercise & { stage: Stage }) 
       title: `Review: ${names[review.stage]}`, lines: reviews[review.stage][review.day],
       notes: ["A review does not change the level's count.", ...tapped(review.stage) ? [timing] : [],
         ...keyed(review.stage) || review.stage === 'Settle the clash' ? [trying] : [],
-        ...built(review.stage) && (review.stage !== 'Scales' || review.day !== 1) ? [collecting] : []],
+        ...review.stage === 'Tune by ear' ? [takes] : [], ...built(review.stage) && (review.stage !== 'Scales' || review.day !== 1) ? [collecting] : []],
     }
   }
   const goal = goals[to]
   const keys = keyed(to)
   return {
     title: names[to], lines: lines[to as keyof typeof lines],
-    notes: [...goal ? [goal, practice] : [], ...to === 'Stage 3' ? [warmup] : [],
+    notes: [...goal ? [goal, to === 'Add the chords' ? chords : to === 'Songbook' || to === 'Lead the band' ? songs : practice] : [],
+      ...to === 'Tune by ear' ? [easier, attempts] : [], ...to === 'Tune by ear' || to === 'Songbook' || to === 'Lead the band' ? [takes] : [], ...to === 'Stage 3' ? [warmup] : [],
       ...tapped(to) ? [timing] : [], ...sung(to) ? [retries] : [], ...sung(to) && to !== 'Follow the tune' ? [free] : [],
       ...keys ? [lessons[keys], easier, trying] : [], ...mixed(to) ? [easier] : [],
       ...to === 'Blend or clash' ? [listening] : [], ...to === 'Settle the clash' ? [trying] : [],

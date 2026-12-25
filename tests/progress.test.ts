@@ -14,7 +14,10 @@ import { NotesLesson, type KeyProgress } from '../src/lessons/notes'
 import { BuildLesson, ChangesLesson, MajorMinorLesson } from '../src/lessons/chords'
 import { ScalesLesson } from '../src/lessons/scales'
 import { SettleLesson } from '../src/lessons/settle'
-import { keysOpen } from './lesson'
+import { BandLesson, HarmonyLesson, type BandProgress, type HarmonyProgress } from '../src/lessons/band'
+import { SongbookLesson, type SongbookProgress } from '../src/lessons/songbook'
+import { EarLesson, type EarProgress } from '../src/lessons/tunes'
+import { keysOpen, tunesOpen } from './lesson'
 
 function memory() {
   const items = new Map<string, string>()
@@ -287,6 +290,40 @@ it('loads a save from before Scales unchanged and starts all four new levels at 
   const { scales, chords, build, changes, ...rest } = JSON.parse(storage.items.get(key)!)
   expect(rest).toEqual(beforeScales)
   for (const level of [scales, chords, build, changes]) expect(level).toMatchObject({ trials: [], mastered: false, taught: 0 })
+})
+
+// Written by the version before the tune games.
+const beforeTunes = {
+  ...beforeScales,
+  scales: { used: ['scale-60-3', 'scale-62'], trials: [answered('scale-62')], mastered: false, taught: 2 },
+  chords: { used: ['chord-60-64-67'], trials: [answered('chord-60-64-67')], mastered: false, taught: 0 },
+  build: { used: ['build-65-69-72'], trials: [answered('build-65-69-72')], mastered: false, taught: 0 },
+  changes: { used: ['changes-60-1-5'], trials: [answered('changes-60-1-5')], mastered: false, taught: 0 },
+  reviews: { ...beforeScales.reviews, 'Chord changes': { completed: '2026-03-01', due: ['2026-03-04', '2026-03-08'], last: '2026-03-02', step: 0, missed: false } },
+  place: 'Chord changes',
+}
+
+it('loads a save from before the tune games unchanged and starts all four at zero', () => {
+  const storage = memory()
+  storage.items.set(key, JSON.stringify(beforeTunes))
+  const store = new Store(() => storage)
+  for (const [name, value] of Object.entries(beforeTunes)) expect(store.get(name as 'birds')).toEqual(value)
+  expect(cardText(new Assessment(4, 3, store.get('scales')).count)).toBe('1 right in this set, 3 of 4 needed')
+  for (const name of ['chords', 'build', 'changes'] as const) {
+    expect(cardText(new Assessment(6, 5, store.get(name)).count)).toBe('1 right in this set, 5 of 6 needed')
+  }
+  expect(new Reviews(() => {}, store.get('reviews'), () => new Date(2026, 2, 2)).due).toEqual({ stage: 'Stage 1', day: 1, step: 0 })
+  expect((['ear', 'songbook', 'harmony', 'band'] as const).map(name => store.get(name))).toEqual(Array(4).fill(undefined))
+  const ear = tunesOpen<EarProgress, EarLesson>((garden, host, interruption) => new EarLesson(garden, host, interruption, saved => store.set('ear', saved), store.get('ear')))
+  const songbook = tunesOpen<SongbookProgress, SongbookLesson>((garden, host, interruption) => new SongbookLesson(garden, host, interruption, saved => store.set('songbook', saved), store.get('songbook')))
+  const harmony = tunesOpen<HarmonyProgress, HarmonyLesson>((garden, host, interruption) => new HarmonyLesson(garden, host, interruption, saved => store.set('harmony', saved), store.get('harmony')))
+  const band = tunesOpen<BandProgress, BandLesson>((garden, host, interruption) => new BandLesson(garden, host, interruption, saved => store.set('band', saved), store.get('band')))
+  expect([ear, songbook, harmony, band].map(({ lesson }) => lesson.card)).toEqual([
+    '0 right in this set, 2 of 3 needed', '0 of 5 tunes learned', '0 of 5 tunes with chords', '0 of 5 tunes with the band'])
+  ear.lesson.stage()
+  const { ear: added, ...rest } = JSON.parse(storage.items.get(key)!)
+  expect(rest).toEqual(beforeTunes)
+  expect(added).toMatchObject({ trials: [], mastered: false, taught: 0 })
 })
 
 it('counts a set the same way for the result and the map', () => {

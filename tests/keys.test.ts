@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GardenAudio, keyGain } from '../src/audio'
-import { bindPiano, Holds, isBlack, keys, keysFrom, letters } from '../src/keyboard'
+import { bindPiano, Holds, isBlack, keys, keysFrom, letters, tuneLetters } from '../src/keyboard'
 import { callLength, nearest, players, type Player } from '../src/sounds'
 import { cents, jump, level, peak, rate, recording, sung } from './recordings'
 
@@ -256,6 +256,20 @@ describe('the piano on the page', () => {
       key('keyup', code)
       expect(sounding.size).toBe(0)
     })
+  })
+
+  it('gives C♯5 and D5 to O and L on the tune keyboard only', () => {
+    for (const code of ['KeyO', 'KeyL']) key('keydown', code)
+    expect(starts).toEqual([])
+    buttons = keysFrom(60, 15).keys.map(() => new Key())
+    // Another page, so the first piano does not hear these letters.
+    page = Object.assign(new EventTarget(), { open: false, querySelector() { return page.open } })
+    vi.stubGlobal('document', page)
+    bindPiano(buttons as unknown as HTMLButtonElement[], at => { starts.push(at) }, () => {}, () => tuneLetters)
+    for (const code of tuneLetters) key('keydown', code)
+    expect(starts.map(at => 60 + at)).toEqual(Array.from({ length: 15 }, (_, i) => 60 + i))
+    expect(tuneLetters.slice(13)).toEqual(['KeyO', 'KeyL'])
+    expect(keysFrom(60, 15).keys.filter(({ black }) => !black)).toHaveLength(9)
   })
 
   it('can start on any note, white or black, with the letters still from left to right', () => {

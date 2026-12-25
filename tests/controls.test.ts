@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BirdRow, chordShortcut, Choices, pianoShortcut, shortcut } from '../src/controls'
+import { BirdRow, boxShortcut, chordShortcut, Choices, pianoShortcut, shortcut } from '../src/controls'
 
 describe('garden controls', () => {
   it('auditions without committing and confirms only the latest position once', () => {
@@ -45,6 +45,11 @@ describe('garden controls', () => {
     expect([press('s', 'KeyS'), press('S', 'KeyS', true), press('r', 'KeyR'), press('m', 'KeyM')]).toEqual([undefined, 'slow', 'again', 'mute'])
     expect(shortcut('5')).toBeUndefined()
     expect(pianoShortcut({ key: '5', code: 'Digit5', shiftKey: false })).toBeUndefined()
+  })
+
+  it('gives 1, 4 and 5 to the boxes of Add the chords, and no number to a bird there', () => {
+    expect(['1', '2', '3', '4', '5', '6'].map(boxShortcut)).toEqual([1, undefined, undefined, 4, 5, undefined])
+    expect(['r', 'S', 'm', 'Escape'].map(boxShortcut)).toEqual(['again', 'slow', 'mute', 'pause-toggle'])
   })
 
   it('moves the selected bird one place at a time and keeps it selected', () => {

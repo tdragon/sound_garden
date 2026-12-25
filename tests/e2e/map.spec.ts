@@ -36,12 +36,17 @@ const purposes = {
   'Major or minor': ['Major or minor', 'Hearing if a chord is major or minor', '0 right in this set, 5 of 6 needed'],
   'Build the chord': ['Build the chord', 'Finding the notes of a chord by ear', '0 right in this set, 5 of 6 needed'],
   'Chord changes': ['Chord changes', 'Hearing chords leave home and return', '0 right in this set, 5 of 6 needed'],
+  'Tune by ear': ['Tune by ear', 'Playing a short phrase you heard', '0 right in this set, 2 of 3 needed'],
+  'Songbook': ['Songbook', 'Learning whole tunes', '0 of 5 tunes learned'],
+  'Add the chords': ['Add the chords', 'Choosing chords that fit a tune', '0 of 5 tunes with chords'],
+  'Lead the band': ['Lead the band', 'Playing a tune with the band', '0 of 5 tunes with the band'],
   'Mix': ['Mix', 'Arranging the parts', 'Free play'],
   'Play the keys': ['Play the keys', 'Playing any note you like', 'Free play'],
 } as const
 const pitchGames = { 'Higher or lower': 'higher', 'Order the notes': 'order', 'Follow the tune': 'tune' } as const
 const chordGames = { 'Scales': 'scales', 'Major or minor': 'chords', 'Build the chord': 'build', 'Chord changes': 'changes' } as const
-const levels = ['Find the bird', 'Keep the beat', 'Echo the rhythm', ...Object.keys(pitchGames), 'Named notes', 'Intervals', 'Blend or clash', 'Settle the clash', ...Object.keys(chordGames)]
+const levels = ['Find the bird', 'Keep the beat', 'Echo the rhythm', ...Object.keys(pitchGames), 'Named notes', 'Intervals', 'Blend or clash', 'Settle the clash', ...Object.keys(chordGames), 'Tune by ear']
+const wholeTunes = ['Songbook', 'Add the chords', 'Lead the band']
 const experiments = ['Slide two tones', 'Hidden notes']
 
 const today = new Date(2026, 2, 2, 10)
@@ -93,10 +98,10 @@ const until = (page: Page, target: Locator) => expect.poll(async () => {
   return target.isVisible()
 }, { intervals: [10] }).toBe(true)
 
-test('the map lists 22 cards with a name, a purpose and progress', async ({ page }) => {
+test('the map lists 26 cards with a name, a purpose and progress', async ({ page }) => {
   await garden(page)
   await page.click('#map-open')
-  await expect(map(page).getByRole('listitem')).toHaveCount(22)
+  await expect(map(page).getByRole('listitem')).toHaveCount(26)
   // In the order of the map, before Review.
   await expect(map(page).getByRole('heading', { level: 3 })).toHaveText(Object.values(purposes).map(([name]) => name))
   for (const [id, [name, trains, state]] of Object.entries(purposes)) {
@@ -132,7 +137,7 @@ test('an opening activity counts as played once it ends with an answer or with t
 test('the Review card shows while a review is due and goes away after one in this visit', async ({ page }) => {
   await garden(page, { birds: trials('bird', [true, true]), reviews: { 'Stage 1': dates(), 'Stage 2': dates() } })
   await page.click('#map-open')
-  await expect(map(page).getByRole('listitem')).toHaveCount(23)
+  await expect(map(page).getByRole('listitem')).toHaveCount(27)
   await expect(card(page, 'Review').locator('p')).toHaveText(['Remembering an earlier level', 'A review is due'])
   await named(page, 'Start Review').click()
   await start(page, 'Review: Find the bird')
@@ -157,8 +162,8 @@ test('the Review card shows while a review is due and goes away after one in thi
 test('every card opens its instruction in silence, and Start begins it', async ({ page }) => {
   await garden(page, { reviews: { 'Stage 1': dates() } })
   const used = async () => {
-    const { birds, pulse, rhythm, higher, order, tune, notes, intervals, blend, settle, scales, chords, build, changes } = await saved(page)
-    return [birds, pulse, rhythm, higher, order, tune, notes, intervals, blend, settle, scales, chords, build, changes].map(level => level?.used ?? [])
+    const { birds, pulse, rhythm, higher, order, tune, notes, intervals, blend, settle, scales, chords, build, changes, ear } = await saved(page)
+    return [birds, pulse, rhythm, higher, order, tune, notes, intervals, blend, settle, scales, chords, build, changes, ear].map(level => level?.used ?? [])
   }
   const first = {
     'Meet the birds': 'Listen to our visitor.', 'Walk with the beetle': 'Can you walk with the beetle?',
@@ -171,6 +176,7 @@ test('every card opens its instruction in silence, and Start begins it', async (
     'Hidden notes': 'Press a hidden note. Then the low note plays again.', 'Settle the clash': 'First an example: a clash…',
     'Scales': 'Warm-up without a score: the first three notes of a scale.', 'Major or minor': 'Three notes, one at a time, then together.',
     'Build the chord': 'Three notes, one at a time, then together.', 'Chord changes': 'This is Home.',
+    'Tune by ear': 'Listen to a short phrase.', 'Songbook': 'Pick a tune.', 'Add the chords': 'Learn a tune in the Songbook first. Then you can add its chords here.', 'Lead the band': 'Pick a tune.',
     'Mix': '', 'Play the keys': 'Play any key. It sounds until you let go.', 'Review': 'First window',
   }
   for (const [name, text] of Object.entries(first)) {
@@ -182,13 +188,17 @@ test('every card opens its instruction in silence, and Start begins it', async (
     for (const line of await open.locator('dd').all()) await expect(line).toHaveText(/^[A-Z].{8,}\.$/)
     const notes = open.locator('#notes')
     if (levels.includes(name)) {
-      await expect(notes).toContainText(/(You need|Part 1 needs) \d right (answers|notes) in a set of \d+( rounds)?[.,]/)
+      await expect(notes).toContainText(/(You need|Part 1 needs) \d right (answers|notes|takes) in a set of \d+( rounds)?[.,]/)
       await expect(notes).toContainText('Again, Slower and Play with me turn a round into practice that does not count.')
+    }
+    if (wholeTunes.includes(name)) {
+      await expect(notes).toContainText(/all 5 tunes|each of the 5 tunes/)
+      await expect(notes).toContainText('Slower, Play with me and the easier retry are practice.')
     }
     await expect(notes.getByText('Your very first rhythm and Two steps at a time are practice too.')).toHaveCount(name === 'Echo the rhythm' ? 1 : 0)
     await expect(notes.getByText('Taps are scored only after Timing is set up.')).toHaveCount(/beat$|rhythm/.test(name) ? 1 : 0)
     await expect(notes.getByText('Try again and the easier retry are practice too.')).toHaveCount(name in pitchGames ? 1 : 0)
-    await expect(notes.getByText('The easier retry is practice too.')).toHaveCount(name in chordGames || ['Named notes', 'Intervals', 'Blend or clash', 'Settle the clash'].includes(name) ? 1 : 0)
+    await expect(notes.getByText('The easier retry is practice too.')).toHaveCount(name in chordGames || ['Tune by ear', 'Named notes', 'Intervals', 'Blend or clash', 'Settle the clash'].includes(name) ? 1 : 0)
     await expect(notes.getByText('An experiment has no score and no review.')).toHaveCount(experiments.includes(name) ? 1 : 0)
     await expect(notes.getByText('Scales of three and five notes are a warm-up without a score.')).toHaveCount(name === 'Scales' ? 1 : 0)
     // No instruction explains why notes blend.
@@ -200,7 +210,9 @@ test('every card opens its instruction in silence, and Start begins it', async (
     await start(page)
     await run(page, 300)
     if (name === 'Play the keys') await page.keyboard.press('KeyA')
-    expect(await sounds(page), name).toBeGreaterThan(sounded)
+    // The list of tunes waits for a choice in silence.
+    if (wholeTunes.includes(name)) expect(await sounds(page), name).toBe(sounded)
+    else expect(await sounds(page), name).toBeGreaterThan(sounded)
     if (text) await expect(caption(page)).toHaveText(text)
     else await expect(named(page, 'Swap')).toBeVisible()
   }
@@ -354,7 +366,7 @@ test('while muted the map opens but starts nothing', async ({ page }) => {
   await expect(page.locator('#map-muted')).toBeVisible()
   await expect(page.locator('#map-muted')).toContainText('Unmute')
   const buttons = await map(page).getByRole('button', { name: /^Start / }).all()
-  expect(buttons).toHaveLength(22)
+  expect(buttons).toHaveLength(26)
   for (const button of buttons) await expect(button).toBeDisabled()
   await silent(page)
   await closeMap(page)
@@ -637,6 +649,8 @@ for (const [name, use] of Object.entries({
       ['Slide two tones', 'Hidden notes'],
       ['Scales', 'Major or minor'],
       ['Build the chord', 'Chord changes'],
+      ['Tune by ear', 'Songbook'],
+      ['Add the chords', 'Lead the band'],
     ]) {
       test(`the timing check and the practice walk show the stump from ${names.join(', ')}`, async ({ page }) => {
         await garden(page)

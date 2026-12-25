@@ -54,8 +54,8 @@ function fundamental(data: Float32Array) {
     for (let i = lag; i < data.length; i++) sum += data[i]! * data[i - lag]!
     return sum / (data.length - lag)
   }
-  // 160 to 16 samples are 150 to 1500 Hz. The first one is never picked, so D6 at 20.4 samples is well inside.
-  const scores = Array.from({ length: 145 }, (_, i) => correlation(16 + i))
+  // 200 to 16 samples are 120 to 1500 Hz, so C3 at 183.5 samples and D6 at 20.4 are well inside.
+  const scores = Array.from({ length: 185 }, (_, i) => correlation(16 + i))
   const best = Math.max(...scores)
   const first = scores.findIndex((score, i) => i > 0 && score > .9 * best && score >= scores[i - 1]! && score >= scores[i + 1]!)
   const [left, top, right] = [scores[first - 1]!, scores[first]!, scores[first + 1]!]

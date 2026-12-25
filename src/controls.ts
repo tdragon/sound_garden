@@ -89,6 +89,9 @@ export function chordShortcut(event: Pick<KeyboardEvent, 'key' | 'code' | 'shift
   return key === '1' ? 1 : key === '4' ? 4 : key === '5' ? 5 : key === '2' || key === '3' ? undefined : pianoShortcut(event)
 }
 
+// The boxes of Add the chords take the same three numbers, without a piano.
+export const boxShortcut = (key: string) => key === '5' ? 5 : key === '2' || key === '3' ? undefined : shortcut(key)
+
 export function bindInputs(
   stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void, read: (event: KeyboardEvent) => ReturnType<typeof chordShortcut>,
 ) {

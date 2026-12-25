@@ -4,7 +4,8 @@ export const recordings = {
   clarinet: { d4: 62, f4: 65, bb4: 70, d5: 74, f5: 77, bb5: 82, d6: 86 },
   violin: { c4: 60, e4: 64, g4: 67, a4: 69, c5: 72, e5: 76, g5: 79, a5: 81, c6: 84 },
   trumpet: { c4: 60, eb4: 63, g4: 67, bb4: 70, d5: 74, f5: 77, a5: 81, c6: 84 },
-  cello: { a3: 57 },
+  // A3 stands last, so the G3 of the concert keeps it.
+  cello: { d3: 50, f3: 53, a3: 57 },
 } as const
 export type Instrument = keyof typeof recordings
 export type Voice = Exclude<Instrument, 'cello'> | 'maraca'
@@ -42,7 +43,8 @@ export type Singer = typeof singers[number]
 export const players = ['flute', 'clarinet', 'violin', 'trumpet'] as const
 export type Player = typeof players[number]
 // `beside` is the pitch of the other note when two sound as a pair, or of both others in a chord of three.
-export interface Note { voice: Player, pitch: number, beside?: number | readonly number[] }
+// The cello plays the bass of the tune games.
+export interface Note { voice: Player | 'cello', pitch: number, beside?: number | readonly number[] }
 
 // Between two equally near recordings it takes the higher one. Notes up to C5 keep to the
 // recordings up to C5, so the new D5 does not take C5 from the Bb4 of the clarinet and trumpet.
@@ -126,14 +128,15 @@ function retuned(source: Float32Array, rate: number, ratio: number, ms: number, 
 
 // Samples to repeat for a longer call, about 200 to 400 ms. The end leads into the
 // start: the wave around both matches, and the step across the join is small.
-export function sustainLoop(data: Float32Array, rate: number) {
+// `span` is how far from .2 s a start is tried, in seconds.
+export function sustainLoop(data: Float32Array, rate: number, span = .0055) {
   const width = Math.round(.002 * rate)
   const hop = Math.max(1, Math.round(rate / 12000))
   const from = Math.round(.2 * rate)
   let best = { start: from, end: Math.round(.4 * rate) }
   let least = Infinity
-  // The lowest call, G3, repeats every 5.1 ms, so each phase of its wave is tried as a start.
-  for (let start = from; start < from + .0055 * rate; start++) {
+  // G3 repeats every 5.1 ms, so each phase of its wave is tried as a start.
+  for (let start = from; start < from + span * rate; start++) {
     for (let end = Math.round(.35 * rate); end < .45 * rate; end++) {
       let difference = width * (data[start]! - data[end - 1]!) ** 2
       for (let i = -width; i < width && difference < least; i += hop) {
@@ -209,7 +212,8 @@ export async function loadSounds(context: AudioContext) {
       if ('pitch' in sound) {
         const { voice, pitch } = sound
         let note = sung.get(voice + pitch)
-        if (!note) sung.set(voice + pitch, note = build(voice, pitch, callLength(), true))
+        // The A curve would lift the low bass far above the melody.
+        if (!note) sung.set(voice + pitch, note = build(voice, pitch, callLength(), voice !== 'cello'))
         return note
       }
       const { voice, take } = sound

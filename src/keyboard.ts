@@ -4,6 +4,8 @@ import type { Player } from './sounds'
 
 // The physical keys that play the piano from left to right, whatever letters are printed on them.
 export const letters = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ', 'KeyK'] as const
+// The tune games have two keys more, C♯5 and D5, by their place too.
+export const tuneLetters = [...letters, 'KeyO', 'KeyL'] as const
 
 const scale = [['C'], ['C♯', 'D♭'], ['D'], ['D♯', 'E♭'], ['E'], ['F'], ['F♯', 'G♭'], ['G'], ['G♯', 'A♭'], ['A'], ['A♯', 'B♭'], ['B']] as const
 // One name for a white key, two for a black one.
@@ -66,28 +68,29 @@ export function staff(notes?: readonly StaffNote[]) {
 export class Holds {
   private inputs = new Map<string, number>()
 
-  constructor(private start: (key: number) => void, private stop: (key: number) => void) {}
+  // `start` and `stop` also get the time of the event, and `start` the input that began the sound.
+  constructor(private start: (key: number, time: number, input: string) => void, private stop: (key: number, time: number) => void) {}
 
   has(key: number) { return [...this.inputs.values()].includes(key) }
 
-  down(input: string, key: number) {
+  down(input: string, key: number, time = performance.now()) {
     if (this.inputs.has(input)) return
     const sounding = this.has(key)
     this.inputs.set(input, key)
-    if (!sounding) this.start(key)
+    if (!sounding) this.start(key, time, input)
   }
 
-  up(input: string) {
+  up(input: string, time = performance.now()) {
     const key = this.inputs.get(input)
     if (key === undefined) return
     this.inputs.delete(input)
-    if (!this.has(key)) this.stop(key)
+    if (!this.has(key)) this.stop(key, time)
   }
 
   clear() {
     const held = new Set(this.inputs.values())
     this.inputs.clear()
-    for (const key of held) this.stop(key)
+    for (const key of held) this.stop(key, performance.now())
   }
 }
 
@@ -95,14 +98,15 @@ export class Holds {
 const touched = 600
 
 // Plays the key buttons by touch, mouse and the computer keyboard. `start` and `stop` get the
-// number of a key from the left. A disabled button plays nothing.
-export function bindPiano(buttons: readonly HTMLButtonElement[], start: (key: number) => void, stop: (key: number) => void) {
+// number of a key from the left. A disabled button plays nothing. `codes` are the letters of the open keyboard.
+export function bindPiano(buttons: readonly HTMLButtonElement[], start: (key: number, time: number, input: string) => void,
+  stop: (key: number, time: number) => void, codes: () => readonly string[] = () => letters) {
   const holds = new Holds(start, stop)
   const playable = (key: number) => !buttons[key]!.disabled && !buttons[key]!.closest('[hidden]') && !document.querySelector('dialog[open]')
-  const down = (input: string, key: number) => {
+  const down = (input: string, key: number, time: number) => {
     if (!playable(key)) return
     focusable(key)
-    holds.down(input, key)
+    holds.down(input, key, time)
   }
 
   // Tab reaches one key, the arrow keys the others.
@@ -110,30 +114,30 @@ export function bindPiano(buttons: readonly HTMLButtonElement[], start: (key: nu
   const current = () => buttons.findIndex(button => button.tabIndex === 0)
 
   buttons.forEach((button, key) => {
-    button.addEventListener('pointerdown', event => { if (event.button === 0) down('pointer ' + event.pointerId, key) })
+    button.addEventListener('pointerdown', event => { if (event.button === 0) down('pointer ' + event.pointerId, key, event.timeStamp) })
     button.addEventListener('contextmenu', event => event.preventDefault())
     button.addEventListener('click', event => {
       if (event.detail) return
-      down('click', key)
+      down('click', key, event.timeStamp)
       setTimeout(() => holds.up('click'), touched)
     })
   })
   // A finger can leave the key before it goes up. It never slides to the next one.
   for (const type of ['pointerup', 'pointercancel'] as const) {
-    document.addEventListener(type, event => holds.up('pointer ' + event.pointerId))
+    document.addEventListener(type, event => holds.up('pointer ' + event.pointerId, event.timeStamp))
   }
   document.addEventListener('keydown', event => {
     // While Command is down, macOS does not report the release of another key.
     if (event.key === 'Meta') holds.clear()
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
     const focused = buttons.indexOf(event.target as HTMLButtonElement)
-    const letter = letters.findIndex(code => code === event.code)
+    const letter = codes().indexOf(event.code)
     const arrow = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
     if (letter >= 0 && !(event.shiftKey && event.code === 'KeyS')) {
-      if (!event.repeat) down(event.code, letter)
+      if (!event.repeat) down(event.code, letter, event.timeStamp)
     } else if (focused >= 0 && (event.key === ' ' || event.key === 'Enter')) {
       event.preventDefault()
-      if (!event.repeat) down(event.code, focused)
+      if (!event.repeat) down(event.code, focused, event.timeStamp)
     } else if (arrow && !(event.target as Element).matches('input, select')) {
       let next = focused < 0 ? current() : focused + arrow
       while (buttons[next] && !playable(next)) next += arrow
@@ -145,7 +149,7 @@ export function bindPiano(buttons: readonly HTMLButtonElement[], start: (key: nu
   })
   document.addEventListener('keyup', event => {
     if (event.key === ' ' && buttons.includes(event.target as HTMLButtonElement)) event.preventDefault()
-    holds.up(event.code)
+    holds.up(event.code, event.timeStamp)
   })
   window.addEventListener('blur', () => holds.clear())
   return { clear: () => holds.clear(), focusable, current }

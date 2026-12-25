@@ -207,9 +207,11 @@ export class GardenAudio {
     return start
   }
 
-  private loop(buffer: AudioBuffer) {
+  // The bass goes down to C3, which repeats every 7.6 ms.
+  private loop(buffer: AudioBuffer, sound: Sound) {
     let loop = this.loops.get(buffer)
-    if (!loop) this.loops.set(buffer, loop = sustainLoop(buffer.getChannelData(0), buffer.sampleRate))
+    const bass = typeof sound !== 'string' && 'voice' in sound && sound.voice === 'cello'
+    if (!loop) this.loops.set(buffer, loop = sustainLoop(buffer.getChannelData(0), buffer.sampleRate, bass ? .008 : undefined))
     return loop
   }
 
@@ -229,8 +231,8 @@ export class GardenAudio {
     return { source, buffer: source.buffer, envelope }
   }
 
-  private repeat(source: AudioBufferSourceNode, buffer: AudioBuffer) {
-    const loop = this.loop(buffer)
+  private repeat(source: AudioBufferSourceNode, buffer: AudioBuffer, sound: Sound) {
+    const loop = this.loop(buffer, sound)
     source.loop = true
     source.loopStart = loop.start / buffer.sampleRate
     // A hair early: at 44.1 kHz rounding could otherwise play one sample past the end.
@@ -242,7 +244,7 @@ export class GardenAudio {
     clearTimeout(this.preparing)
     if (!note) return
     this.preparing = setTimeout(() => {
-      this.loop(this.buffers!.get(note))
+      this.loop(this.buffers!.get(note), note)
       this.prepare(rest)
     })
   }
@@ -259,7 +261,7 @@ export class GardenAudio {
 
   private strike(note: Note, gain: number) {
     const { source, buffer, envelope } = this.source(note, this.mix!)
-    this.repeat(source, buffer)
+    this.repeat(source, buffer, note)
     const now = this.context!.currentTime
     envelope.gain.setValueAtTime(0, now).linearRampToValueAtTime(gain * this.buffers!.balance(note), now + .001)
     source.start(now)
@@ -339,7 +341,7 @@ export class GardenAudio {
     const start = at / 1000
     const end = start + (sustain === undefined ? buffer.duration : sustain / 1000)
     const shortened = sustain !== undefined && sustain < buffer.duration * 1000 - 1
-    if (sustain && sustain > buffer.duration * 1000) this.repeat(source, buffer)
+    if (sustain && sustain > buffer.duration * 1000) this.repeat(source, buffer, sound)
     envelope.gain.setValueAtTime(0, start)
       .linearRampToValueAtTime(gain, start + .001)
       .setValueAtTime(gain, end - (source.loop || shortened ? .075 : .008))

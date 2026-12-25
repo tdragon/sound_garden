@@ -975,3 +975,105 @@ i.rub { background: #b04a08; clip-path: polygon(50% 0, 62% 30%, 100% 20%, 75% 50
   #two:has(#meeting:not([hidden])) .ways { grid-area: 2 / 1 }
   #hidden-notes:has(#two:not([hidden])) .told { align-self: start }
 }
+
+/* The list of tunes, the boxes for chords and the picture of a take stand in the place of the piano. */
+#songs, #harmony, #staves {
+  position: absolute;
+  bottom: calc(3% + 74px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(97%, 620px);
+  padding: 14px 18px;
+  border-radius: 28px;
+}
+#harmony, #staves { display: block }
+#songs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+#songs button { display: block; padding: 8px 14px; font-size: 14px; line-height: 1.25; text-align: left; background: #e4efd7; border-radius: 16px }
+#songs b { display: block; font-size: 17px }
+#songs span { display: inline-block; margin-right: 8px; font-weight: 650 }
+#songs .done b::after { content: ' ✓'; color: #14663f }
+#boxes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px }
+#boxes button { flex-direction: column; gap: 0; min-width: 0; min-height: 46px; padding: 0; font-size: 18px; line-height: 1.1; background: #f3f6e6; border: 2px solid #a9bf9b; border-radius: 10px }
+#boxes button:disabled { color: #173f33 }
+#boxes small { font-size: 12px; line-height: 1.1; white-space: nowrap }
+#boxes [aria-pressed=true] { border-color: #5021b0; background: #e2d8fb }
+#boxes .fits { border-color: #14663f; background: #cfe9d3 }
+#boxes .misses { border: 2px dashed #b3205f; background: #fbe3ea }
+#boxes .here { box-shadow: 0 0 0 4px #ffcb44 }
+/* Two half bars stand close together. */
+#boxes[data-bar='2'] button:nth-child(odd) { margin-right: -3px }
+#steps-choice { display: flex; gap: 8px; margin-top: 10px }
+#steps-choice button { flex: 1; min-width: 0; min-height: 46px; padding: 0 8px; white-space: nowrap }
+#steps-choice button:not(.leaf) { background: #e4efd7 }
+#steps-choice [value='1'], #check { flex-grow: 1.5 }
+#steps-choice kbd { color: #173f33 }
+#check:disabled { background: #e5edd8; color: #516652; box-shadow: 0 4px #aec099 }
+
+/* Boxes are the notes of the tune, dark bars the notes of the player. The height is the pitch. */
+#staves { max-height: 46svh; overflow-y: auto }
+#staves p { margin: 0 0 6px; font-size: 14px }
+#staves :is(p, .ask, ol):empty { display: none }
+#staves ol { margin: 6px 0 0; padding-left: 24px; font-size: 14px; line-height: 1.3 }
+.stave { position: relative; height: 66px; margin-bottom: 5px; border-radius: 8px; background: #f3f6e6 }
+.stave > :is(b, i) { position: absolute; bottom: calc(18px + var(--height) * 40px); translate: 0 50% }
+.stave > b { height: 11px; border: 2px solid #14663f; border-radius: 4px; background: #cfe9d3 }
+.stave > .played { height: 5px; border-radius: 3px; background: #34495e }
+.stave > .gap { height: 11px }
+.stave i i { position: absolute; top: 50%; left: 0; width: 13px; height: 13px; translate: -20% -50% }
+.stave small { position: absolute; bottom: 0; font-size: 12px; line-height: 15px; white-space: nowrap }
+.stave em { position: absolute; bottom: 7px; left: 11px; font: 800 11px/1 Nunito, sans-serif; white-space: nowrap }
+[data-kind=right] { border-radius: 50%; background: #18764b }
+[data-kind=wrong] { background: #7a2ea0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 70%, 70% 70%, 70% 30%, 0 30%) }
+#staves .legend b { width: 18px; height: 10px; border: 2px solid #14663f; border-radius: 4px; background: #cfe9d3 }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px }
+.ask button { flex: 1; min-height: 44px; padding: 0 8px; background: #e4efd7; white-space: nowrap }
+.ask [aria-pressed=true] { color: white; background: #315d40 }
+@media (max-width: 790px) {
+  #songs, #harmony, #staves { bottom: 82px; width: calc(100% - 16px); max-width: 480px; padding: 10px; border-radius: 18px }
+  #songs { grid-template-columns: 1fr; gap: 6px }
+  #songs button { padding: 6px 12px; font-size: 13px }
+  #songs b { font-size: 16px }
+  #boxes { grid-template-columns: repeat(4, 1fr) }
+  #boxes button { min-height: 44px }
+  .on-tune.at-result .bubble { padding-block: 10px 13px }
+  .on-tune.at-result .actions { margin-top: 8px; gap: 6px }
+  .on-tune.at-result .actions button { min-height: 45px }
+  .on-tune.at-result .actions button:not(.leaf) { padding-inline: 9px }
+}
+@media (max-width: 790px) and (min-height: 501px) {
+  #staves { max-height: calc(100svh - 445px) }
+  /* Set up timing takes one more row of buttons. */
+  .on-tune:has(#set-timing:not([hidden])) #staves { max-height: calc(100svh - 485px) }
+  /* So does the title of the first phrase, with its question. */
+  .on-tune:has(#staves .ask button) #staves { max-height: calc(100svh - 510px) }
+  .stave { height: 54px; margin-bottom: 4px }
+  .stave > :is(b, i) { bottom: calc(17px + var(--height) * 30px) }
+  /* The bird in the corner stands beside the verdict, above the sentence. */
+  .on-tune.at-result #verdict { margin-bottom: 11px }
+  /* Below the bird in the corner. */
+  .on-tune:not(.at-result) .actions { margin-top: 18px }
+}
+@media (max-height: 500px) {
+  #songs, #harmony, #staves { top: 146px; bottom: auto; width: 97%; max-width: 818px; padding: 8px 14px }
+  #songs { grid-template-columns: repeat(3, 1fr) }
+  #boxes { grid-template-columns: repeat(12, 1fr) }
+  #boxes[data-bar='1'] { grid-template-columns: repeat(8, 1fr) }
+  .at-result :is(#harmony, #staves) { top: 220px }
+  .on-tune.at-result .actions { flex-wrap: wrap; justify-content: center; max-width: 430px }
+  .on-tune.at-result .actions button { padding-inline: 9px; font-size: 14px }
+  .on-tune:not(.at-result) #caption { font-size: 16px }
+  .on-tune.at-result #caption { font-size: 15px }
+  #staves { max-height: 162px }
+  #staves .staves { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px }
+  #staves .staves:not(:has(> :nth-child(2))) { grid-template-columns: 1fr }
+}
+@media (max-width: 770px) and (max-height: 500px) {
+  /* The sentence of a free try takes four lines beside its four buttons. */
+  .on-tune:not(.at-result) #piano { top: 166px }
+}
+@media (max-width: 790px) and (max-height: 500px) {
+  /* The longest results, on the first visit and at the end of a set, need the width and a lower picture. */
+  .on-tune.at-result .actions { max-width: 300px }
+  .on-tune.at-result :is(#harmony, #staves) { top: 234px }
+  #staves { max-height: 124px }
+}

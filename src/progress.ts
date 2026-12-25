@@ -6,6 +6,9 @@ import type { PitchProgress } from './lessons/pitch'
 import type { LeapProgress } from './lessons/intervals'
 import type { KeyProgress } from './lessons/notes'
 import type { BlendProgress } from './lessons/blend'
+import type { EarProgress } from './lessons/tunes'
+import type { SongbookProgress } from './lessons/songbook'
+import type { BandProgress, HarmonyProgress } from './lessons/band'
 import type { MixChoices } from './mixer'
 import type { Schedules } from './review'
 
@@ -25,6 +28,11 @@ export interface Saved {
   chords?: KeyProgress
   build?: KeyProgress
   changes?: KeyProgress
+  // Tune by ear, Songbook, Add the chords and Lead the band. `tune` is Follow the tune.
+  ear?: EarProgress
+  songbook?: SongbookProgress
+  harmony?: HarmonyProgress
+  band?: BandProgress
   reviews?: Schedules
   mix?: MixChoices
   vibration?: boolean

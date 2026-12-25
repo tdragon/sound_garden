@@ -1,10 +1,12 @@
 import type { Cue } from '../src/audio'
 import type { GardenAudio } from '../src/audio'
 import { Interruption } from '../src/interruption'
-import type { Graph, KeyAnswer, KeysView, Marks, Row } from '../src/garden'
+import type { Graph, KeyAnswer, KeysView, Marks, Row, TuneGraph } from '../src/garden'
 import type { KeyGarden, KeyHost, KeyLesson, KeyProgress } from '../src/lessons/notes'
 import type { Host, TapGarden, TapProgress } from '../src/lessons/taps'
+import type { KeyTake, TuneGarden, TuneHost } from '../src/lessons/tunes'
 import type { Reviews } from '../src/review'
+import type { TuneNote } from '../src/scoring'
 import type { Note } from '../src/sounds'
 
 // Runs a lesson's cues in time order on a simulated audio clock.
@@ -158,4 +160,101 @@ export function keysOpen<Saved extends KeyProgress>(
     return listen().map(note => note.pitch)
   }
   return { lesson, state, interruption, listen, confirm }
+}
+
+export interface Heard { at: number, sound: NonNullable<Cue['sound']>, gain?: number, sustain?: number }
+export const notesOf = (heard: readonly Heard[], voice?: Note['voice']) => heard.flatMap(({ sound, ...rest }) =>
+  typeof sound === 'object' && 'pitch' in sound && (!voice || sound.voice === voice) ? [{ ...rest, pitch: sound.pitch, voice: sound.voice }] : [])
+
+// Runs a lesson of the tune games on a simulated audio clock, without a page.
+export function tunesOpen<Saved, Lesson extends object>(
+  make: (garden: TuneGarden, host: TuneHost, interruption: Interruption, save: (saved: Saved) => void) => Lesson,
+  // Without timing it is null.
+  correction: number | null = 0, reviews?: Pick<Reviews, 'completed' | 'recalled'>,
+) {
+  let phrase: { cues: Cue[], start: number, take?: KeyTake } | undefined
+  const state = {
+    now: 1000, correction: correction ?? undefined, slow: false, phase: '', caption: '', captions: [] as string[], view: undefined as KeysView | undefined, verdict: '',
+    graph: undefined as TuneGraph | undefined, lit: [] as number[], here: [] as number[], saved: undefined as Saved | undefined,
+    result: { text: '', next: '', onward: undefined as string | undefined, count: '', timing: false },
+    places: [] as string[], completed: 0, recalled: [] as boolean[],
+  }
+  const say = (text: string) => {
+    state.caption = text
+    state.captions.push(text)
+  }
+  const garden: TuneGarden = {
+    showKeys(phase, message, view) {
+      Object.assign(state, { phase, view })
+      if (phase !== 'feedback') state.verdict = ''
+      say(message)
+    },
+    caption: say,
+    verdict(text) { state.verdict = text },
+    score(graph) { state.graph = graph },
+    light(pitch) { if (pitch) state.lit.push(pitch) },
+    here(at) { if (at !== undefined) state.here.push(at) },
+    boxes(boxes) { state.view = { ...state.view!, boxes } },
+    beat() {},
+    result(text, next, onward, { count = '', timing = false } = {}) {
+      state.phase = 'confirmed'
+      say(text)
+      state.result = { text, next, onward, count, timing }
+    },
+    get slow() { return state.slow },
+  }
+  const host: TuneHost = {
+    play(cues, take) {
+      phrase = { cues: cues.map(cue => ({ ...cue, at: cue.at + state.now })).sort((a, b) => a.at - b.at), start: state.now, take }
+      return state.now
+    },
+    stop() { phrase = undefined },
+    get now() { return state.now },
+    get correction() { return state.correction },
+    go(place) { state.places.push(place) },
+    completed(stage) {
+      state.completed++
+      reviews?.completed(stage)
+    },
+    recalled(stage, success) {
+      state.recalled.push(success)
+      return reviews ? reviews.recalled(stage, success) : false
+    },
+    prepare() {},
+  }
+  const interruption = new Interruption({ pause() { phrase = undefined } } as GardenAudio)
+  const lesson = make(garden, host, interruption, saved => { state.saved = structuredClone(saved) })
+  // Plays the open phrase, or its first `until` ms. Keys go down and up at raw times from its start.
+  function play(keys: readonly { pitch: number, at: number, until: number }[] = [], until = Infinity): Heard[] {
+    const current = phrase!
+    const heard: Heard[] = []
+    const events = keys.flatMap(({ pitch, at, until }) => [
+      { at: at + current.start, run: () => current.take!.press(pitch, at + current.start) },
+      { at: until + current.start, run: () => current.take!.release(pitch, until + current.start) },
+    ]).sort((a, b) => a.at - b.at)
+    const cues = [...current.cues]
+    const go = (to: number) => {
+      while (events.length && events[0]!.at <= to) {
+        const { at, run } = events.shift()!
+        state.now = at
+        run()
+      }
+    }
+    while (cues.length && phrase === current && cues[0]!.at <= current.start + until) {
+      const cue = cues.shift()!
+      go(cue.at)
+      state.now = cue.at
+      if (cue.plan) cues.unshift(...cue.plan(cue.at).map(planned => ({ ...planned, at: planned.at + cue.at })))
+      if (cue.sound) heard.push({ at: cue.at - current.start, sound: cue.sound, gain: cue.gain, sustain: cue.sustain })
+      cue.draw?.()
+    }
+    if (phrase === current && !current.cues.length) go(Infinity)
+    return heard
+  }
+  // Starts a take and plays these notes, given in beats from the first step.
+  function perform(notes: readonly TuneNote[], { interval = state.slow ? 1500 : 750, delay = 0, lead = 4 } = {}) {
+    ;(lesson as { take(): void }).take()
+    return play(notes.map(({ pitch, at, length }) => ({ pitch, at: (at + lead) * interval + delay, until: (at + length + lead) * interval + delay })))
+  }
+  return { lesson, state, interruption, play, perform }
 }

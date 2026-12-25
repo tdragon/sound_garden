@@ -41,6 +41,10 @@ Select **Listen** to hear a quiet chirp. On entry and after each unmute, **Liste
 | Major or minor | Hearing if a chord is major or minor | Right answers in this set, 5 of 6 needed |
 | Build the chord | Finding the notes of a chord by ear | Right answers in this set, 5 of 6 needed |
 | Chord changes | Hearing chords leave home and return | Right answers in this set, 5 of 6 needed |
+| Tune by ear | Playing a short phrase you heard | Right takes in this set, 2 of 3 needed |
+| Songbook | Learning whole tunes | Tunes learned, out of 5 |
+| Add the chords | Choosing chords that fit a tune | Tunes with chords, out of 5 |
+| Lead the band | Playing a tune with the band | Tunes played with the band, out of 5 |
 | Mix | Arranging the parts | Free play |
 | Play the keys | Playing any note you like | Free play |
 
@@ -58,9 +62,11 @@ In Blend or clash, tap **Blend** or **Clash** or press 1 or 2, then **Choose**. 
 
 In Scales and Major or minor, tap **Major** or **Minor** or press 1 or 2, then **Choose**. In Scales and Build the chord the keyboard starts at the marked first key, and the letters still play its 13 keys from left to right. Each key you press joins your answer. In Chord changes, tap **1 Home**, **4** or **5** or press 1, 4 or 5. **Take back** removes the last note or chord, **Clear** removes all of them and **Hear it** plays them. Only **Choose** sends the answer.
 
+In Tune by ear, Songbook and Lead the band the keyboard goes from C4 to D5. There O and L play its two highest keys, C sharp and D. **Play it now** starts a take, and **Done** ends it where no beat runs. In Add the chords, tap a box, then **1 Home**, **4** or **5**, or press 1, 4 or 5, and send the boxes with **Check**. **Replay** plays your performance in Lead the band and **Stop** ends it. **All tunes** goes back to the list.
+
 ## Answers and the count
 
-A result says **Right** or **Not quite** first, then what differed. In the fourteen counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash, Scales, Major or minor, Build the chord, Chord changes) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count.
+A result says **Right** or **Not quite** first, then what differed. In the fifteen counted levels (Find the bird, Keep the beat, Echo the rhythm, Higher or lower, Order the notes, Follow the tune, Named notes, Intervals, Blend or clash, Settle the clash, Scales, Major or minor, Build the chord, Chord changes, Tune by ear) it also says how many answers are right in this set, how many are still needed and how many rounds are left. If too few rounds are left, it says that a new set starts after them. Named notes counts notes instead of rounds. The map shows the same count. **Again**, **Slower**, **Play with me**, **Try again**, the easier retries and the first pattern of Echo the rhythm are practice and do not count. Songbook, Add the chords and Lead the band count tunes instead, and there Again is free.
 
 Find the bird has three steps. Step 1 is a flute against a trumpet or a violin, step 2 a violin against a trumpet, and step 3 a flute against a clarinet. Either bird can be right. The result names both instruments. After a miss, the easier retry plays the instrument of the missed call against a maraca. Two counted right answers in a row move up one step. A counted miss makes the next new round one step easier. The step follows from the saved answers, so it survives a reload.
 
@@ -116,6 +122,20 @@ In these four games one instrument plays every note of a round, equally long and
 
 The three chord games each need 5 right answers in a set of 6 rounds. Two counted right answers in a row move up one step, and a counted miss moves the next new round one step down.
 
+## Tunes
+
+In these four games the melody is on the keys from C4 to D5. Hear it, try the keys as long as you like, then press **Play it now**. A take has four count-in steps at 80 beats per minute, and the beetle keeps stepping. Only the starting key is marked. The result names the first difference, and a picture shows the notes of the tune as boxes with your notes over them: On time, Wrong note, Early, Late, Missed and Extra. Slower, Play with me and the easier retry are practice.
+
+**Tune by ear:** play a phrase of two bars after you heard it once. Every note must be right and in time, and the last one ends in time. You need 2 right takes in a set of 3 rounds. The first visit has two practice rounds with a phrase you may know. The easier retry goes two notes at a time, then one bar, then both.
+
+**Songbook:** learn five tunes: Twinkle, Twinkle, Little Star, Mary Had a Little Lamb, Au clair de la lune, Ode to Joy and Frère Jacques. Learn each phrase with one right take without help, then play the whole tune with at least 9 of 10 notes right and at most 1 extra note for each 10. The easier retry has the first half of a phrase, or the phrase with the first slip.
+
+**Add the chords:** pick a tune you learned and choose the chord on step 1, 4 or 5 for each box, while the tune plays with your choices. A repeated phrase takes the same chords, only the last box has its own. Every box must fit. The easier retry fills all boxes but four.
+
+**Lead the band:** play the melody of any of the five tunes with the beetle, the woodpecker and the cello. The cello follows your chords from Add the chords, or the tune's own ones. **Replay** plays your performance until you leave the game. A tune needs one right take without help, by the rule of the Songbook. The easier retry has one phrase.
+
+Without **Timing** only the order and the pitch of the notes are judged. In a short phrase you then play at your own speed and press **Done**. Such a take counts, and the map says “notes only” until a right take with timing.
+
 ## Pulse and rhythm
 
 A large sign says **Listen**, counts **4, 3, 2, 1** and then says **Your turn**. While the guide plays it says **The guide plays**. It never shows where the knocks or rests are.
@@ -140,7 +160,7 @@ Answers, used examples, level results, the opening activities played, review dat
 
 Each level sets reviews for days 1, 3 and 7 after its first completed lesson. For Find the bird that is the opening bird pair, for the other levels the first round in that level that is not a miss. Guided rounds count, and so do rounds without calibrated timing if you tapped. The opening walk and echo set no dates.
 
-A visit offers one round, the oldest one due, and a level never repeats a round on the same day. After it the Review card leaves the map until the next visit. Only the first answer counts. After a miss or **Play with me** the round returns the next day with a new example, and the later ones stay. An answer without calibrated timing finishes the round, because it cannot be judged. Reviews never count toward a level's result.
+A visit offers one round, the oldest one due, and a level never repeats a round on the same day. After it the Review card leaves the map until the next visit. Only the first answer counts. After a miss or **Play with me** the round returns the next day with a new example, and the later ones stay. An answer without calibrated timing finishes the round, because it cannot be judged. Tune by ear is judged on its notes then, so only a right take finishes its review. Reviews never count toward a level's result.
 
 **Again**, **Slower** and **Footsteps** before a review answer also bring the round back the next day, even when the answer is right. If you clear the site's data while the garden is open, it keeps its progress in memory and saves nothing more until you reload the page, which then opens as a first visit.
 
@@ -165,6 +185,8 @@ npm test -- tests/blend.test.ts
 npm run e2e -- tests/e2e/blend.spec.ts
 npm test -- tests/scales.test.ts tests/chords.test.ts
 npm run e2e -- tests/e2e/chords.spec.ts
+npm test -- tests/tunes.test.ts tests/songbook.test.ts tests/band.test.ts
+npm run e2e -- tests/e2e/tunes.spec.ts
 npm run e2e -- tests/e2e/try-again.spec.ts
 npm run e2e -- tests/e2e/opening.spec.ts
 npm run e2e -- tests/e2e/concert.spec.ts
@@ -181,4 +203,4 @@ node --test tests/startup.test.mjs
 
 [The playtest guide](docs/playtest-guide.md) covers setup, prompts and the interruption and variable-delay rounds for six beginners. Write in [the observation sheet](docs/playtest-observations.md) and [the results template](docs/playtest-results.md). Both are blank, because no playtest has been run. The delay simulation is a console script in the guide, not a control in the game.
 
-See [the game design](docs/sound-garden.md) for the release plan. [Sound sources](public/audio/SOURCES.md) lists the source, licence and edits of every sound file.
+See [the game design](docs/sound-garden.md) for the release plan. [Sound sources](public/audio/SOURCES.md) lists the source, licence and edits of every sound file. [Tune sources](docs/tune-sources.md) lists the origin of the five tunes.

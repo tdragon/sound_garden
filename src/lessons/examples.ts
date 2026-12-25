@@ -1,6 +1,7 @@
 import type { Pair, Position } from '../controls'
 import type { Exercise, PitchStage, ReviewDay } from '../review'
 import { staffPitches } from '../keyboard'
+import type { TuneNote } from '../scoring'
 import { noteOf, pitches, players, singers, type Pitch, type Player, type Singer, type Voice } from '../sounds'
 import type { Trial } from './assessment'
 
@@ -266,6 +267,49 @@ export function easierPitch(stage: PitchStage, { id, asked }: PitchExample, used
     rounds[rounds.findIndex(names => names.includes(nameOf(id))) - 1] ?? octaves[stage]
   return { ...draw(names.filter(name => !asked || name.endsWith(asked)), used, random), easier: true }
 }
+
+// The phrases of Tune by ear: steps of a major scale, then how many beats each one lasts. All fill
+// two bars and end with a held note.
+const shapes: Record<string, readonly [readonly number[], readonly number[]]> = {
+  climb: [[1, 2, 3, 4, 5, 3, 1], [1, 1, 1, 1, 1, 1, 2]],
+  arch: [[1, 3, 5, 5, 4, 2, 1], [1, 1, 1, 1, 1, 1, 2]],
+  wave: [[1, 2, 3, 1, 3, 4, 5], [1, 1, 1, 1, 1, 1, 2]],
+  skip: [[1, 1, 3, 5, 3, 1], [1, 1, 2, 1, 1, 2]],
+  peak: [[1, 5, 6, 5, 3, 2], [1, 1, 2, 1, 1, 2]],
+  calm: [[1, 2, 3, 2, 1], [1, 1, 1, 1, 4]],
+  reach: [[1, 3, 4, 6, 5], [1, 1, 1, 1, 4]],
+  home: [[1, 4, 3, 2, 2, 3, 1], [1, 1, 1, 1, 1, 1, 2]],
+  // The opening of the tune of the first visit, and the same opening with other endings.
+  known: [[1, 1, 5, 5, 6, 6, 5], [1, 1, 1, 1, 1, 1, 2]],
+  down: [[1, 1, 5, 5, 4, 2, 1], [1, 1, 1, 1, 1, 1, 2]],
+  back: [[1, 1, 5, 5, 6, 5, 3], [1, 1, 1, 1, 1, 1, 2]],
+  open: [[1, 1, 5, 5, 3, 4, 2], [1, 1, 1, 1, 1, 1, 2]],
+}
+const phraseIds = (names: readonly string[], homes: readonly number[]) => names.flatMap(name => homes.map(home => `${name}-${home}`))
+const endings = ['down', 'back', 'open']
+// The highest step, 6, is 9 keys above the first one, so all stay within C4 to D5.
+export const phraseRounds = phraseIds(Object.keys(shapes).filter(name => name !== 'known' && !endings.includes(name)), [60, 62, 64, 65])
+
+export interface PhraseExample {
+  id: string
+  voice: Player
+  // The first note of the scale.
+  home: number
+  notes: readonly TuneNote[]
+}
+export function readPhrase(id: string, voice: Player): PhraseExample {
+  const [name, first] = nameOf(id).split('-') as [string, string]
+  const [steps, beats] = shapes[name]!
+  const home = Number(first)
+  return { id, voice, home, notes: steps.map((step, i) =>
+    ({ pitch: home + scales.major[step - 1]!, at: beats.slice(0, i).reduce((sum, length) => sum + length, 0), length: beats[i]! })) }
+}
+const drawPhrase = (names: readonly string[], used: readonly string[], random: () => number) =>
+  readPhrase(unheard(names, used, random, (name, last) => name.split('-')[1] !== last?.split('-')[1]).id, players[used.length % players.length]!)
+export const firstPhrase = (used: readonly string[]) => drawPhrase(['known-60'], used, () => 0)
+export const freshPhrase = (used: readonly string[], random = Math.random) => drawPhrase(phraseRounds, used, random)
+export const reviewPhrase = (day: ReviewDay, used: readonly string[], random = Math.random) =>
+  drawPhrase(day === 1 ? ['known-60'] : day === 3 ? ['known-65'] : phraseIds(endings, [60, 62, 64, 65]), used, random)
 
 export interface KeyExample {
   // Names everything that makes the round new: game, instrument and notes in order.

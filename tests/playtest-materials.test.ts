@@ -31,11 +31,12 @@ const setups = [
   ['P6', 'keyboard / Bluetooth', 'touch / speakers'],
 ]
 const ids = setups.map(([id]) => id)
+const tuneGames = ['Tune by ear', 'Songbook', 'Add the chords', 'Lead the band'] as const
 const experiments = ['Slide two tones', 'Hidden notes'] as const
 
 it.each(['README.md', 'docs/sound-garden.md'])('%s describes the activities, the instruction, the count and the bird steps', path => {
   const text = read(path)
-  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, ...blendStages, ...experiments, ...chordStages, 'Mix', 'Play the keys'] as const) {
+  for (const to of ['Birds', 'Walk', 'Woodpecker', 'Concert', 'Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, ...blendStages, ...experiments, ...chordStages, ...tuneGames, 'Mix', 'Play the keys'] as const) {
     expect(text).toContain(instruction(to).title)
   }
   expect(text).toMatch(/what you will hear, what to do, the control and why/i)
@@ -131,21 +132,21 @@ describe('the piano in the documents', () => {
     }
   })
 
-  it('the design lists 22 activities, the keys and only stage 10 for later', () => {
+  it('the design lists 26 activities, the keys and no stage for later', () => {
     const map = part(design, '## Map, instructions and answers')
-    expect(map).toContain('lists 22 activities')
+    expect(map).toContain('lists 26 activities')
     for (const name of [...keyStages, 'Play the keys']) expect(map).toContain(`**${name}**`)
     const controls = part(design, '## Controls and listening comfort')
     for (const text of ['A W S E D F T G Y H U J K', 'Space to hold and release', 'Shift+S is Slower']) expect(controls).toContain(text)
     const release = part(design, '## First release')
-    expect(release).toContain('Ship stages 1–9')
-    expect(release).toContain('Keep only stage 10 for later')
-    expect(read(design)).not.toMatch(/eleven activities|fourteen activities|18 activities|stages 5–8|stages 7 and 8 for later|stages 8 and 9 for later/)
+    expect(release).toContain('Ship stages 1–10')
+    expect(release).toContain('No stage is left for later.')
+    expect(read(design)).not.toMatch(/eleven activities|fourteen activities|18 activities|stages 5–8|stages 7 and 8 for later|stages 8 and 9 for later|22 activities|only stage 10 for later/)
   })
 
   it('the README has the cards, goals, controls and checks', () => {
     const rows = table(part('README.md', '## Controls'), 'Activity')
-    expect(rows).toHaveLength(23)
+    expect(rows).toHaveLength(27)
     expect(rows.find(([name]) => name === 'Named notes')![2]).toContain('8 of 10')
     expect(rows.find(([name]) => name === 'Intervals')![2]).toBe('Part 1: 5 of 6 needed. Part 2: 7 of 8 needed')
     expect(rows.find(([name]) => name === 'Play the keys')![2]).toBe('Free play')
@@ -195,12 +196,12 @@ describe('Blend, clash and rest in the documents', () => {
   it('the README has the cards, goals, controls and checks', () => {
     const rows = table(part('README.md', '## Controls'), 'Activity')
     const names = rows.map(([name]) => name)
-    expect(names.slice(names.indexOf('Intervals'), names.indexOf('Mix') + 1)).toEqual(['Intervals', 'Blend or clash', 'Slide two tones', 'Hidden notes', 'Settle the clash', ...chordStages, 'Mix'])
+    expect(names.slice(names.indexOf('Intervals'), names.indexOf('Mix') + 1)).toEqual(['Intervals', 'Blend or clash', 'Slide two tones', 'Hidden notes', 'Settle the clash', ...chordStages, ...tuneGames, 'Mix'])
     for (const name of blendStages) expect(rows.find(row => row[0] === name)![2]).toContain('5 of 6')
     for (const name of experiments) expect(rows.find(row => row[0] === name)![2]).toBe('Experiment, no score')
     const controls = part('README.md', '## Controls')
     for (const text of ['**Blend** or **Clash** or press 1 or 2', '**−** or **+**', 'arrow keys']) expect(controls).toContain(text)
-    expect(part('README.md', '## Answers and the count')).toContain('In the fourteen counted levels (')
+    expect(part('README.md', '## Answers and the count')).toContain('In the fifteen counted levels (')
     const games = part('README.md', '## Blend, clash and rest')
     for (const name of [...blendStages, ...experiments]) expect(games).toContain(`**${name}:**`)
     expect(games.match(/You need 5 right answers in a set of 6 rounds\./g)).toHaveLength(2)
@@ -257,8 +258,8 @@ describe('scales and chords in the documents', () => {
     const controls = part('README.md', '## Controls')
     for (const text of ['**Major** or **Minor** or press 1 or 2', '**1 Home**', '**Take back**', '**Clear**', '**Hear it**', 'starts at the marked first key']) expect(controls).toContain(text)
     const levels = part('README.md', '## Answers and the count').match(/counted levels \(([^)]+)\)/)![1]!.split(', ')
-    expect(levels).toHaveLength(14)
-    expect(levels.slice(-4)).toEqual([...chordStages])
+    expect(levels).toHaveLength(15)
+    expect(levels.slice(-5)).toEqual([...chordStages, 'Tune by ear'])
     const games = part('README.md', '## Scales and chords')
     for (const name of chordStages) expect(games).toContain(`**${name}:**`)
     for (const text of ['3 right answers in a set of 4 rounds', '5 right answers in a set of 6 rounds', '**Change the middle note**']) expect(games).toContain(text)
@@ -271,6 +272,57 @@ describe('scales and chords in the documents', () => {
     for (const text of ['In Scales', 'In Major or minor', 'In Build the chord', 'In Chord changes', '3 right answers in a set of 4 rounds', 'are a warm-up',
       'Major or minor, Build the chord and Chord changes each need 5 right answers in a set of 6 rounds', 'each comes back for a review after 1, 3 and 7 days',
       'Take back', 'Clear', 'Hear it', 'Change the middle note', '<dt>1 / 2 in Scales and Major or minor</dt>', '<dt>1 / 4 / 5 in Chord changes</dt>']) {
+      expect(help).toContain(text)
+    }
+  })
+})
+
+describe('the tune games in the documents', () => {
+  const design = 'docs/sound-garden.md'
+  const games = {
+    'Tune by ear': ['Two notes at a time, then the first bar, then both bars.', '2 right takes in a set of 3 rounds.'],
+    'Songbook': ['The first half of the phrase, then the whole phrase. After a whole tune, the phrase with the first slip.', 'All 5 tunes learned.'],
+    'Add the chords': ['All boxes but four are filled.', 'Chords that fit every box of all 5 tunes, without help.'],
+    'Lead the band': ['One phrase of the tune with the band', 'One right take of each of the 5 tunes without help'],
+  }
+
+  it.each(Object.entries(games))('stage 10 gives %s its mini-game, feedback, easier retry and goal', (name, [retry, goal]) => {
+    expect(part(design, '### Stage 10. A familiar phrase by ear')).toContain(`#### ${name}\n`)
+    const game = part(design, `#### ${name}`)
+    for (const text of ['**Mini-game:**', '**Feedback:**', `**Easier retry:** ${retry}`, `**Mastery:** ${goal}`]) expect(game).toContain(text)
+    expect(game.includes('**Review:**')).toBe(name === 'Tune by ear')
+  })
+
+  it('the design has the reviews, the rules without timing, the map, the controls and the release', () => {
+    expect(part(design, '#### Tune by ear')).toContain('**Review:** Day 1, the opening of “Twinkle”. Day 3, the same opening from F. Day 7, a phrase with a new ending.')
+    expect(part(design, '### Stage 10. A familiar phrase by ear')).toMatch(/\*\*Without calibration\*\* only the order and the pitch.*“notes only”/)
+    const map = part(design, '## Map, instructions and answers')
+    const controls = part(design, '## Controls and listening comfort')
+    for (const name of tuneGames) {
+      expect(map).toContain(`**${name}**`)
+      expect(controls).toContain(name)
+    }
+    for (const text of ['Play it now', 'Done', 'O and L for C♯5 and D5', 'then 1, 4 or 5', 'Replay or Stop']) expect(controls).toContain(text)
+    expect(part(design, '## First release')).toContain('stage 10 with Tune by ear, Songbook, Add the chords and Lead the band')
+  })
+
+  it('the README has the cards, goals, controls and checks', () => {
+    const rows = table(part('README.md', '## Controls'), 'Activity')
+    expect(tuneGames.map(name => rows.find(row => row[0] === name)![2])).toEqual([
+      'Right takes in this set, 2 of 3 needed', 'Tunes learned, out of 5', 'Tunes with chords, out of 5', 'Tunes played with the band, out of 5'])
+    const controls = part('README.md', '## Controls')
+    for (const text of ['O and L play its two highest keys', '**Play it now**', '**Done**', '**Check**', '**Replay**', '**All tunes**']) expect(controls).toContain(text)
+    const tunes = part('README.md', '## Tunes')
+    for (const name of tuneGames) expect(tunes).toContain(`**${name}:**`)
+    for (const text of ['2 right takes in a set of 3 rounds', 'at least 9 of 10 notes right', 'Every box must fit', 'one right take without help', '“notes only”']) expect(tunes).toContain(text)
+    const checks = part('README.md', '## Focused checks')
+    for (const file of ['tests/tunes.test.ts', 'tests/songbook.test.ts', 'tests/band.test.ts', 'npm run e2e -- tests/e2e/tunes.spec.ts']) expect(checks).toContain(file)
+  })
+
+  it('the garden guide covers the four games, their goals and their keys', () => {
+    const help = read('index.html').split('<dialog aria-labelledby="help-title">')[1]!
+    for (const text of ['In Tune by ear', 'In Songbook', 'In Add the chords', 'In Lead the band', '2 right takes in a set of 3 rounds', 'at least 9 of 10 notes', 'Every box has to fit',
+      'is all 5 tunes', 'notes only', '<dt>O / L in Tune by ear, Songbook and Lead the band</dt>', '<dt>1 / 4 / 5 in Add the chords</dt>', 'Play it now, Done, Check, Replay, All tunes']) {
       expect(help).toContain(text)
     }
   })

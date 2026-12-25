@@ -42,6 +42,8 @@ The game then changes pitch, length and loudness while it runs (`src/sounds.ts`)
 | `trumpet-f5.wav` | Brass/Trumpet/sus/Sum_SHTrumpet_sus_F4_v3_rr1.wav | CC0 1.0 | Note edits. Starts at 10 ms, tuned by +2.0 cents |
 | `trumpet-a5.wav` | Brass/Trumpet/sus/Sum_SHTrumpet_sus_A4_v3_rr1.wav | CC0 1.0 | Note edits. Starts at 23 ms, tuned by -6.5 cents |
 | `trumpet-c6.wav` | Brass/Trumpet/sus/Sum_SHTrumpet_sus_C5_v3_rr1.wav | CC0 1.0 | Note edits. Starts at 46 ms, tuned by +0.6 cents |
+| `cello-d3.wav` | Strings/Cello Section/susvib/susvib_D2_v3_1.wav | CC0 1.0 | Note edits. Starts at 10 ms, tuned by -0.2 cents |
+| `cello-f3.wav` | Strings/Cello Section/susvib/susvib_F2_v3_1.wav | CC0 1.0 | Note edits. Starts at 0 ms, tuned by -1.6 cents |
 | `cello-a3.wav` | Strings/Cello Section/susvib/susvib_A2_v3_1.wav | CC0 1.0 | Note edits. Starts at 26 ms, tuned by +1.9 cents |
 | `maraca.wav` | VSCO 1 Percussion/varWood/maraca5.wav | CC0 1.0 | Hit edits. Starts at 44 ms, 252.5 ms long, peak 0.8 |
 | `knock.wav` | VSCO 1 Percussion/varWood/wood_click_ff_2.wav | CC0 1.0 | Hit edits. Starts at 19 ms, 205.3 ms long, peak 0.65 |

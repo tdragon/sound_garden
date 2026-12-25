@@ -6,7 +6,10 @@ export const blendStages = ['Blend or clash', 'Settle the clash'] as const
 export type BlendStage = typeof blendStages[number]
 export const chordStages = ['Scales', 'Major or minor', 'Build the chord', 'Chord changes'] as const
 export type ChordStage = typeof chordStages[number]
-export type Stage = 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | BlendStage | ChordStage
+// The other three tune games have no reviews.
+export const tuneStages = ['Tune by ear'] as const
+export type TuneStage = typeof tuneStages[number]
+export type Stage = 'Stage 1' | 'Stage 2' | 'Stage 3' | PitchStage | KeyStage | BlendStage | ChordStage | TuneStage
 export const reviewDays = [1, 3, 7] as const
 export type ReviewDay = typeof reviewDays[number]
 
@@ -43,7 +46,7 @@ export function dateAfter(date: Date, days = 0) {
   return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
 }
 
-const stages: readonly Stage[] = ['Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, ...blendStages, ...chordStages]
+const stages: readonly Stage[] = ['Stage 1', 'Stage 2', 'Stage 3', ...pitchStages, ...keyStages, ...blendStages, ...chordStages, ...tuneStages]
 // The last pulse review walks at two speeds, the last one of Intervals copies two leaps.
 const exercises = (stage: Stage, day: ReviewDay) => (stage === 'Stage 2' || stage === 'Intervals') && day === 7 ? 2 : 1
 
