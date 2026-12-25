@@ -125,6 +125,12 @@ describe('playtest materials', () => {
     const [available, unavailable] = section(guide, '### Separate practice round')
       .split('\nWhen timing is available:\n')[1]!.split('\nWhen timing is unavailable:\n') as [string, string]
     expect(available).toContain('Expect “Garden paused”')
+    // An old failed check can hide behind “Check timing again for this setup.”, so the pause may never come.
+    const noPause = available.slice(available.indexOf('\n1. '), available.indexOf('\n2. '))
+    expect(noPause).toContain('If no “Garden paused” appears and the round ends with “Not scored”, timing was unavailable.')
+    expect(noPause).toContain('Do not repeat the round.')
+    expect(noPause).toContain('steps 2 and 3 of the list for unavailable timing')
+    expect(unavailable).toMatch(/\n2\. Open \*\*Timing\*\* again\..*\n3\. .*“none, timing unavailable”/)
     expect(unavailable).toContain('Expect no pause')
     expect(unavailable).toContain('without a pass or a miss')
     expect(unavailable).toContain('“none, timing unavailable”')

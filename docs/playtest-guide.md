@@ -108,6 +108,7 @@ Do this after both fairness answers, so the disturbances do not change them. Kee
 When timing is available:
 
 1. Press **Next rhythm**, or **Two steps at a time** after a miss. Expect “Garden paused” within a few seconds.
+   - If no “Garden paused” appears and the round ends with “Not scored”, timing was unavailable. Do not repeat the round. Skip the steps below and go on with steps 2 and 3 of the list for unavailable timing.
 2. Press **Resume**. **Timing** opens and asks for a new check. Press **Back to garden**.
 3. Expect a count-in and a fresh start. Let the round finish. The result must say “Not scored” and must not call it right or wrong.
 
