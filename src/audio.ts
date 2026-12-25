@@ -49,7 +49,7 @@ export class GardenAudio {
   private context?: AudioContext
   private mix?: WaveShaperNode
   private master?: GainNode
-  private buffers?: Map<Sound, AudioBuffer>
+  private buffers?: Awaited<ReturnType<typeof loadSounds>>
   private sources = new Map<AudioBufferSourceNode, GainNode>()
   private timer?: number
   private frame?: number

@@ -1,13 +1,57 @@
 export const names = ['preview', 'whistle', 'buzz', 'rattle', 'flute', 'step', 'knock', 'click'] as const
-export type Sound = typeof names[number]
 export type Voice = 'whistle' | 'buzz' | 'rattle' | 'flute'
+type Sample = typeof names[number]
+export type Sound = Sample | { voice: Voice, take: number }
+
+export function callLength(take = 0) { return 600 - 25 * (take % 5) }
+
+// Edit the same way on both sides of a comparison. The take changes the
+// recording's pitch and length, never the playback rate of the audio clock.
+export function birdSamples(source: Float32Array, rate: number, take: number) {
+  const ratio = .7 + .3 * ((take * .618034) % 1)
+  const length = Math.round(rate * callLength(take) / 1000)
+  const data = new Float32Array(length)
+  const read = (index: number) => {
+    const low = Math.floor(index)
+    const fraction = index - low
+    return (source[low] ?? 0) * (1 - fraction) + (source[low + 1] ?? 0) * fraction
+  }
+  let energy = 0
+  for (let i = 0; i < length; i++) {
+    const sample = read(i * ratio) * Math.min(1, i / (.005 * rate), (length - i - 1) / (.04 * rate))
+    data[i] = sample
+    energy += sample * sample
+  }
+  const gain = .14 / Math.sqrt(energy / length)
+  for (let i = 0; i < length; i++) data[i] = data[i]! * gain
+  return data
+}
 
 export async function loadSounds(context: AudioContext) {
-  const buffers = new Map<Sound, AudioBuffer>()
+  const buffers = new Map<Sample, AudioBuffer>()
   await Promise.all(names.map(async name => {
     const response = await fetch(`${import.meta.env.BASE_URL}audio/${name}.wav`)
     if (!response.ok) throw new Error(`Missing sound: ${name}`)
     buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()))
   }))
-  return buffers
+  const edited = new Map<Voice, AudioBuffer>()
+  let current: number | undefined
+  return {
+    get(sound: Sound) {
+      if (typeof sound === 'string') return buffers.get(sound)!
+      const { voice, take } = sound
+      if (current !== take) {
+        edited.clear()
+        current = take
+      }
+      const cached = edited.get(voice)
+      if (cached) return cached
+      const source = buffers.get(voice)!
+      const data = birdSamples(source.getChannelData(0), source.sampleRate, take)
+      const buffer = context.createBuffer(1, data.length, source.sampleRate)
+      buffer.copyToChannel(data, 0)
+      edited.set(voice, buffer)
+      return buffer
+    },
+  }
 }

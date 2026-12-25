@@ -323,3 +323,14 @@ dialog button { margin: 24px auto 6px }
   #timing:not([hidden]) + #keys span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
   #timing:not([hidden]) + #keys { min-width: 44px }
 }
+.nest svg { overflow: visible }
+.hatchling { display: none }
+.revealed .hatchling { display: block }
+.revealed.buzzy .hatchling { filter: hue-rotate(135deg) }
+#windows { margin-top: 10px }
+@media (max-width: 790px) {
+  .bubble:has(#windows:not([hidden])) { padding-block: 9px 13px }
+  .bubble:has(#windows:not([hidden])) .actions { margin-top: 6px }
+  .bubble:has(#windows:not([hidden])) #caption { font-size: 18px }
+  .bubble:has(#windows:not([hidden])) button { min-height: 44px }
+}

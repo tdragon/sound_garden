@@ -5,7 +5,7 @@ import { mountGarden, type GardenAction } from './garden'
 import { Interruption } from './interruption'
 import { Take, type WalkRecord } from './scoring'
 import { audioTime, captureEnd, type Input } from './timing'
-import type { Voice } from './sounds'
+import { BirdLesson } from './lessons/birds'
 
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const status = document.querySelector('#timing-status')!
@@ -22,7 +22,9 @@ let needsCount = false
 let counting: { remaining: number, last?: number, next: number } | undefined
 let routeChanged = false
 let returnToBird = false
-let target: Voice = 'whistle'
+const birds = new BirdLesson(garden, playBirds, interruption, progress => {
+  document.dispatchEvent(new CustomEvent('garden-birds', { detail: progress }))
+})
 let pulseFrame: number | undefined
 let pulseStart = 0
 let capture: { record: (time: number) => void, kind: 'calibration' | 'walk' } | undefined
@@ -79,8 +81,8 @@ function leaveSetup() {
   if (returnToBird) {
     returnToBird = false
     interruption.resume()
-  } else if (garden.phase === 'visitor' || garden.phase === 'replies') {
-    bird()
+  } else if (garden.phase === 'visitor' || garden.phase === 'feedback') {
+    birds.again()
   } else if (garden.phase === 'question') {
     startPulse()
   }
@@ -234,6 +236,7 @@ function startPulse(start?: number) {
   const beatIndex = () => Math.floor((audio.reading().audio - pulseStart) / interval)
   let lastBeat = start === undefined ? beatIndex() : -1
   function draw() {
+    if (garden.phase === 'confirmed') return stopPulse()
     const current = beatIndex()
     if (current > lastBeat) {
       lastBeat = current
@@ -244,29 +247,18 @@ function startPulse(start?: number) {
   draw()
 }
 
-function startBird(voice: Voice, count = false) {
-  target = voice
-  interruption.phrase(restartBird)
-  bird(count)
-}
-
-function restartBird(fresh: boolean) {
-  if (fresh) {
-    garden.showPair(Math.random() < .5 ? ['whistle', 'buzz'] : ['buzz', 'whistle'])
-    startBird(target === 'whistle' ? 'buzz' : 'whistle', true)
-  } else bird(true)
-}
-
-function bird(count = false, progress?: typeof counting) {
-  stopPulse()
-  const [left, right] = garden.beginCalls()
+function playBirds(cues: Cue[], count = false, preserveCount = false) {
+  const progress = preserveCount ? counting : undefined
+  const asking = garden.phase === 'visitor'
+  // An audition keeps the beat of its waiting question.
+  if (garden.phase !== 'question') stopPulse()
   const interval = garden.slow ? 2 * beat : beat
   const now = audio.reading().audio
   const adjusted = progress?.last === undefined ? undefined : progress.last + interval
   const start = adjusted !== undefined && adjusted > now ? adjusted : progress?.next ?? now + 50
   const remaining = progress?.remaining ?? (count ? 4 : 0)
   const at = remaining * beat
-  counting = count ? { remaining, next: start, last: progress?.last } : undefined
+  counting = count || progress ? { remaining, next: start, last: progress?.last } : undefined
   const lead = steps(remaining, true)
   lead.forEach((cue, i) => {
     cue.draw = () => {
@@ -277,16 +269,11 @@ function bird(count = false, progress?: typeof counting) {
   })
   audio.play([
     ...lead,
-    { at, sound: target, sustain: 600, draw() {
+    { at, draw() {
       counting = undefined
-      interruption.heardTarget()
-      startPulse(start + remaining * interval)
+      if (asking) startPulse(start + remaining * interval)
     } },
-    { at: at + 2 * beat, sound: target, sustain: 600 },
-    { at: at + 3 * beat, draw: garden.replies },
-    { at: at + 4 * beat, sound: left, sustain: 600 },
-    { at: at + 6 * beat, sound: right, sustain: 600 },
-    { at: at + 7 * beat, draw: garden.ask },
+    ...cues.map(cue => ({ ...cue, at: at + cue.at })),
   ], garden.slow, start)
 }
 
@@ -350,27 +337,15 @@ function handle(action: GardenAction) {
       tap(action.time, action.input)
       break
     case 'wake':
-      startBird('whistle', needsCount)
+      birds.wake(needsCount)
       needsCount = false
       break
-    case 'next':
-      startBird(target === 'whistle' ? 'buzz' : 'whistle')
-      break
-    case 'assist': bird(true); break
-    case 'again':
-      if (garden.phase === 'confirmed') audio.play([{ at: 0, sound: target, sustain: 600 }], garden.slow)
-      else bird()
-      break
-    case 'slow': bird(!!counting, counting); break
-    case 'audition':
-      counting = undefined
-      audio.play([{ at: 0, sound: action.voice, sustain: action.voice === 'rattle' ? undefined : 600 }], garden.slow)
-      break
-    case 'choose':
-      stopPulse()
-      interruption.complete()
-      audio.cancel()
-      break
+    case 'next': birds.next(); break
+    case 'assist': birds.assist(); break
+    case 'again': birds.again(); break
+    case 'slow': birds.again(true); break
+    case 'audition': birds.audition(action.voice); break
+    case 'choose': birds.choose(action.position, action.window); break
   }
   document.dispatchEvent(new CustomEvent('garden-action', { detail: action }))
 }

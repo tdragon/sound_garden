@@ -462,7 +462,7 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
   const before = await appearance()
   expect(before[0]?.bounds.x).toBeLessThan(before[1]?.bounds.x)
   expect(before.map(n => n.animation)).toEqual([0, 0])
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < 2; round++) {
     // Compare the actual visitor buffer with the two automatic replies.
     const matches = await page.evaluate(() => {
       const [visitor, repeat, left, right] = window.startedBuffers.slice(-4)
@@ -477,10 +477,15 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
       expect(await appearance()).toEqual(before)
     }
     expect((await events(page)).filter(e => e.type === 'choose')).toHaveLength(round)
+    if (round === 0) {
+      await page.keyboard.press('1')
+      await page.keyboard.press('Tab')
+    }
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    if (round < 2) {
-      if (round === 1) await page.evaluate(() => { Math.random = () => .75 })
+    await page.clock.runFor(900)
+    if (round === 0) {
+      await page.evaluate(() => { Math.random = () => .75 })
       await button(page, 'Next pair').click()
       await page.clock.fastForward(5400)
       await expect(nests.first()).toBeEnabled()
@@ -488,9 +493,9 @@ test('shuffled positional shortcuts audition without revealing the answer and Ch
   }
   const actions = await events(page)
   const auditions = actions.filter(e => e.type === 'audition')
-  expect(auditions.map(e => e.position)).toEqual([0, 1, 0, 1, 0, 1])
-  expect(auditions.map(e => e.voice)).toEqual(['whistle', 'buzz', 'whistle', 'buzz', 'buzz', 'whistle'])
-  expect(actions.filter(e => e.type === 'choose').map(e => e.voice)).toEqual(['buzz', 'buzz', 'whistle'])
+  expect(auditions.map(e => e.position)).toEqual([0, 1, 0, 0, 1])
+  expect(auditions.map(e => e.voice)).toEqual(['whistle', 'buzz', 'whistle', 'whistle', 'buzz'])
+  expect(actions.filter(e => e.type === 'choose').map(e => e.voice)).toEqual(['whistle', 'buzz'])
 })
 
 test.describe('touch', () => {
@@ -527,6 +532,8 @@ test.describe('touch', () => {
     await page.clock.runFor(3900)
     expect(await page.evaluate(() => window.vibrations)).toEqual([35,35,35,35])
     await page.clock.fastForward(4600)
+    await button(page, 'Next pair').tap()
+    await page.clock.fastForward(5400)
     await button(page, 'Space Stump').tap()
     expect((await events(page)).filter(e => e.type === 'tap')).toHaveLength(1)
     await button(page, '1 Left nest').tap()

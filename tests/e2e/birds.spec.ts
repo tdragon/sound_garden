@@ -1,0 +1,286 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { BirdProgress } from '../../src/lessons/birds'
+
+declare global {
+  interface Window {
+    calls: { at: number, buffer: number }[]
+    birds: BirdProgress
+    draws: number[]
+    flashes: number[]
+  }
+}
+
+// Jump to the last beat of a phrase. Recorded start times still show its order and spacing.
+async function advance(page: Page, ms: number) {
+  await page.clock.fastForward(ms - 100)
+  await page.clock.runFor(100)
+}
+const progress = (page: Page) => page.evaluate(() => window.birds)
+const calls = (page: Page) => page.evaluate(() => window.calls)
+
+async function wake(page: Page, draws = [0,.9]) {
+  const start = new Date('2026-03-01T10:00:00Z')
+  await page.clock.install({ time: start })
+  await page.addInitScript(() => {
+    Object.defineProperty(AudioContext.prototype, 'currentTime', { get: () => performance.now() / 1000 })
+    window.calls = []
+    const buffers: AudioBuffer[] = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function(at = 0) {
+      if (!buffers.includes(this.buffer!)) buffers.push(this.buffer!)
+      window.calls.push({ at: Math.round(at * 1000), buffer: buffers.indexOf(this.buffer!) })
+      start.call(this, at)
+    }
+    document.addEventListener('garden-birds', e => {
+      if (e instanceof CustomEvent) window.birds = e.detail
+    })
+  })
+  await page.goto('/')
+  await page.click('#listen')
+  await expect(page.locator('#wake')).toBeVisible()
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000))
+  await page.evaluate(values => {
+    window.draws = values
+    Math.random = () => window.draws.shift() ?? 0
+    window.calls = []
+    // At 20 Hz the scheduler always runs before the frame that ends a phrase.
+    window.requestAnimationFrame = draw => window.setTimeout(() => draw(performance.now()), 50)
+    window.cancelAnimationFrame = id => window.clearTimeout(id)
+    window.flashes = []
+    const light = document.querySelector<HTMLElement>('.pulse i')!
+    const animate = light.animate.bind(light)
+    light.animate = (...args) => {
+      window.flashes.push(performance.now())
+      return animate(...args)
+    }
+  }, draws)
+  await page.click('#wake')
+}
+
+async function stage(page: Page) {
+  await wake(page, [0, .9, 0, 0, .9, 0])
+  for (let i = 0; i < 2; i++) {
+    await page.click('#assist')
+    await advance(page, 5400)
+    await page.click('#next')
+  }
+  await advance(page, 2400)
+}
+
+test('birds wait for both replies, stay neutral and shuffle keyboard auditions before Choose', async ({ page }) => {
+  await wake(page)
+  const caption = page.locator('#caption')
+  const nests = page.locator('.nest')
+  const appearance = () => nests.evaluateAll(nodes => nodes.map(n => [
+    n.outerHTML, n.getAnimations({ subtree: true }).length, n.getBoundingClientRect().toJSON(),
+  ]))
+  const before = await appearance()
+  await expect(caption).toHaveText('Listen to our visitor.')
+  await advance(page, 3100)
+  await expect(caption).toContainText('left bird, then the right')
+  await expect(page.locator('#again')).toBeFocused()
+  await page.keyboard.press('1')
+  await page.keyboard.press('2')
+  await advance(page, 2100)
+  expect(await appearance()).toEqual(before)
+  await expect(page.locator('.right')).toBeDisabled()
+  await expect(page.locator('#choose')).toBeDisabled()
+  const notes = await calls(page)
+  expect(notes.map(c => c.at - notes[0]!.at)).toEqual([0,1500,3000,4500])
+  const whistle = notes[0]!.buffer
+  const buzz = notes[3]!.buffer
+  expect(whistle).not.toBe(buzz)
+  expect(notes.map(c => c.buffer)).toEqual([whistle,whistle,whistle,buzz])
+  await advance(page, 120000)
+  const waiting = await appearance()
+  await page.keyboard.press('1')
+  await expect(page.locator('.left')).toBeFocused()
+  await expect(page.locator('#caption')).toHaveText('Which bird sang it back?')
+  expect(await appearance()).toEqual(waiting)
+  expect((await calls(page)).at(-1)?.buffer).toBe(whistle)
+  await page.click('#choose')
+  await advance(page, 900)
+  await expect(page.locator('.left .hatchling')).toBeVisible()
+  await page.click('#next')
+  await advance(page, 5400)
+  expect((await calls(page)).slice(-4).map(c => c.buffer)).toEqual([buzz,buzz,whistle,buzz])
+  expect(await appearance()).toEqual(waiting)
+  await page.keyboard.press('2')
+  expect((await calls(page)).at(-1)?.buffer).toBe(buzz)
+  await page.click('#choose')
+  await advance(page, 900)
+  await expect(caption).toContainText('timbre')
+})
+
+test('birds compare a miss in order, keep nests closed through retries and demonstrate the match', async ({ page }) => {
+  await wake(page, [0,.9,0])
+  await advance(page, 5400)
+  const [target,,,other] = await calls(page)
+  for (const key of ['2','1']) {
+    await page.keyboard.press(key)
+    await page.click('#choose')
+    await advance(page, 1400)
+    const heard = await calls(page)
+    expect(heard.at(-2)?.buffer).toBe(target!.buffer)
+    expect(heard.at(-1)?.buffer).toBe(heard.at(-3)?.buffer)
+    await expect(page.locator('.revealed')).toHaveCount(0)
+    await advance(page, 2200)
+    await advance(page, 7700)
+    await expect(page.locator('.revealed')).toHaveCount(0)
+    const retry = (await calls(page)).slice(-4)
+    expect(retry.map(c => c.at - retry[0]!.at)).toEqual([0,2250,4500,6750])
+    expect(retry.filter(c => c.buffer === target!.buffer)).toHaveLength(3)
+    expect(retry.some(c => c.buffer === other!.buffer)).toBe(false)
+  }
+  await page.click('#assist')
+  await advance(page, 4300)
+  await expect(page.locator('.revealed')).toHaveCount(0)
+  await advance(page, 1100)
+  await expect(page.locator('.left .hatchling')).toBeVisible()
+  expect((await calls(page)).slice(-2).map(c => c.buffer)).toEqual([target!.buffer,target!.buffer])
+})
+
+test.describe('Stage 1 touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
+
+  test('birds require two answers, replay the windows, compare voices and offer an easier practice retry', async ({ page }) => {
+    await stage(page)
+    const reference = (await calls(page)).at(-1)!.buffer
+    await expect(page.locator('#caption')).not.toContainText(/silence|timbre/i)
+    const boxes = await page.locator('button:visible').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()))
+    for (const [i, a] of boxes.entries()) {
+      expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(44)
+      for (const b of boxes.slice(i+1)) {
+        expect(Math.max(a.left-b.right, b.left-a.right, a.top-b.bottom, b.top-a.bottom)).toBeGreaterThan(0)
+      }
+    }
+    await page.tap('.right')
+    const chosen = (await calls(page)).at(-1)!.buffer
+    expect(chosen).not.toBe(reference)
+    await expect(page.locator('#choose')).toBeDisabled()
+    await page.tap('#second')
+    expect((await progress(page)).trials).toHaveLength(0)
+    await page.tap('#choose')
+    await advance(page, 1100)
+    await expect(page.locator('.revealed')).toHaveCount(0)
+    await advance(page, 4000)
+    expect((await calls(page)).slice(-3).map(c => c.buffer)).toEqual([reference,chosen,reference])
+    await expect(page.locator('#caption')).toContainText(/silence.*timbre/)
+    await expect(page.locator('#next')).toHaveText('Easier retry')
+    await page.tap('#next')
+    await advance(page, 3200)
+    await page.tap('#first')
+    await expect(page.locator('#choose')).toBeDisabled()
+    await page.tap('.left')
+    await page.tap('#choose')
+    await advance(page, 5800)
+    expect((await progress(page)).trials).toMatchObject([
+      { independent: true, correct: false }, { independent: false, correct: true },
+    ])
+    await expect(page.locator('.left .hatchling')).toBeVisible()
+  })
+})
+
+test('birds replace replays, slow and guided trials, then score only fresh normal responses', async ({ page }) => {
+  await stage(page)
+  await page.keyboard.press('r')
+  await advance(page, 2400)
+  await page.click('#second')
+  await page.keyboard.press('1')
+  await page.click('#choose')
+  await advance(page, 5100)
+  await page.click('#next')
+  await page.keyboard.press('s')
+  await advance(page, 4700)
+  await page.keyboard.press('s')
+  await advance(page, 2400)
+  await page.click('#first')
+  await page.keyboard.press('1')
+  await page.click('#choose')
+  await advance(page, 5100)
+  await page.click('#next')
+  await page.click('#assist')
+  await advance(page, 8100)
+  expect((await progress(page)).trials.map(t => [t.independent,t.guided])).toEqual([[false,false],[false,false],[false,true]])
+  for (let i = 0; i < 6; i++) {
+    await page.click('#next')
+    await advance(page, 2400)
+    await page.click('#first')
+    await page.keyboard.press('1')
+    await page.click('#choose')
+    await advance(page, 5100)
+    expect((await progress(page)).mastered).toBe(i === 5)
+  }
+  expect(new Set((await progress(page)).used).size).toBe(9)
+})
+
+async function pauseAndResume(page: Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#caption')).toHaveText('Garden paused')
+  const before = (await calls(page)).length
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => {
+    await page.clock.runFor(50)
+    return (await calls(page)).length
+  }).toBe(before + 1)
+  return before
+}
+
+test('birds keep a waiting question through Help and Timing, replay interrupted feedback and replace an interrupted item', async ({ page }) => {
+  await stage(page)
+  const heard = await calls(page)
+  await page.click('#guide')
+  await page.keyboard.press('Escape')
+  await page.click('#timing')
+  await page.getByText('Back to garden').click()
+  await advance(page, 3000)
+  expect(await calls(page)).toEqual(heard)
+  await page.click('#second')
+  await page.keyboard.press('1')
+  await page.click('#choose')
+  await advance(page, 1700)
+  const feedback = await pauseAndResume(page)
+  await advance(page, 8100)
+  const reference = heard.at(-1)!.buffer
+  expect((await calls(page)).slice(feedback + 4).map(c => c.buffer)).toEqual([reference, reference, reference])
+  await expect(page.locator('.left .hatchling')).toBeVisible()
+  await expect(page.locator('#next')).toHaveText('Next pair')
+  expect((await progress(page)).trials).toMatchObject([{ independent: true, correct: true }])
+
+  await page.click('#next')
+  await advance(page, 800)
+  const [, interrupted] = (await progress(page)).used
+  await pauseAndResume(page)
+  await advance(page, 5400)
+  const { used, trials } = await progress(page)
+  expect(used).toHaveLength(3)
+  expect(trials).toHaveLength(1)
+  await page.click('#first')
+  await page.keyboard.press('1')
+  await page.click('#choose')
+  await advance(page, 5100)
+  const scored = (await progress(page)).trials
+  expect(scored.at(-1)).toMatchObject({ id: used[2], independent: true, correct: true })
+  expect(scored.map(t => t.id)).not.toContain(interrupted)
+})
+
+test('birds keep the same pulse for either window and stop it after a demonstration', async ({ page }) => {
+  await stage(page)
+  const flashes = () => page.evaluate(() => window.flashes.splice(0).map((t, _, all) => t - all[0]!))
+  const reset = () => page.evaluate(() => { window.flashes = [] })
+  await page.click('#assist')
+  await advance(page, 8100)
+  await expect(page.locator('.revealed')).toHaveCount(1)
+  await reset()
+  await page.clock.runFor(1600)
+  expect(await flashes()).toEqual([])
+  for (const draw of [0, .9]) {
+    await page.evaluate(position => { window.draws = [0, 0, position, 0] }, draw)
+    await page.click('#next')
+    await page.clock.runFor(2400)
+    expect(await flashes()).toEqual([0, 750, 1500, 2250])
+    await page.click('#assist')
+    await advance(page, 8100)
+    await reset()
+  }
+})

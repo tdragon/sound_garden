@@ -63,7 +63,7 @@ function paintGarden() {
   })
 }
 
-type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'replies' | 'question' | 'confirmed'
+type Phase = 'entry' | 'listening' | 'preview' | 'visitor' | 'question' | 'feedback' | 'confirmed'
 export type GardenAction =
   | { type: 'listen' | 'wake' | 'again' | 'assist' | 'next' }
   | { type: 'tap', time: number, input: 'pointer' | 'keyboard' }
@@ -71,7 +71,7 @@ export type GardenAction =
   | { type: 'volume', value: number }
   | { type: 'pause' | 'mute' | 'slow' | 'vibration', value: boolean }
   | { type: 'audition', position: Position, voice: Voice }
-  | { type: 'choose', position: Position, voice: Voice }
+  | { type: 'choose', position: Position, voice: Voice, window?: Position }
 
 export function mountGarden(emit: (action: GardenAction) => void) {
   paintGarden()
@@ -84,6 +84,10 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   const choose = button('choose')
   const light = element('.pulse i')
   const voices = new Choices<Voice>(['whistle', 'buzz'])
+  const windows = [button('first'), button('second')] as const
+  let hasWindows = false
+  let selected: Position | undefined
+  let heardNest = false
   let phase: Phase = 'entry'
   let firstPreview = true
   let paused = false
@@ -110,14 +114,14 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
 
   function render() {
-    const question = !activity && (phase === 'visitor' || phase === 'replies' || phase === 'question')
+    const question = !activity && (phase === 'visitor' || phase === 'question' || phase === 'feedback')
     const captions = {
       listening: 'Listen…',
       entry: "Want to hear who's here?",
       preview: 'Comfortable? Try it again or wake the birds.',
       visitor: 'Listen to our visitor.',
-      replies: 'Now listen to the left bird, then the right.',
       question: 'Which bird sang it back?',
+      feedback: 'Listen again.',
       confirmed: 'Ready for another pair?',
     }
     element('#caption').textContent = paused ? 'Garden paused' : muted ?
@@ -128,9 +132,16 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     button('wake').hidden = phase !== 'preview' || !!activity || paused || muted
     button('again').hidden = phase === 'entry' || phase === 'listening' || !!activity || paused || muted
     button('slow').hidden = !question || paused || muted
-    button('assist').hidden = !question || paused || muted
+    button('assist').hidden = !question || phase === 'feedback' || paused || muted
     button('next').hidden = phase !== 'confirmed' || !!activity || paused || muted
     choose.hidden = !question || paused || muted
+    const ready = phase === 'question' && !activity && !paused && !muted
+    element('#windows').hidden = !question || !hasWindows || paused || muted
+    windows.forEach((control, index) => {
+      control.disabled = !ready
+      control.setAttribute('aria-pressed', String(index === selected))
+    })
+    choose.disabled = !ready || !heardNest || (hasWindows && selected === undefined)
     for (const nest of nests) nest.disabled = paused || !!activity || (phase !== 'question' && !muted)
     stump.disabled = paused || ((phase === 'entry' || phase === 'listening') && !muted)
     button('timing').hidden = paused || muted || phase === 'entry' || phase === 'listening'
@@ -140,37 +151,65 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     if (paused || muted) light.getAnimations().forEach(animation => animation.cancel())
   }
 
-  function showPair(pair: Pair<Voice>) {
-    voices.setPair(pair)
+  function resetChoice() {
+    voices.clear()
+    heardNest = false
+    selected = undefined
+    for (const nest of nests) nest.classList.remove('revealed', 'buzzy')
   }
 
-  function beginCalls() {
+  function showPair(next: 'visitor' | 'feedback', pair: Pair<Voice>, message: string, windows = false) {
     const entering = phase === 'preview' || phase === 'confirmed'
-    voices.clear()
-    choose.disabled = true
-    phase = 'visitor'
+    resetChoice()
+    voices.setPair(pair)
+    phase = next
+    hasWindows = windows
+    notice = message
     render()
     if (entering) button('again').focus({ preventScroll: true })
-    return voices.order
+  }
+
+  function caption(message: string) {
+    notice = message
+    render()
+  }
+
+  function ask() {
+    phase = 'question'
+    caption(hasWindows ? 'Pick a window and a nest.' : 'Which bird sang it back?')
+  }
+
+  function reveal(position: Position, voice: Voice) {
+    nests[position].classList.add('revealed')
+    nests[position].classList.toggle('buzzy', voice === 'buzz')
+  }
+
+  function result(message: string, next: string) {
+    phase = 'confirmed'
+    button('next').textContent = next
+    caption(message)
+    button('next').focus({ preventScroll: true })
+  }
+
+  for (const index of [0, 1] as const) {
+    windows[index].onclick = () => {
+      selected = index
+      render()
+    }
   }
 
   function preview() {
     phase = 'listening'
     if (firstPreview && slider.valueAsNumber > 10) updateVolume()
     notice = ''
-    voices.clear()
-    choose.disabled = true
+    resetChoice()
     render()
     emit({ type: 'listen' })
   }
 
   button('listen').onclick = preview
-  for (const type of ['wake', 'next'] as const) {
-    button(type).onclick = () => {
-      showPair(Math.random() < .5 ? ['whistle', 'buzz'] : ['buzz', 'whistle'])
-      emit({ type })
-    }
-  }
+  button('wake').onclick = () => emit({ type: 'wake' })
+  button('next').onclick = () => emit({ type: 'next' })
   button('again').onclick = () => {
     if (phase === 'preview') preview()
     else emit({ type: 'again' })
@@ -190,25 +229,25 @@ export function mountGarden(emit: (action: GardenAction) => void) {
       return
     }
     const voice = voices.audition(position)
-    choose.disabled = false
+    heardNest = true
+    render()
     emit({ type: 'audition', position, voice })
   }
   nests[0].onclick = () => audition(0)
   nests[1].onclick = () => audition(1)
   choose.onclick = () => {
+    if (choose.disabled) return
     const answer = voices.confirm()
-    if (!answer || muted || paused) return
-    phase = 'confirmed'
-    choose.disabled = true
+    if (!answer) return
+    phase = 'feedback'
     render()
-    button('next').focus()
-    emit({ type: 'choose', ...answer })
+    button('again').focus({ preventScroll: true })
+    emit({ type: 'choose', ...answer, window: selected })
   }
   bindInputs(stump, (time, input) => emit({ type: 'tap', time, input }))
   button('mute').onclick = () => {
     muted = !muted
-    voices.clear()
-    choose.disabled = true
+    resetChoice()
     activity = ''
     notice = ''
     if (!muted) {
@@ -223,13 +262,14 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     if (phase === 'listening') phase = 'entry'
     if (paused) {
       focusBeforePause = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
-      voices.clear()
-      choose.disabled = true
+      // Keep a revealed bird on screen while a finished round is paused.
+      if (phase !== 'confirmed') resetChoice()
     } else if (activity) {
       activity = 'Resuming…'
     } else if (phase === 'question') {
       // Lock auditions before the asynchronous audio restart.
       phase = 'visitor'
+      notice = ''
     }
     render()
     if (!paused) focusBeforePause?.focus({ preventScroll: true })
@@ -266,19 +306,11 @@ export function mountGarden(emit: (action: GardenAction) => void) {
   }
   button('timing').onclick = () => emit({ type: 'timing' })
   help.onclose = () => {
-    if (!paused && !muted && (phase === 'visitor' || phase === 'replies')) emit({ type: 'again' })
+    if (!paused && !muted && (phase === 'visitor' || phase === 'feedback')) emit({ type: 'again' })
   }
   render()
   return {
-    showPair, beat, beginCalls,
-    replies() {
-      phase = 'replies'
-      render()
-    },
-    ask() {
-      phase = 'question'
-      render()
-    },
+    showPair, beat, ask, reveal, caption, result,
     get phase() { return phase },
     get paused() { return paused },
     get muted() { return muted },
@@ -302,8 +334,7 @@ export function mountGarden(emit: (action: GardenAction) => void) {
     },
     activity(message: string) {
       if (message) {
-        voices.clear()
-        choose.disabled = true
+        resetChoice()
       }
       activity = message
       render()

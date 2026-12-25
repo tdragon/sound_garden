@@ -104,7 +104,7 @@
     </header>
     <section class="invitation" aria-label="Garden guide">
       <button id="guide" aria-label="Garden guide" aria-haspopup="dialog">
-        <svg viewBox="0 0 230 206" aria-hidden="true">
+        <svg id="guide-bird" viewBox="0 0 230 206" aria-hidden="true">
           <use href="#spark" x="30" y="46"/><use href="#spark" x="192" y="16"/>
           <use href="#spark" transform="translate(12 67) scale(.6)"/>
           <g fill="none" stroke="#6b4225" stroke-width="6" stroke-linecap="round">
@@ -126,6 +126,10 @@
       </button>
       <div class="bubble">
         <p id="caption" role="status">Want to hear who's here?</p>
+        <div id="windows" class="actions" role="group" aria-label="Which window had a call?" hidden>
+          <button id="first" aria-pressed="false">First</button>
+          <button id="second" aria-pressed="false">Second</button>
+        </div>
         <div class="actions">
           <button class="leaf" id="listen"><svg viewBox="0 0 24 24"><use href="#play"/></svg>Listen</button>
           <button id="knock" hidden>Knock</button>
@@ -140,11 +144,11 @@
     </section>
     <section class="residents" aria-label="Garden residents">
       <button class="nest left" aria-keyshortcuts="1" disabled>
-        <svg viewBox="0 0 270 170"><use href="#nest"/></svg>
+        <svg viewBox="0 0 270 170"><use href="#nest"/><use class="hatchling" href="#guide-bird" x="75" y="-35" width="120" height="107"/></svg>
         <span><kbd>1</kbd>Left nest</span>
       </button>
       <button class="nest right" aria-keyshortcuts="2" disabled>
-        <svg viewBox="0 0 270 170"><use href="#nest"/></svg>
+        <svg viewBox="0 0 270 170"><use href="#nest"/><use class="hatchling" href="#guide-bird" x="75" y="-35" width="120" height="107"/></svg>
         <span><kbd>2</kbd>Right nest</span>
       </button>
       <button id="choose" class="leaf" disabled hidden>Choose</button>
