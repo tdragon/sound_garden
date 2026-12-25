@@ -491,8 +491,8 @@ dialog button { margin: 24px auto 6px }
   .residents span { min-height: 30px; font-size: 14px; padding: 0 10px 0 5px }
   .residents kbd { font-size: 12px; padding: 1px 5px }
   #choose { top: 326px }
-  #stump, .on-stump .nest, .at-result #choose { visibility: hidden }
-  .on-stump #stump { visibility: visible }
+  /* Choose and a bird result need the room of the resting stump. */
+  #choose:not([hidden]) ~ #stump, .at-result:not(.on-stump) #stump, .on-stump .nest, .at-result #choose { visibility: hidden }
   .at-result #stump { width: 90px; top: 345px }
   .at-result :is(#caption, #count) { width: auto; max-width: 540px }
   .in-concert .invitation { top: 74px }
@@ -527,6 +527,8 @@ figcaption:empty { display: none }
 /* The bubble with a step row or a graph starts under the header, so it can grow only downwards. */
 @media (min-width: 791px) {
   .invitation:has(:is(#steps, #graph):not([hidden])) { top: calc(clamp(20px, 3.8vh, 46px) + 70px); transform: translateX(-50%) }
+}
+@media (min-width: 791px), (max-height: 500px) {
   .bubble:has(#graph:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(0, 440px) minmax(280px, 400px);
@@ -544,11 +546,12 @@ figcaption:empty { display: none }
   .invitation:has(#graph:not([hidden])) .bubble::before { display: none }
 }
 @media (max-width: 790px) {
-  .at-result #stump { top: 80.5% }
+  .at-result #stump { top: 82%; width: 118px }
   .bubble:has(#graph:not([hidden])) #verdict { margin-bottom: 16px }
   .bubble:has(#graph:not([hidden])) { padding-block: 10px 13px }
-  .bubble:has(#graph:not([hidden])) .actions { margin-top: 8px; row-gap: 6px }
+  .bubble:has(#graph:not([hidden])) .actions { margin-top: 8px; gap: 6px 7px }
   .bubble:has(#graph:not([hidden])) .actions button { min-height: 45px }
+  .bubble:has(#graph:not([hidden])) .actions button:not(.leaf) { padding-inline: 9px }
 }
 @media (max-height: 500px) {
   .invitation:has(:is(#steps, #graph):not([hidden])) { top: 70px }
@@ -565,4 +568,24 @@ figcaption:empty { display: none }
   /* Seven buttons with the longest names share one row. */
   .bubble:has(#retry:not([hidden])) .actions button:is(button) { font-size: 14px; padding-inline: 7px }
   .bubble:has(#retry:not([hidden])) #retry { padding-inline: 12px }
+}
+/* The bubble starts under one header row, so the header must not wrap. */
+@media (max-width: 790px) and (max-height: 500px) {
+  header { flex-wrap: nowrap; margin-inline: 1%; gap: 8px }
+  h1 { font-size: 20px; white-space: nowrap }
+  .master { width: auto; gap: 6px }
+  .master > * { min-height: 46px }
+  .master > button { padding: 0 10px }
+  .volume { padding: 0 }
+  output { display: none }
+  input[type=range] { width: 70px }
+  #guide { width: 90px; flex-shrink: 0 }
+  .bubble { max-width: 100% }
+  .bubble:has(#graph:not([hidden])) #verdict { margin-bottom: 3px }
+}
+@media (max-width: 660px) and (max-height: 500px) {
+  h1 { font-size: 0 }
+  h1 svg { width: 32px }
+  .actions button:not(.leaf) { padding: 0 8px }
+  #steps { min-width: 0 }
 }

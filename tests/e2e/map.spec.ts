@@ -2,7 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Saved } from '../../src/progress'
 import type { Schedule } from '../../src/review'
 import { go, keyboardPlayer, named, saved } from './fixtures'
-import { birds, caption, clear, enter, listen, open, run, start, starts, targetsAreClear, toConcert, visit } from './visit'
+import {
+  bar, birds, calibrate, caption, clear, enter, listen, open, play, progress as taps, run, space, start, starts, targetsAreClear, toConcert, visit,
+} from './visit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -389,6 +391,10 @@ for (const [name, use] of Object.entries({
   'a narrow phone': { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true },
   'a tablet': { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
   'a sideways phone': { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true },
+  'a small phone': { viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true },
+  'a small sideways phone': { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true },
+  'a low sideways phone': { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true },
+  'a long low sideways phone': { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true },
 })) {
   test.describe(name, () => {
     test.use(use)
@@ -404,7 +410,8 @@ for (const [name, use] of Object.entries({
       }
       for (const button of await root.locator('button:visible').all()) {
         await button.scrollIntoViewIfNeeded()
-        await expect(button).toBeInViewport({ ratio: 1 })
+        // Scrolling can stop at a part of a pixel.
+        await expect(button).toBeInViewport({ ratio: .98 })
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }
@@ -426,6 +433,92 @@ for (const [name, use] of Object.entries({
       await expect(page.locator('#verdict')).toHaveText('Not quite')
       await targetsAreClear(page)
       await fits(page, page.locator('.bubble'))
+    })
+
+    // The header covers no text or sign, and the whole bubble is on screen without scrolling.
+    async function bubbleIsClear(page: Page) {
+      await page.evaluate(() => scrollTo(0, 0))
+      await targetsAreClear(page)
+      const header = (await page.locator('.master').boundingBox())!
+      const parts = page.locator('.bubble').locator('#sign, #steps, #graph, #verdict, #caption, #count, button').filter({ visible: true })
+      for (const part of await parts.all()) {
+        const { x, y, width, height } = (await part.boundingBox())!
+        expect(y).toBeGreaterThanOrEqual(header.y + header.height)
+        expect(x).toBeGreaterThanOrEqual(0)
+        expect(x + width).toBeLessThanOrEqual(use.viewport.width)
+        expect(y + height).toBeLessThanOrEqual(use.viewport.height)
+      }
+    }
+
+    test('the header stays clear of the birds, the signs and the concert', async ({ page }) => {
+      await garden(page)
+      await visit(page, 'Find the bird')
+      await start(page)
+      await run(page, 2400)
+      await expect(caption(page)).toHaveText('Pick a window and a nest.')
+      await bubbleIsClear(page)
+      await visit(page, 'Echo the rhythm')
+      await start(page)
+      for (const [ms, sign] of [[500, 'Listen'], [3000, '4'], [2800, 'Your turn']] as const) {
+        await run(page, ms)
+        await expect(page.locator('#sign')).toHaveText(sign)
+        await bubbleIsClear(page)
+      }
+      for (const name of ['Concert', 'Mix']) {
+        await visit(page, name)
+        await start(page, name)
+        await run(page, 4000)
+        await bubbleIsClear(page)
+      }
+    })
+
+    for (const [name, answers, text] of [
+      ['a fresh set', [], '0 right so far. 3 more needed, 4 rounds left in this set.'],
+      ['a set out of reach', [false, false], 'can no longer reach its goal'],
+      ['a set that has just ended', [false, false, false, false], 'That set ended with 0 right, 3 needed.'],
+    ] as const) {
+      test(`the longest results of Keep the beat stay off the stump in ${name}`, async ({ page }) => {
+        await garden(page, { pulse: trials('walk', [...answers]) })
+        for (const again of [false, true]) {
+          await visit(page, 'Keep the beat')
+          await start(page)
+          if (again) await page.click('#again')
+          const beat = 60_000 / Number((await taps(page, 'garden-pulse')).used.at(-1)!.slice(5))
+          await play(page, space, bar([0, 1.05, 2.3, 2.5, 3.7], 4 * beat, beat), 30 * beat)
+          await expect(page.locator('#verdict')).toHaveText('Not scored')
+          await expect(page.locator('#count')).toContainText('Timing is not set up, so your taps were not scored.')
+          await expect(page.locator('#count')).toContainText(text)
+          await bubbleIsClear(page)
+        }
+      })
+    }
+
+    test('the timing check and the practice walk show the stump from every screen', async ({ page }) => {
+      await garden(page)
+      // A finger taps what is on screen. Playwright would scroll to the stump first.
+      const finger = async () => {
+        await expect(page.locator('#stump')).toBeVisible()
+        await expect(page.locator('#stump svg')).toBeInViewport({ ratio: .9 })
+        const { x, y, width, height } = (await page.locator('#stump svg').boundingBox())!
+        await page.touchscreen.tap(x + width / 2, y + height / 2)
+      }
+      await calibrate(page, finger, 'pointer')
+      for (const name of ['Find the bird', 'Concert', 'Mix', 'Keep the beat']) {
+        await visit(page, name)
+        await start(page, name)
+        await run(page, 2400)
+        await calibrate(page, finger, 'pointer')
+        await page.click('#timing')
+        await page.click('#walk')
+        await play(page, finger, bar([4, 5, 6, 7], 0, 750), 6200)
+        await expect(page.locator('#replay-practice')).toBeVisible()
+        await page.getByText('Back to garden').click()
+      }
+    })
+
+    test('Space takes the timing check from the first screen', async ({ page }) => {
+      await garden(page)
+      await calibrate(page, space, 'keyboard')
     })
   })
 }

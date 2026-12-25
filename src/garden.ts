@@ -602,7 +602,10 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
       }
       activity = message
       render()
-      if (message) stump.focus({ preventScroll: true })
+      if (!message) return
+      stump.focus({ preventScroll: true })
+      // Timing sits below the fold of a small screen, so the page can be scrolled past the stump.
+      stump.scrollIntoView({ block: 'end' })
     },
   }
 }
