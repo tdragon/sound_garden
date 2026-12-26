@@ -926,7 +926,7 @@ export function mountGarden(emit: (action: GardenAction) => void, vibrate = fals
   bindInputs(stump, (time, input) => {
     flash()
     emit({ type: 'tap', time, input })
-  }, event => !harmony.hidden ? boxShortcut(event.key) : piano.hidden ? shortcut(event.key) : view?.several?.chords ? chordShortcut(event) : pianoShortcut(event))
+  }, event => !harmony.hidden ? boxShortcut(event) : piano.hidden ? shortcut(event) : view?.several?.chords ? chordShortcut(event) : pianoShortcut(event))
   perches.forEach((perch, place) => {
     perch.onclick = () => {
       const bird = perched!.birds.select(place)

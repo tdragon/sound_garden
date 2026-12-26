@@ -328,6 +328,19 @@ test('pause, mute, speed and volume stay when the language changes', async ({ pa
   await expect(page.locator('#slow')).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('M on a Russian keyboard layout mutes the sound and turns it on again', async ({ page }) => {
+  await garden(page)
+  // Playwright presses only the keys of a US layout.
+  const press = () => page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ь', code: 'KeyM', bubbles: true, cancelable: true })))
+  await expect(page.locator('#mute')).toHaveText(ru.garden.mute)
+  await press()
+  await expect(page.locator('#mute')).toHaveText(ru.garden.unmute)
+  await expect(caption(page)).toHaveText(ru.garden.muted)
+  await press()
+  await expect(page.locator('#mute')).toHaveText(ru.garden.mute)
+  await expect(page.locator('#listen')).toBeVisible()
+})
+
 // Reports what leaves the screen, its button or a free place beside another part.
 const misfits = (page: Page, scope: string) => page.evaluate(root => {
   const out: string[] = []

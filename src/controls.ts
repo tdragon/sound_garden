@@ -62,9 +62,9 @@ export class BirdRow {
   }
 }
 
-// A number is the place of a bird on the screen, from the left.
-export function shortcut(key: string) {
-  switch (key.toLowerCase()) {
+// A number is the place of a bird on the screen, from the left. A Cyrillic letter counts by its physical key.
+export function shortcut({ key, code }: Pick<KeyboardEvent, 'key' | 'code'>) {
+  switch (/^\p{Script=Cyrillic}$/u.test(key) ? code.replace('Key', '').toLowerCase() : key.toLowerCase()) {
     case '1': return 1
     case '2': return 2
     case '3': return 3
@@ -80,7 +80,7 @@ export function shortcut(key: string) {
 export function pianoShortcut({ key, code, shiftKey }: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey'>) {
   const s = key.toLowerCase() === 's'
   if (shiftKey && (s || code === 'KeyS')) return 'slow'
-  return s || letters.some(letter => letter === code) ? undefined : shortcut(key)
+  return s || letters.some(letter => letter === code) ? undefined : shortcut({ key, code })
 }
 
 // The three buttons of Chord changes carry the numbers 1, 4 and 5. Its piano is on screen too.
@@ -90,7 +90,10 @@ export function chordShortcut(event: Pick<KeyboardEvent, 'key' | 'code' | 'shift
 }
 
 // The boxes of Add the chords take the same three numbers, without a piano.
-export const boxShortcut = (key: string) => key === '5' ? 5 : key === '2' || key === '3' ? undefined : shortcut(key)
+export function boxShortcut(event: Pick<KeyboardEvent, 'key' | 'code'>) {
+  const { key } = event
+  return key === '5' ? 5 : key === '2' || key === '3' ? undefined : shortcut(event)
+}
 
 export function bindInputs(
   stump: HTMLButtonElement, tap: (time: number, input: 'pointer' | 'keyboard') => void, read: (event: KeyboardEvent) => ReturnType<typeof chordShortcut>,
